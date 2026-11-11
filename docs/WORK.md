@@ -1,5 +1,10 @@
 # Work and handover
 
+11 November 2026 inject-count direction (user decision, branch `five-inject-scope` from main `9eb1a1c`, ADR-048, Claude Code): the exercise stays at five main injects. Form B's 10-15 entries are to be met by five main injects plus two approved follow-ups at each of the three decision points (eleven in the package, eight delivered in one exercise) once reviewed branching exists. The user is asking both supervisors to confirm and instructs that work proceed on this basis; no confirmation is recorded yet. [PROJECT](PROJECT.md#delivery-authority-and-priority), AGENTS, the alignment matrix and ADR-048 carry the direction.
+
+- This supersedes milestone 4's "expand to ten" and the "ten-inject verification" next steps in the entries below, which remain as history. The next Form B work is reviewed branching with two follow-ups per decision point, then independent evaluation and handover.
+- Documentation only: no application, test, contract or data change, so no suite was rerun. `git diff --check` passes. Local checkpoint only; not pushed or merged.
+
 10 November 2026 wording-branch merge review (user-requested): reviewed `unify-wording` commits `42c3fbe` and `c128af9` against main `cebebd5`, with independent UI and test/documentation reviews. A fresh fetch found main and origin/main equal, the branch two commits ahead with no divergence, and no pre-existing working-tree edits. The user authorises merging and pushing main if the review is clear; the checkpoint and final publication handover identify the resulting tip and remote equality.
 
 - Corrected three remaining UI wording gaps: accessible outcome regions now match their Inject headings; the Step 0 external-state notice says Exercise; and the coverage presenter aliases all actual singular, range and absent-coverage forms, not just `Position N`. The new deterministic regression uses actual server-produced coverage messages and verifies unchanged input plan/messages and unrelated text. It failed before the alias fix, and all 13 presentation tests now pass. Browser coverage checks the accessible heading/region pair and the existing changed-state notice.

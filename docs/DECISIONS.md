@@ -2,6 +2,18 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-048 - Five main injects; the 10-15 count comes from approved follow-ups
+
+11 November 2026: the user decides not to expand the exercise to ten main injects. Ten full rounds is judged too much for an SME trying a tabletop exercise and too much to test: each inject is a full read, discuss, respond, review and close cycle; the five-inject rehearsal package was already 5,117 words with 28 expected actions for the facilitator to review; and five is fixed in six places across generation, validation, freeze, interpretation and reporting. Ten main injects with their own follow-ups would roughly double all of that again.
+
+Form B states 10-15 injects in its overview and 10-15 MSEL entries in objective 7, scope item 7 and the generator deliverable. The direction is to meet that figure through the package's contents once reviewed branching exists: five main injects plus two approved follow-ups at each of the three decision points, eleven entries in the package. One exercise delivers eight of them, five main and one follow-up per decision point. Follow-ups are reviewed, frozen and released like any other inject.
+
+Status: the user's direction, with instruction to proceed on this basis. The user is asking the industry and academic supervisors to confirm the reading. No confirmation is recorded yet, and none should be claimed until the user reports it. The 2 November completion audit advised against counting unused alternatives as MSEL positions, so this is an interpretation that needs that agreement rather than a self-evident reading. If the supervisors disagree, the options are a recorded scope change to five or a return to ten main injects.
+
+Consequences: do not start ten-position engine or generation work. The branch design must provide two reviewed follow-ups per decision point so the count is real, and the package validator and review screens should state the entry count once branching exists. Three decision points, 3-4 functional roles, approved-branch recommendation, facilitator control, the AAR, evaluation and handover are unchanged. Earlier statements of "five, then ten" in PROJECT, WORK, QUALITY, the alignment matrix and evaluation reports are history.
+
+Alternatives: build ten main injects (meets the number plainly, at the cost above), or declare five final without the follow-up count (leaves an explicit signed figure unmet). Both are rejected by the user for now.
+
 ## ADR-047 - One name per thing on screen
 
 10 November 2026: after the Document type correction, the user asked for the remaining wording to be unified so that one thing has one name on every page. A review of every visible label found eight things with two to four names each.
