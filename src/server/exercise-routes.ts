@@ -15,6 +15,8 @@ import {
   RunSchema,
   ApprovalSchema,
   ReleaseSchema,
+  FollowUpSelectRequestSchema,
+  FollowUpSelectionSchema,
   Step0CheckSchema,
   Step0RequestSchema,
   type Step0Request,
@@ -22,6 +24,7 @@ import {
   type StartRequest,
   type StateRequest,
   type ApproveRequest,
+  type FollowUpSelectRequest,
   type ReleaseRequest,
 } from '../contracts/exercise.js';
 import type { Sessions } from './access.js';
@@ -115,6 +118,23 @@ export function registerExerciseRoutes(
           action,
         ),
     );
+  app.post<{ Params: Path; Body: FollowUpSelectRequest }>(
+    `${root}/follow-ups`,
+    {
+      schema: {
+        params,
+        body: FollowUpSelectRequestSchema,
+        response: { 200: FollowUpSelectionSchema, ...errors },
+      },
+    },
+    async (req) =>
+      service.selectFollowUp(
+        sessions.actor(req.cookies.ttx_session),
+        req.params.track,
+        req.params.runId,
+        req.body,
+      ),
+  );
   app.post<{ Params: Path; Body: ApproveRequest }>(
     `${root}/approvals`,
     {

@@ -43,6 +43,18 @@ export const InjectSchema = Type.Object(
     evaluationCriteria: Type.Optional(Type.Array(text(700), { minItems: 1, maxItems: 6 })),
     groundingClaimIds: Type.Optional(Type.Array(IdSchema, { minItems: 1, maxItems: 30 })),
     images: Type.Optional(Type.Array(InjectImageSchema, { maxItems: 2 })),
+    // A reviewed follow-up to a main inject (ADR-049). After the parent is closed the
+    // facilitator chooses one of its two options; the other never reaches participants.
+    followUpOf: Type.Optional(
+      Type.Object(
+        {
+          injectId: IdSchema,
+          option: Type.Union([Type.Literal('a'), Type.Literal('b')]),
+          trigger: text(500),
+        },
+        strict,
+      ),
+    ),
   },
   strict,
 );
@@ -206,6 +218,21 @@ export const ReleaseSchema = Type.Object(
   },
   strict,
 );
+export const FollowUpSelectionSchema = Type.Object(
+  {
+    id: IdSchema,
+    runId: IdSchema,
+    runRevision: revision,
+    packageHash: hash,
+    parentInjectId: IdSchema,
+    parentReleaseId: IdSchema,
+    injectId: IdSchema,
+    rationale: text(2000),
+    actorId: IdSchema,
+    selectedAt: at,
+  },
+  strict,
+);
 export const InboxSchema = Type.Array(
   Type.Object(
     {
@@ -254,6 +281,20 @@ export const ReviewSchema = Type.Object(
     step0Ready: Type.Boolean(),
     approval: Type.Union([ApprovalSchema, Type.Null()]),
     nextInject: Type.Union([Type.Object({ id: IdSchema, contentHash: hash }, strict), Type.Null()]),
+    // Present while a closed inject's follow-up is still to be chosen or released.
+    followUpChoice: Type.Union([
+      Type.Object(
+        {
+          parentInjectId: IdSchema,
+          parentReleaseId: IdSchema,
+          optionIds: Type.Array(IdSchema, { minItems: 2, maxItems: 2, uniqueItems: true }),
+          selectedInjectId: Type.Union([IdSchema, Type.Null()]),
+        },
+        strict,
+      ),
+      Type.Null(),
+    ]),
+    followUpSelections: Type.Array(FollowUpSelectionSchema, { maxItems: 100 }),
     releases: Type.Array(ReleaseSchema, { maxItems: 15 }),
   },
   strict,
@@ -287,6 +328,16 @@ export const ApproveRequestSchema = Type.Object(
   strict,
 );
 export const ReleaseRequestSchema = Type.Object({ ...command, approvalId: IdSchema }, strict);
+export const FollowUpSelectRequestSchema = Type.Object(
+  {
+    ...command,
+    packageHash: hash,
+    parentReleaseId: IdSchema,
+    injectId: IdSchema,
+    rationale: text(2000),
+  },
+  strict,
+);
 export const RunActivitySchema = Type.Array(
   Type.Object(
     {
@@ -303,6 +354,7 @@ export const RunActivitySchema = Type.Array(
         Type.Literal('response-recorded'),
         Type.Literal('disposition-recorded'),
         Type.Literal('position-closed'),
+        Type.Literal('follow-up-selected'),
         Type.Literal('run-completed'),
       ]),
       actorId: Type.Union([IdSchema, Type.Null()]),
@@ -333,4 +385,6 @@ export type StartRequest = Static<typeof StartRequestSchema>;
 export type StateRequest = Static<typeof StateRequestSchema>;
 export type ApproveRequest = Static<typeof ApproveRequestSchema>;
 export type ReleaseRequest = Static<typeof ReleaseRequestSchema>;
+export type FollowUpSelection = Static<typeof FollowUpSelectionSchema>;
+export type FollowUpSelectRequest = Static<typeof FollowUpSelectRequestSchema>;
 export type RunActivity = Static<typeof RunActivitySchema>;

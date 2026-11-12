@@ -3,6 +3,7 @@ import type { TSchema, Static } from '@sinclair/typebox';
 import type { Actor } from '../contracts/profile.js';
 import {
   ApprovalSchema,
+  FollowUpSelectionSchema,
   ReleaseSchema,
   RunSchema,
   Step0CheckSchema,
@@ -11,7 +12,10 @@ import {
   type ApproveRequest,
   type Approval,
   type BriefingView,
+  type FollowUpSelection,
+  type FollowUpSelectRequest,
   type Inbox,
+  type Inject,
   type Release,
   type ReleaseRequest,
   type Review,
@@ -163,16 +167,56 @@ export class ExerciseService {
     });
   }
 
+  // The one place that decides what may be released next. Main injects run in package order.
+  // After a closed inject that has follow-up options, the facilitator's latest selection for
+  // this exact package decides which option is next; the other is never released.
+  sequence(
+    context: ReturnType<ExerciseService['context']>,
+    releases: Release[] = this.store.exercises.releases(context.run.id),
+  ): {
+    outstanding: boolean;
+    next: Inject | undefined;
+    choice: Review['followUpChoice'];
+    exhausted: boolean;
+  } {
+    const { definition, run } = context;
+    const outstanding =
+      run.track === 'technical' &&
+      releases.some((release) => !this.store.outcomes.closure(release.id));
+    if (outstanding) return { outstanding, next: undefined, choice: null, exhausted: false };
+    const released = (id: string) => releases.find((release) => release.injectId === id);
+    const selections = this.store.exercises
+      .followUpSelections(run.id)
+      .filter((item) => item.packageHash === context.hash);
+    for (const main of definition.injects.filter((inject) => !inject.followUpOf)) {
+      const parent = released(main.id);
+      if (!parent) return { outstanding, next: main, choice: null, exhausted: false };
+      const options = definition.injects.filter(
+        (inject) => inject.followUpOf?.injectId === main.id,
+      );
+      if (!options.length) continue;
+      const selected = selections.findLast((item) => item.parentReleaseId === parent.id);
+      const chosen = options.find((inject) => inject.id === selected?.injectId);
+      if (chosen && released(chosen.id)) continue;
+      return {
+        outstanding,
+        next: chosen,
+        choice: {
+          parentInjectId: main.id,
+          parentReleaseId: parent.id,
+          optionIds: options.map((inject) => inject.id),
+          selectedInjectId: chosen?.id ?? null,
+        },
+        exhausted: false,
+      };
+    }
+    return { outstanding, next: undefined, choice: null, exhausted: true };
+  }
+
   review(actor: Actor, track: Track, runId: string): Review {
     const context = this.context(actor, track, runId, true);
     const releases = this.store.exercises.releases(runId);
-    const outstanding =
-      track === 'technical' && releases.some((release) => !this.store.outcomes.closure(release.id));
-    const next = outstanding
-      ? undefined
-      : context.definition.injects.find(
-          (inject) => !releases.some((release) => release.injectId === inject.id),
-        );
+    const { next, choice } = this.sequence(context, releases);
     const approval = this.store.exercises.latestApproval(runId);
     return {
       run: context.run,
@@ -192,6 +236,8 @@ export class ExerciseService {
           ? approval
           : null,
       nextInject: next ? { id: next.id, contentHash: fingerprint(next) } : null,
+      followUpChoice: choice,
+      followUpSelections: this.store.exercises.followUpSelections(runId),
       releases,
     };
   }
@@ -342,20 +388,64 @@ export class ExerciseService {
     });
   }
 
+  // Records which approved follow-up comes next. It releases nothing: the chosen inject still
+  // needs its own exact approval and release, and a later choice (allowed until that release)
+  // changes the run revision, so an approval for the earlier choice is no longer current.
+  selectFollowUp(
+    actor: Actor,
+    track: Track,
+    runId: string,
+    input: FollowUpSelectRequest,
+  ): FollowUpSelection {
+    return this.execute(
+      actor,
+      track,
+      runId,
+      'follow-up',
+      input,
+      FollowUpSelectionSchema,
+      (context) => {
+        this.requirePreparation(context);
+        if (context.run.state !== 'active')
+          conflict('Choosing a follow-up requires an active exercise.');
+        const { outstanding, choice } = this.sequence(context);
+        if (outstanding) conflict('Close the released position before choosing its follow-up.');
+        if (
+          !choice ||
+          input.packageHash !== context.hash ||
+          input.parentReleaseId !== choice.parentReleaseId ||
+          !choice.optionIds.includes(input.injectId)
+        )
+          conflict('That is not an approved follow-up for the inject awaiting a choice.');
+        const run = this.store.exercises.updateRun(context.run);
+        const selection: FollowUpSelection = {
+          id: `follow-up-${randomUUID()}`,
+          runId,
+          runRevision: run.revision,
+          packageHash: context.hash,
+          parentInjectId: choice.parentInjectId,
+          parentReleaseId: choice.parentReleaseId,
+          injectId: input.injectId,
+          rationale: input.rationale,
+          actorId: actor.id,
+          selectedAt: new Date().toISOString(),
+        };
+        this.store.exercises.saveFollowUpSelection(selection);
+        this.store.exercises.event(run, 'follow-up-selected', actor.id, selection.id);
+        return selection;
+      },
+    );
+  }
+
   approve(actor: Actor, track: Track, runId: string, request: ApproveRequest): Approval {
     const input = { ...request, recipientIds: [...request.recipientIds].sort() };
     return this.execute(actor, track, runId, 'approve', input, ApprovalSchema, (context) => {
       this.requirePreparation(context);
       if (context.run.state !== 'active') conflict('Approval requires an active exercise.');
-      const releases = this.store.exercises.releases(runId);
-      if (
-        track === 'technical' &&
-        releases.some((release) => !this.store.outcomes.closure(release.id))
-      )
-        conflict('Close the released position before approving the next inject.');
-      const inject = context.definition.injects.find(
-        (item) => !releases.some((release) => release.injectId === item.id),
-      );
+      const { outstanding, next: inject, choice } = this.sequence(context);
+      if (outstanding) conflict('Close the released position before approving the next inject.');
+      if (choice && !inject)
+        conflict('Choose the follow-up for the closed inject before approving the next inject.');
       if (
         !inject ||
         input.injectId !== inject.id ||
@@ -408,15 +498,10 @@ export class ExerciseService {
       this.requirePreparation(context);
       if (context.run.state !== 'active') conflict('Release requires an active exercise.');
       const approval = this.store.exercises.approval(input.approvalId);
-      const releases = this.store.exercises.releases(runId);
-      if (
-        track === 'technical' &&
-        releases.some((release) => !this.store.outcomes.closure(release.id))
-      )
-        conflict('Close the released position before releasing the next inject.');
-      const inject = context.definition.injects.find(
-        (item) => !releases.some((release) => release.injectId === item.id),
-      );
+      const { outstanding, next: inject, choice } = this.sequence(context);
+      if (outstanding) conflict('Close the released position before releasing the next inject.');
+      if (choice && !inject)
+        conflict('Choose the follow-up for the closed inject before releasing the next inject.');
       if (
         !approval ||
         !inject ||

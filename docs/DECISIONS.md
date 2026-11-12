@@ -2,6 +2,20 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-049 - Follow-ups are injects; the facilitator's choice is its own record
+
+12 November 2026: the user authorises building reviewed branching in stages, starting with the engine. This supersedes ADR-034's instruction to propose branches without building them. ADR-048 fixes the shape: five main injects and two approved follow-ups at each decision inject.
+
+A follow-up is an ordinary inject in the frozen package with one extra optional field, `followUpOf`, naming its parent inject, its option (`a` or `b`) and a short trigger description. It therefore uses the existing exact approval, release, recipient filtering, team response, disposition and closure without a second pipeline. A main inject has either no follow-ups or exactly an `a` and a `b`; a follow-up cannot have follow-ups. In a generated package every decision inject has its pair once any follow-up exists, a follow-up shares its parent's numbered position, and five main injects remain required. Packages without the field validate and hash exactly as before.
+
+One function, `ExerciseService.sequence`, now decides what may be released next; review, approval, release and completion all use it. Main injects run in package order. After a closed inject that has options, nothing further can be approved, released or completed until the facilitator records a choice. The choice is an append-only `follow_up_selections` record (schema v13) holding the parent release, the chosen inject, the package hash, a required rationale, the actor and the run revision, with a `follow-up-selected` activity entry. It releases nothing: the chosen follow-up still needs its own approval and release. A later choice is allowed until that release and raises the run revision, so an approval for the earlier choice stops being current. After release the choice is fixed. The option not chosen is never released and never enters a participant projection. Completion requires every main inject and every chosen follow-up to be closed.
+
+A follow-up takes a team response like any inject, so one exercise has eight response rounds: five main and three follow-up. The follow-up rounds are meant to be light (one or two expected actions, no new decision); that is a content rule for the generation stage, not an engine rule. Stated to the user as an assumption, not yet confirmed by them.
+
+Not in this stage: no AI recommendation (the interpretation's follow-up field stays empty), no generation or package-review screens for follow-ups, no control on the Exercise tab for making the choice, and no exercise-record or AAR support. The exercise record still refuses a package that is not exactly five injects, so a branching exercise cannot be captured yet. Outcome views number injects in release order, so a follow-up currently shows as the next number rather than under its parent.
+
+Alternatives: a separate follow-up entity with its own release path (duplicates approval, recipient and response rules), treating the choice as a field on the parent's closure (couples closing to choosing and prevents correcting a choice), or information-only follow-ups closed without a response (keeps five rounds but needs a new closure rule). The first two are rejected; the third remains open if the user prefers it. Maintenance: the sequencing function and its tests, one additive table, and the follow-up rules in package validation.
+
 ## ADR-048 - Five main injects; the 10-15 count comes from approved follow-ups
 
 11 November 2026: the user decides not to expand the exercise to ten main injects. Ten full rounds is judged too much for an SME trying a tabletop exercise and too much to test: each inject is a full read, discuss, respond, review and close cycle; the five-inject rehearsal package was already 5,117 words with 28 expected actions for the facilitator to review; and five is fixed in six places across generation, validation, freeze, interpretation and reporting. Ten main injects with their own follow-ups would roughly double all of that again.

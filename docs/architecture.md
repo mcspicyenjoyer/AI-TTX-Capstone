@@ -55,6 +55,8 @@ Future-run clarification logging closes a demonstrated provenance gap without im
 
 ### Proposed reviewed follow-ups
 
+12 November 2026 status (ADR-049): the engine part of this proposal is implemented. A follow-up is an inject with a `followUpOf` field in the [package contract](../src/contracts/exercise.ts); [package validation](../src/server/exercise-validation.ts) enforces the pair rules; `ExerciseService.sequence` in the [exercise service](../src/server/exercise-service.ts) is the single place that decides the next inject; and the facilitator's choice is an append-only `follow_up_selections` record written through `POST /api/tracks/:track/runs/:runId/follow-ups`. The recommendation, generation, review screens, exercise-record and AAR parts below remain proposals. Under ADR-048 every decision inject has exactly two follow-ups.
+
 Post-AAR proposal, 28 October; **not implemented or approved content**. Do not modify `package-15`, its completed trial or its confirmed profile. A future package revision would add a small reviewed follow-up set at the three existing decision points, not a new scenario generator or unrestricted branching tree.
 
 - Store a stable follow-up ID, parent decision position, objective/action references, trigger description, recipients, role bodies, facilitator notes, artefact IDs and a rejoin destination. Start with at most two alternatives per decision: an evidence-bearing supplier reply and a reply that leaves evidence unavailable or requires clarification. Both may lead to a valid hold; do not reward unsupported restoration.

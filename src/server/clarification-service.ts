@@ -77,7 +77,15 @@ export class ClarificationService {
         id: 'clarification-' + randomUUID(),
         runId,
         actorId: actor.id,
-        position: definition.injects.findIndex((i) => i.id === release.injectId) + 1,
+        position:
+          definition.injects
+            .filter((i) => !i.followUpOf)
+            .findIndex(
+              (i) =>
+                i.id ===
+                (definition.injects.find((item) => item.id === release.injectId)?.followUpOf
+                  ?.injectId ?? release.injectId),
+            ) + 1,
         recordedAt: new Date().toISOString(),
         profileId: definition.profileId,
         profileRevisionId: definition.profileRevisionId,

@@ -573,13 +573,13 @@ test('v11 migration preserves existing package and profile bytes and adds no ima
   await app.close();
   db((db) =>
     db.exec(
-      'DROP TABLE artefact_image_history; DROP TABLE artefact_images; PRAGMA user_version=11;',
+      'DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; PRAGMA user_version=11;',
     ),
   );
   store = new Store(join(directory, 'ttx.sqlite'));
   assert.equal(
     db((db) => db.prepare('PRAGMA user_version').get()!.user_version),
-    12,
+    13,
   );
   assert.deepEqual(
     db((db) => ({

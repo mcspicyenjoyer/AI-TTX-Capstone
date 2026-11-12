@@ -183,6 +183,13 @@ export function parseExerciseText(value: string): {
   return { elapsedMinutes, blocks };
 }
 
+// How many injects one exercise releases: every main inject, plus one of the two follow-ups
+// wherever a main inject has them. The option not chosen is never released.
+export function releaseTotal(injects: { id: string; followUpOf?: { injectId: string } }[]): number {
+  const parents = new Set(injects.flatMap((inject) => inject.followUpOf?.injectId ?? []));
+  return injects.filter((inject) => !inject.followUpOf).length + parents.size;
+}
+
 export const date = (value: string) =>
   new Date(value).toLocaleString('en-SG', { dateStyle: 'medium', timeStyle: 'short' });
 export const labels: Record<RunActivity[number]['kind'], string> = {
@@ -196,5 +203,6 @@ export const labels: Record<RunActivity[number]['kind'], string> = {
   'response-recorded': 'Team response recorded',
   'disposition-recorded': 'Facilitator disposition recorded',
   'position-closed': 'Inject closed',
+  'follow-up-selected': 'Follow-up chosen',
   'run-completed': 'Exercise completed',
 };

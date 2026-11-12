@@ -36,17 +36,42 @@ export function readPackage(value: unknown): ExercisePackage {
     )
       throw new Error('Role-specific bodies must match the exact recipient roles.');
   }
+  // Follow-ups hang off main injects only, and a main inject has either none or exactly an
+  // 'a' and a 'b' option.
+  const mains = definition.injects.filter((inject) => !inject.followUpOf);
+  const followUps = definition.injects.filter((inject) => inject.followUpOf);
+  if (followUps.some((item) => !mains.some((main) => main.id === item.followUpOf!.injectId)))
+    throw new Error('A follow-up must belong to a main inject in this package.');
+  for (const main of mains) {
+    const options = followUps
+      .filter((item) => item.followUpOf!.injectId === main.id)
+      .map((item) => item.followUpOf!.option)
+      .sort();
+    if (options.length && options.join() !== 'a,b')
+      throw new Error('An inject with follow-ups needs exactly options a and b.');
+  }
   if (
     definition.kind === 'generated-five-inject' &&
-    (definition.injects.length !== 5 ||
+    (mains.length !== 5 ||
       definition.roles.length !== 3 ||
       !definition.objectives ||
       !definition.scenario ||
       !definition.sourceReviewHash ||
       !definition.facilitatorSupplierIds ||
+      mains.some((inject, index) => inject.position !== index + 1) ||
+      // Generated follow-ups belong to decision injects and share their parent's position.
+      followUps.some((item) => {
+        const parent = mains.find((main) => main.id === item.followUpOf!.injectId)!;
+        return !parent.decisionPoint || item.position !== parent.position;
+      }) ||
+      (followUps.length > 0 &&
+        mains.some(
+          (main) =>
+            !!main.decisionPoint &&
+            !followUps.some((item) => item.followUpOf!.injectId === main.id),
+        )) ||
       definition.injects.some(
-        (inject, index) =>
-          inject.position !== index + 1 ||
+        (inject) =>
           !inject.roleBodies ||
           inject.roleBodies.length !== 3 ||
           !inject.expectedActions ||

@@ -1,7 +1,7 @@
 import { Activity, Check, CheckCircle2, Pause, Play, Send, ShieldCheck } from 'lucide-react';
 import { RunSchema, ApprovalSchema, ReleaseSchema } from '../contracts/exercise.js';
 import type { ExerciseWorkspaceModel } from './use-exercise-workspace.js';
-import { date, labels, exerciseText, optionLabel } from './exercise-format.js';
+import { date, labels, exerciseText, optionLabel, releaseTotal } from './exercise-format.js';
 import { Step0Form } from './step0-form.js';
 import { EvidenceImages } from './artefact-images.js';
 import { RoleMessages } from './exercise-blocks.js';
@@ -144,7 +144,7 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
               <div className="section-heading">
                 <h2>Inject review</h2>
                 <span className="muted">
-                  {review.releases.length} / {review.package.injects.length} released
+                  {review.releases.length} / {releaseTotal(review.package.injects)} released
                 </span>
               </div>
               {inject ? (
@@ -238,9 +238,11 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                 </>
               ) : (
                 <p className="run-notice" role="status">
-                  {review.releases.length === review.package.injects.length
-                    ? 'Prepared release sequence exhausted.'
-                    : 'Close the released inject before the next one.'}
+                  {review.followUpChoice
+                    ? 'Choose a follow-up for the closed inject before the next inject.'
+                    : review.releases.length === releaseTotal(review.package.injects)
+                      ? 'Prepared release sequence exhausted.'
+                      : 'Close the released inject before the next one.'}
                 </p>
               )}
             </section>

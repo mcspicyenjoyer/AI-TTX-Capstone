@@ -77,7 +77,8 @@ export class OutcomeService {
   }
 
   review(actor: Actor, track: Track, runId: string): OutcomeReview {
-    const { run, definition } = this.context(actor, track, runId, true);
+    const context = this.context(actor, track, runId, true);
+    const { run } = context;
     const positions = this.positions(runId);
     return {
       run,
@@ -86,7 +87,7 @@ export class OutcomeService {
       canComplete:
         run.state === 'active' &&
         positions.length > 0 &&
-        positions.length === definition.injects.length &&
+        this.exercises.sequence(context).exhausted &&
         positions.every((item) => item.closed),
     };
   }
@@ -276,7 +277,7 @@ export class OutcomeService {
         const positions = this.positions(runId);
         if (
           !positions.length ||
-          positions.length !== context.definition.injects.length ||
+          !this.exercises.sequence(context).exhausted ||
           positions.some((p) => !p.closure)
         )
           conflict('Release and explicitly close every position before completing the run.');

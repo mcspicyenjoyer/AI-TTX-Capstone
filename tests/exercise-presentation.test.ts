@@ -6,6 +6,7 @@ import {
   exerciseText,
   optionLabel,
   parseExerciseText,
+  releaseTotal,
   sourceTitle,
   type ExerciseBlock,
 } from '../src/ui/exercise-format.js';
@@ -389,4 +390,23 @@ test('text in any other layout stays plain and complete', () => {
     assert(blocks.every((block) => block.kind === 'text'));
     keepsEveryLine('\n' + source);
   }
+});
+
+test('release total counts each main inject and one follow-up per pair', () => {
+  const main = (id: string) => ({ id });
+  const option = (id: string, injectId: string) => ({ id, followUpOf: { injectId } });
+  assert.equal(releaseTotal([]), 0);
+  assert.equal(releaseTotal([main('1'), main('2')]), 2);
+  assert.equal(
+    releaseTotal([main('1'), option('1a', '1'), option('1b', '1'), main('2'), main('3')]),
+    4,
+  );
+  // Five main injects with a pair at each of three decisions: eleven prepared, eight released.
+  const eleven = ['1', '2', '3', '4', '5'].flatMap((id) =>
+    ['1', '3', '5'].includes(id)
+      ? [main(id), option(id + 'a', id), option(id + 'b', id)]
+      : [main(id)],
+  );
+  assert.equal(eleven.length, 11);
+  assert.equal(releaseTotal(eleven), 8);
 });

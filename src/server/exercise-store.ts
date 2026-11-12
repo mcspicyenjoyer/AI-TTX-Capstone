@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
   ApprovalSchema,
+  FollowUpSelectionSchema,
   PreparationSchema,
   ReleaseSchema,
   RunSchema,
@@ -10,6 +11,7 @@ import {
   type Step0Check,
   type Approval,
   type ExercisePackage,
+  type FollowUpSelection,
   type Member,
   type Preparation,
   type Release,
@@ -74,6 +76,21 @@ export function migrateStep0(db: DatabaseSync): void {
     ) STRICT;
     CREATE INDEX step0_run_lookup ON step0_checks(run_id, sequence);
     PRAGMA user_version = 3;
+  `);
+}
+
+// Append-only facilitator choices between a closed inject's two approved follow-ups.
+export function migrateFollowUps(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE follow_up_selections (
+      sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
+      run_id TEXT NOT NULL REFERENCES exercise_runs(id),
+      parent_release_id TEXT NOT NULL REFERENCES inject_releases(id),
+      inject_id TEXT NOT NULL,
+      payload TEXT NOT NULL CHECK(json_valid(payload))
+    ) STRICT;
+    CREATE INDEX follow_up_run_lookup ON follow_up_selections(run_id, sequence);
+    PRAGMA user_version = 13;
   `);
 }
 
@@ -256,6 +273,31 @@ export class ExerciseStore {
       .run(value.id, value.runId, value.injectId, value.approvalId, JSON.stringify(value));
     for (const recipient of value.recipientIds)
       this.db.prepare('INSERT INTO release_recipients VALUES (?, ?)').run(value.id, recipient);
+  }
+
+  followUpSelections(runId: string): FollowUpSelection[] {
+    return this.db
+      .prepare('SELECT * FROM follow_up_selections WHERE run_id = ? ORDER BY sequence LIMIT 100')
+      .all(runId)
+      .map((row) => {
+        const value = readStored(FollowUpSelectionSchema, JSON.parse(String(row.payload)));
+        if (
+          value.id !== row.id ||
+          value.runId !== row.run_id ||
+          value.parentReleaseId !== row.parent_release_id ||
+          value.injectId !== row.inject_id
+        )
+          throw new Error('Follow-up selection identity mismatch.');
+        return value;
+      });
+  }
+
+  saveFollowUpSelection(value: FollowUpSelection): void {
+    this.db
+      .prepare(
+        'INSERT INTO follow_up_selections (id, run_id, parent_release_id, inject_id, payload) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run(value.id, value.runId, value.parentReleaseId, value.injectId, JSON.stringify(value));
   }
 
   command(runId: string, key: string): { hash: string; result: unknown } | null {
