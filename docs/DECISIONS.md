@@ -2,6 +2,16 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-052 - Bounded live trial of the follow-up recommendation
+
+14 November 2026: the user asks why the recommendation was tested only with a fake provider and authorises live calls through their Codex subscription. Ordinary tests stay independent of live AI, as AGENTS requires; a separate, bounded live trial is added beside them rather than replacing them.
+
+The trial is a script, [`scripts/trial-follow-up-recommendation.ts`](../scripts/trial-follow-up-recommendation.ts). It builds a disposable synthetic database outside the repository, drives the application's own request, claim and complete path, and makes five calls with no retry and no paid fallback. It re-runs the offline isolation audit before every call, as the worker does, and refuses to run again in a directory that already holds results. Results are in the [trial report](evaluation/follow-up-recommendation-trial-2026-11-14.md).
+
+This is feasibility evidence for `response-interpretation-2`, not the branch-agreement evaluation Form B objective 11 requires: five cases, author-written expectations, hand-added follow-ups. The earlier thirty-call interpretation allowance under ADR-034 applied to that milestone's database; this trial used a new disposable one and five calls under the user's new authority. Further live calls need the same kind of explicit bound.
+
+Alternatives: wire a live call into the ordinary test suite (tests would depend on a subscription and cost usage on every run), or wait for generated follow-ups before any live call (leaves the new prompt untried for a whole stage). Both rejected.
+
 ## ADR-051 - The interpretation may recommend one approved follow-up, or abstain
 
 14 November 2026: branching stage 2, authorised by the user. Form B objective 9 asks for a recommended follow-up from the branches approved for the exercise. Until now the interpretation's `recommendedFollowUpId` was fixed to null.
