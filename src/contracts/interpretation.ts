@@ -49,29 +49,50 @@ const summaryEvidence = Type.Union([
   ),
   Type.Literal('no supporting text'),
 ]);
+const assessment = {
+  actions: ActionAssessmentsSchema,
+  summary: Type.Object({ decision: summaryEvidence, rationale: summaryEvidence }, strict),
+  risks: Type.Array(
+    Type.Object(
+      {
+        kind: choice([
+          'unverified-team-claim',
+          'unresolved-disagreement',
+          'ai-directed-instruction',
+        ] as const),
+        evidence: Type.Array(ResponseQuoteSchema, {
+          minItems: 1,
+          maxItems: 3,
+          uniqueItems: true,
+        }),
+      },
+      strict,
+    ),
+    { maxItems: 6 },
+  ),
+};
+// What the provider returns for an inject without follow-ups. Unchanged from
+// response-interpretation-1, whose evaluation used exactly this schema.
+export const InterpretationPlainOutputSchema = Type.Object(
+  { ...assessment, recommendedFollowUpId: Type.Null() },
+  strict,
+);
+// What the provider returns when the inject has two approved follow-ups (ADR-051): one of
+// their ids or null to abstain, with response evidence or "no supporting text".
+export const InterpretationFollowUpOutputSchema = Type.Object(
+  {
+    ...assessment,
+    recommendedFollowUpId: Type.Union([IdSchema, Type.Null()]),
+    followUpEvidence: summaryEvidence,
+  },
+  strict,
+);
+// The stored form covers both; earlier records have no follow-up evidence.
 export const InterpretationOutputSchema = Type.Object(
   {
-    actions: ActionAssessmentsSchema,
-    summary: Type.Object({ decision: summaryEvidence, rationale: summaryEvidence }, strict),
-    risks: Type.Array(
-      Type.Object(
-        {
-          kind: choice([
-            'unverified-team-claim',
-            'unresolved-disagreement',
-            'ai-directed-instruction',
-          ] as const),
-          evidence: Type.Array(ResponseQuoteSchema, {
-            minItems: 1,
-            maxItems: 3,
-            uniqueItems: true,
-          }),
-        },
-        strict,
-      ),
-      { maxItems: 6 },
-    ),
-    recommendedFollowUpId: Type.Null(),
+    ...assessment,
+    recommendedFollowUpId: Type.Union([IdSchema, Type.Null()]),
+    followUpEvidence: Type.Optional(summaryEvidence),
   },
   strict,
 );
@@ -96,6 +117,20 @@ export const InterpretationInputSchema = Type.Object(
       maxItems: 6,
     }),
     response: InterpretationResponseSchema,
+    // The inject's two approved follow-ups, by id and trigger only; never their content.
+    followUps: Type.Optional(
+      Type.Array(
+        Type.Object(
+          {
+            id: IdSchema,
+            option: choice(['a', 'b'] as const),
+            trigger: Type.String({ minLength: 1, maxLength: 500 }),
+          },
+          strict,
+        ),
+        { minItems: 2, maxItems: 2 },
+      ),
+    ),
   },
   strict,
 );

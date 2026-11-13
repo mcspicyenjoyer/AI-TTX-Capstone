@@ -2,6 +2,20 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-051 - The interpretation may recommend one approved follow-up, or abstain
+
+14 November 2026: branching stage 2, authorised by the user. Form B objective 9 asks for a recommended follow-up from the branches approved for the exercise. Until now the interpretation's `recommendedFollowUpId` was fixed to null.
+
+When the interpreted inject has two approved follow-ups, the interpretation input lists them by id, option and trigger description only. Their titles and role messages are not sent: the provider chooses between two described conditions, it does not read or write follow-up content. The output names one of those two ids or null to abstain, with `followUpEvidence`: one or two exact response quotes, or "no supporting text" when the match rests on what the team did not say. An abstention always carries "no supporting text". The application rejects any other id (invented, a main inject, another inject's follow-up), a missing evidence statement, an invented quote, and any extra field. A recommendation changes nothing in the exercise: no release, choice, closure or run revision.
+
+An inject without follow-ups is interpreted exactly as before. Its instructions, provider output schema and `response-interpretation-1` version are byte-identical to the recipe evaluated in October, and a test pins both fingerprints. Only an inject with follow-ups uses `response-interpretation-2`, which replaces the closing paragraph of the instructions and uses a second provider schema. The stored output schema accepts both forms, so earlier records stay valid.
+
+The facilitator's choice records the recommendation it was made against. Only an interpretation the facilitator has reviewed (accepted, edited or overridden) counts, for the closed inject's current response under the same package hash; an unreviewed AI proposal is ignored and a rejected one leaves nothing. The server derives this at the moment of choice; the client cannot supply it. The record therefore shows three distinct cases: chosen as recommended, chosen against the recommendation or after an abstention, and chosen unaided. Manual interpretation works without AI and may also recommend.
+
+Not evaluated: `response-interpretation-2` has had no live call. Whether its recommendations agree with a human's choice is the branch-agreement evaluation Form B objective 11 requires, and it needs follow-up content that does not exist yet. Not built: any screen showing the recommendation or offering the choice; the interpretation editor only starts a manual assessment as an abstention so that it validates. No dependency or migration.
+
+Alternatives: send the follow-up content to the provider (more input for no better choice, and unreleased text leaves the application), let the provider describe a follow-up in words (unapproved content during play, which Form B excludes), or take the raw AI proposal as the recommendation (skips human review). All rejected. Maintenance: two instruction endings, two provider schemas, the follow-up rules in the validator and the recommendation lookup in the exercise service.
+
 ## ADR-050 - Follow-ups are for information unless they bring a new action
 
 14 November 2026: the user decides that an exercise has five response rounds. The three follow-ups are meaningful information, and another mandatory response is added only when a follow-up brings a genuinely new action to assess, not merely because another message was delivered. This replaces ADR-049's assumption that every follow-up takes a team response (eight rounds).

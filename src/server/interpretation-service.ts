@@ -17,7 +17,10 @@ import { expectedActionText } from './generation-content.js';
 import { AppError } from './errors.js';
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
-import { interpretationPromptVersion, validateInterpretation } from './interpretation-content.js';
+import {
+  interpretationPromptVersionFor,
+  validateInterpretation,
+} from './interpretation-content.js';
 
 function conflict(message: string): never {
   throw new AppError(409, 'INTERPRETATION_CONFLICT', message);
@@ -54,6 +57,11 @@ export class InterpretationService {
       if (previous && previous.body !== delivery.body) conflict('Released role bodies disagree.');
       if (!previous) releasedRoleBodies.push({ roleId: member.roleId, body: delivery.body });
     }
+    const followUps = context.definition.injects.flatMap((item) =>
+      item.followUpOf?.injectId === inject.id
+        ? [{ id: item.id, option: item.followUpOf.option, trigger: item.followUpOf.trigger }]
+        : [],
+    );
     const input = readStored(InterpretationInputSchema, {
       releasedRoleBodies,
       expectedActions: inject.expectedActions.map((text) => {
@@ -67,6 +75,7 @@ export class InterpretationService {
         rationale: response.rationale,
         informationRequests: response.informationRequests,
       },
+      ...(followUps.length ? { followUps } : {}),
     });
     return {
       context,
@@ -184,7 +193,7 @@ export class InterpretationService {
         caseId: evaluation?.caseId ?? null,
         revision: 1,
         status: input.mode === 'ai' ? 'queued' : 'manual',
-        promptVersion: interpretationPromptVersion,
+        promptVersion: interpretationPromptVersionFor(packet),
         createdAt: at,
         updatedAt: at,
         startedAt: null,

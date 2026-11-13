@@ -221,6 +221,16 @@ export const ReleaseSchema = Type.Object(
   },
   strict,
 );
+// The facilitator-reviewed interpretation in force when a choice is made. A null follow-up
+// id means that reviewed interpretation abstained.
+export const FollowUpRecommendationSchema = Type.Object(
+  {
+    interpretationId: IdSchema,
+    interpretationRevision: revision,
+    recommendedInjectId: Type.Union([IdSchema, Type.Null()]),
+  },
+  strict,
+);
 export const FollowUpSelectionSchema = Type.Object(
   {
     id: IdSchema,
@@ -231,6 +241,8 @@ export const FollowUpSelectionSchema = Type.Object(
     parentReleaseId: IdSchema,
     injectId: IdSchema,
     rationale: text(2000),
+    // Absent when no reviewed interpretation existed: the facilitator chose unaided.
+    recommendation: Type.Optional(FollowUpRecommendationSchema),
     actorId: IdSchema,
     selectedAt: at,
   },
@@ -292,6 +304,7 @@ export const ReviewSchema = Type.Object(
           parentReleaseId: IdSchema,
           optionIds: Type.Array(IdSchema, { minItems: 2, maxItems: 2, uniqueItems: true }),
           selectedInjectId: Type.Union([IdSchema, Type.Null()]),
+          recommendation: Type.Union([FollowUpRecommendationSchema, Type.Null()]),
         },
         strict,
       ),

@@ -206,11 +206,40 @@ export class ExerciseService {
           parentReleaseId: parent.id,
           optionIds: options.map((inject) => inject.id),
           selectedInjectId: chosen?.id ?? null,
+          recommendation: this.recommendation(context, parent.id),
         },
         exhausted: false,
       };
     }
     return { outstanding, next: undefined, choice: null, exhausted: true };
+  }
+
+  // Only an interpretation the facilitator has reviewed counts, and only for the closed
+  // inject's current response under this exact package. An unreviewed AI proposal is ignored.
+  private recommendation(
+    context: ReturnType<ExerciseService['context']>,
+    parentReleaseId: string,
+  ): NonNullable<Review['followUpChoice']>['recommendation'] {
+    const responseId = this.store.outcomes.responses(parentReleaseId).at(-1)?.id;
+    const reviewed = this.store.interpretations
+      .list(context.run.id)
+      .filter(
+        (record) =>
+          record.purpose === 'run' &&
+          record.releaseId === parentReleaseId &&
+          record.responseId === responseId &&
+          record.packageHash === context.hash &&
+          !!record.review?.output,
+      )
+      .sort((a, b) => a.review!.recordedAt.localeCompare(b.review!.recordedAt))
+      .at(-1);
+    return reviewed
+      ? {
+          interpretationId: reviewed.id,
+          interpretationRevision: reviewed.revision,
+          recommendedInjectId: reviewed.review!.output!.recommendedFollowUpId,
+        }
+      : null;
   }
 
   review(actor: Actor, track: Track, runId: string): Review {
@@ -427,6 +456,7 @@ export class ExerciseService {
           parentReleaseId: choice.parentReleaseId,
           injectId: input.injectId,
           rationale: input.rationale,
+          ...(choice.recommendation ? { recommendation: choice.recommendation } : {}),
           actorId: actor.id,
           selectedAt: new Date().toISOString(),
         };

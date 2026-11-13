@@ -389,6 +389,7 @@ test('the facilitator chooses one approved follow-up after closure; the other is
     parentReleaseId,
     optionIds: ['follow-a', 'follow-b'],
     selectedInjectId: null,
+    recommendation: null,
   });
   // Nothing can be approved, released or completed past an unanswered choice.
   for (const id of ['follow-a', 'main-2']) {

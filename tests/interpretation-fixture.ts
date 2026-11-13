@@ -14,6 +14,8 @@ export function prepareInterpretationRun(
   plan = generationPlan(),
   profile = generationProfile,
   target = generationTarget,
+  // Runs after the package is frozen and before Step 0 binds to its hash.
+  afterFreeze?: (runId: string) => void,
 ) {
   const actor = store.loginIdentity('facilitator')!.actor;
   if (!store.profile(profile.profileId, profile.revisionId))
@@ -42,6 +44,7 @@ export function prepareInterpretationRun(
     });
   draft = generator.freeze(actor, draft.draft.id, revision());
   const runId = draft.draft.runId!;
+  afterFreeze?.(runId);
   const exercises = new ExerciseService(store),
     outcomes = new OutcomeService(store, exercises);
   const state = () => ({

@@ -178,6 +178,8 @@ function AssessmentReview({
       summary: { decision: 'no supporting text', rationale: 'no supporting text' },
       risks: [],
       recommendedFollowUpId: null,
+      // An inject with approved follow-ups needs a stated recommendation or abstention.
+      ...(record.input.followUps ? { followUpEvidence: 'no supporting text' as const } : {}),
     };
   const [output, setOutput] = useState<InterpretationOutput>(structuredClone(initial));
   const [notes, setNotes] = useState('');
