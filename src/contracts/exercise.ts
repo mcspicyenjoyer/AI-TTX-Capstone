@@ -51,6 +51,9 @@ export const InjectSchema = Type.Object(
           injectId: IdSchema,
           option: Type.Union([Type.Literal('a'), Type.Literal('b')]),
           trigger: text(500),
+          // Information-only follow-ups are read and acknowledged; they take no team
+          // response. 'required' is for a follow-up that brings a new action to assess.
+          response: Type.Union([Type.Literal('information-only'), Type.Literal('required')]),
         },
         strict,
       ),

@@ -2,6 +2,18 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-050 - Follow-ups are for information unless they bring a new action
+
+14 November 2026: the user decides that an exercise has five response rounds. The three follow-ups are meaningful information, and another mandatory response is added only when a follow-up brings a genuinely new action to assess, not merely because another message was delivered. This replaces ADR-049's assumption that every follow-up takes a team response (eight rounds).
+
+Every follow-up now states `response: 'information-only'` or `'required'` in its `followUpOf` field. An information-only follow-up is approved and released like any inject, but it takes no team response and no separate review: the server refuses a response, a disposition and an ordinary closure for it. One facilitator command, `POST .../acknowledgements` with a required note, closes it. Because it has nothing to assess, it cannot carry expected actions, evaluation criteria or a decision point, and a generated one needs only its three role messages and grounding. A `required` follow-up behaves exactly like a main inject and must carry its actions and criteria. Outcome views report `responseExpected` for each released inject so screens can show the right control.
+
+The acknowledgement reuses the existing records instead of adding a table: it writes a reviewed disposition holding the facilitator's note, with no response and no unresolved gap, and a closure with a fixed rationale saying no team response was required. Both are written in one transaction. This keeps one closure per released inject for sequencing, completion and the later exercise record.
+
+Consequences: one exercise still delivers eight injects, with five response rounds by default. Follow-up generation should default to information-only and mark a follow-up `required` only when it adds an expected action. The exercise record and AAR stage must present an acknowledged follow-up as information delivered, not as an unanswered inject; the disposition's empty response alone would read as unanswered there.
+
+Alternatives: keep a response on every follow-up (eight rounds, rejected by the user), let participants answer optionally (unclear records and an idle response form), or add a separate acknowledgement table (a second closure path for sequencing and reporting to handle). Maintenance: the response flag, three refusals and one command in the outcome service, with their tests.
+
 ## ADR-049 - Follow-ups are injects; the facilitator's choice is its own record
 
 12 November 2026: the user authorises building reviewed branching in stages, starting with the engine. This supersedes ADR-034's instruction to propose branches without building them. ADR-048 fixes the shape: five main injects and two approved follow-ups at each decision inject.
@@ -10,7 +22,7 @@ A follow-up is an ordinary inject in the frozen package with one extra optional 
 
 One function, `ExerciseService.sequence`, now decides what may be released next; review, approval, release and completion all use it. Main injects run in package order. After a closed inject that has options, nothing further can be approved, released or completed until the facilitator records a choice. The choice is an append-only `follow_up_selections` record (schema v13) holding the parent release, the chosen inject, the package hash, a required rationale, the actor and the run revision, with a `follow-up-selected` activity entry. It releases nothing: the chosen follow-up still needs its own approval and release. A later choice is allowed until that release and raises the run revision, so an approval for the earlier choice stops being current. After release the choice is fixed. The option not chosen is never released and never enters a participant projection. Completion requires every main inject and every chosen follow-up to be closed.
 
-A follow-up takes a team response like any inject, so one exercise has eight response rounds: five main and three follow-up. The follow-up rounds are meant to be light (one or two expected actions, no new decision); that is a content rule for the generation stage, not an engine rule. Stated to the user as an assumption, not yet confirmed by them.
+Superseded by ADR-050 on 14 November: follow-ups are information-only unless marked as needing a response. As first written: a follow-up takes a team response like any inject, so one exercise has eight response rounds: five main and three follow-up. The follow-up rounds are meant to be light (one or two expected actions, no new decision); that is a content rule for the generation stage, not an engine rule. Stated to the user as an assumption, not yet confirmed by them.
 
 Not in this stage: no AI recommendation (the interpretation's follow-up field stays empty), no generation or package-review screens for follow-ups, no control on the Exercise tab for making the choice, and no exercise-record or AAR support. The exercise record still refuses a package that is not exactly five injects, so a branching exercise cannot be captured yet. Outcome views number injects in release order, so a follow-up currently shows as the next number rather than under its parent.
 

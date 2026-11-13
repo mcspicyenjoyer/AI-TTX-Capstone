@@ -11,6 +11,7 @@ import {
   ClosureSchema,
   CompletionRequestSchema,
   CompletionSchema,
+  AcknowledgeRequestSchema,
   TeamOutcomesSchema,
   OutcomeReviewSchema,
 } from '../contracts/outcomes.js';
@@ -69,5 +70,11 @@ export function registerOutcomeRoutes(
     service.disposition.bind(service),
   );
   post('closures', ClosureRequestSchema, ClosureSchema, service.close.bind(service));
+  post(
+    'acknowledgements',
+    AcknowledgeRequestSchema,
+    ClosureSchema,
+    service.acknowledge.bind(service),
+  );
   post('complete', CompletionRequestSchema, CompletionSchema, service.complete.bind(service));
 }

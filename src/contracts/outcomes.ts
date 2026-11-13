@@ -65,10 +65,17 @@ export const ClosureRequestSchema = Type.Object(
   strict,
 );
 export const CompletionRequestSchema = Type.Object({ ...command, rationale: text() }, strict);
+// Closes an information-only follow-up in one step; the note is the facilitator's observation.
+export const AcknowledgeRequestSchema = Type.Object(
+  { ...command, releaseId: IdSchema, note: text() },
+  strict,
+);
 const position = {
   releaseId: IdSchema,
   position: Type.Integer({ minimum: 1, maximum: 15 }),
   response: Type.Union([ResponseViewSchema, Type.Null()]),
+  // False for an information-only follow-up: it is acknowledged, not answered.
+  responseExpected: Type.Boolean(),
   closed: Type.Boolean(),
 };
 export const TeamOutcomesSchema = Type.Object(
@@ -105,5 +112,6 @@ export type ResponseRequest = Static<typeof ResponseRequestSchema>;
 export type DispositionRequest = Static<typeof DispositionRequestSchema>;
 export type ClosureRequest = Static<typeof ClosureRequestSchema>;
 export type CompletionRequest = Static<typeof CompletionRequestSchema>;
+export type AcknowledgeRequest = Static<typeof AcknowledgeRequestSchema>;
 export type TeamOutcomes = Static<typeof TeamOutcomesSchema>;
 export type OutcomeReview = Static<typeof OutcomeReviewSchema>;

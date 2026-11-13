@@ -50,6 +50,15 @@ export function readPackage(value: unknown): ExercisePackage {
     if (options.length && options.join() !== 'a,b')
       throw new Error('An inject with follow-ups needs exactly options a and b.');
   }
+  // With no response to assess, an information-only follow-up carries no assessment content.
+  if (
+    followUps.some(
+      (item) =>
+        item.followUpOf!.response === 'information-only' &&
+        (item.expectedActions || item.evaluationCriteria || item.decisionPoint),
+    )
+  )
+    throw new Error('An information-only follow-up cannot carry actions, criteria or a decision.');
   if (
     definition.kind === 'generated-five-inject' &&
     (mains.length !== 5 ||
@@ -74,8 +83,8 @@ export function readPackage(value: unknown): ExercisePackage {
         (inject) =>
           !inject.roleBodies ||
           inject.roleBodies.length !== 3 ||
-          !inject.expectedActions ||
-          !inject.evaluationCriteria ||
+          (inject.followUpOf?.response !== 'information-only' &&
+            (!inject.expectedActions || !inject.evaluationCriteria)) ||
           !inject.groundingClaimIds,
       ))
   )

@@ -22,13 +22,19 @@ import { prepareInterpretationRun } from './interpretation-fixture.js';
 import { generationTarget } from './generation-fixture.js';
 
 // A hand-written package: one inject with two approved follow-ups, then a closing inject.
+// Option a is for information only; option b brings a new action and needs a team response.
 const base = technicalPackage.injects[0]!;
 const followUp = (option: 'a' | 'b', trigger: string) => ({
   ...base,
   id: `follow-${option}`,
   title: `Follow-up ${option.toUpperCase()}`,
   body: `SIMULATION. FOLLOW_${option.toUpperCase()}_ONLY: the supplier replies.`,
-  followUpOf: { injectId: 'main-1', option, trigger },
+  followUpOf: {
+    injectId: 'main-1',
+    option,
+    trigger,
+    response: option === 'a' ? ('information-only' as const) : ('required' as const),
+  },
 });
 const definition: ExercisePackage = {
   ...technicalPackage,
@@ -252,6 +258,27 @@ test('package validation requires exactly options a and b on a main inject', () 
   assert.throws(() =>
     readPackage(withInjects([main, a, { ...b, followUpOf: { ...b.followUpOf!, trigger: ' ' } }])),
   );
+  // Every follow-up states whether it takes a response, and an information-only one has
+  // nothing to assess.
+  const unstated: Record<string, unknown> = { ...b.followUpOf! };
+  delete unstated.response;
+  assert.throws(() =>
+    readPackage(withInjects([main, a, { ...b, followUpOf: unstated } as typeof b, last])),
+  );
+  for (const extra of [
+    { expectedActions: ['Ask for evidence.'] },
+    { evaluationCriteria: ['Evidence requested.'] },
+    { decisionPoint: 'containment' },
+  ])
+    assert.throws(
+      () => readPackage(withInjects([main, { ...a, ...extra }, b, last])),
+      /information-only follow-up cannot carry/,
+    );
+  assert.equal(
+    readPackage(withInjects([main, a, { ...b, expectedActions: ['Ask for evidence.'] }, last]))
+      .injects.length,
+    4,
+  );
 });
 
 test('a generated package takes two follow-ups at every decision inject or none at all', () => {
@@ -262,13 +289,26 @@ test('a generated package takes two follow-ups at every decision inject or none 
     const generated = store.exercises.package(run.packageId, run.packageRevisionId).definition;
     const decisions = generated.injects.filter((inject) => inject.decisionPoint);
     assert.equal(decisions.length, 3);
+    // Option a is information-only and so has no actions or criteria; option b keeps them.
     const options = (parent: ExercisePackage['injects'][number]) =>
-      (['a', 'b'] as const).map((option) => ({
-        ...parent,
-        id: `${parent.id}-${option}`,
-        decisionPoint: null,
-        followUpOf: { injectId: parent.id, option, trigger: `Trigger ${option}.` },
-      }));
+      (['a', 'b'] as const).map((option) => {
+        const item: ExercisePackage['injects'][number] = {
+          ...parent,
+          id: `${parent.id}-${option}`,
+          decisionPoint: null,
+          followUpOf: {
+            injectId: parent.id,
+            option,
+            trigger: `Trigger ${option}.`,
+            response: option === 'a' ? 'information-only' : 'required',
+          },
+        };
+        if (option === 'a') {
+          delete item.expectedActions;
+          delete item.evaluationCriteria;
+        }
+        return item;
+      });
     const all = [...generated.injects, ...decisions.flatMap(options)];
     assert.equal(readPackage({ ...generated, injects: all }).injects.length, 11);
     // Five main injects stay required; follow-ups do not count towards them.
@@ -303,9 +343,23 @@ test('a generated package takes two follow-ups at every decision inject or none 
         readPackage({
           ...generated,
           injects: all.map((item) => {
-            if (!item.followUpOf) return item;
+            if (item.followUpOf?.response !== 'required') return item;
             const rest = { ...item };
             delete rest.expectedActions;
+            return rest;
+          }),
+        }),
+      /Generated package content is incomplete/,
+    );
+    // An information-only follow-up still needs its three role messages and grounding.
+    assert.throws(
+      () =>
+        readPackage({
+          ...generated,
+          injects: all.map((item) => {
+            if (item.followUpOf?.response !== 'information-only') return item;
+            const rest = { ...item };
+            delete rest.groundingClaimIds;
             return rest;
           }),
         }),
@@ -421,31 +475,64 @@ test('the facilitator chooses one approved follow-up after closure; the other is
     /FOLLOW_B_ONLY|follow-b/,
   );
 
-  // The chosen follow-up is answered and closed like any inject, then the main line resumes.
+  // An information-only follow-up takes no team response and no separate review; one
+  // facilitator acknowledgement closes it.
   const followRelease = (await review()).releases.at(-1)!.id;
-  const response = await ok(
-    'team-responses',
-    {
-      releaseId: followRelease,
-      previousResponseId: null,
-      actions: 'Review the supplier evidence with the incident lead.',
-      rationale: 'The follow-up supplied what the team asked for.',
-      informationRequests: '',
-    },
-    'participant',
+  const answer = {
+    releaseId: followRelease,
+    previousResponseId: null,
+    actions: 'Review the supplier evidence with the incident lead.',
+    rationale: 'The follow-up supplied what the team asked for.',
+    informationRequests: '',
+  };
+  const refusedAnswer = await post('team-responses', answer, 'participant');
+  assert.equal(refusedAnswer.statusCode, 409);
+  assert.match(refusedAnswer.json().error.message, /information only/);
+  assert.equal(
+    (
+      await post('dispositions', {
+        releaseId: followRelease,
+        responseId: null,
+        decision: 'reviewed',
+        observations: 'Read.',
+        unresolvedGaps: 'None.',
+      })
+    ).statusCode,
+    409,
   );
-  const disposition = await ok('dispositions', {
-    releaseId: followRelease,
-    responseId: response.id,
-    decision: 'reviewed',
-    observations: 'Discussed, not performed.',
-    unresolvedGaps: '',
-  });
-  await ok('closures', {
-    releaseId: followRelease,
-    dispositionId: disposition.id,
-    rationale: 'Follow-up discussed.',
-  });
+  let positions = (await outcomes()).positions;
+  assert.deepEqual(
+    positions.map((item) => [item.responseExpected, item.closed, item.responses.length]),
+    [
+      [true, true, 0],
+      [false, false, 0],
+    ],
+  );
+  const team = (await query(`${path}/team-responses`, undefined, 'participant')).json();
+  assert.equal(team.positions[1].responseExpected, false);
+  const note = { releaseId: followRelease, note: 'Read aloud; the team noted the reply.' };
+  assert.equal((await post('acknowledgements', note, 'participant')).statusCode, 403);
+  assert.equal((await post('acknowledgements', { ...note, note: ' ' })).statusCode, 400);
+  // A main inject cannot be closed this way.
+  assert.equal(
+    (await post('acknowledgements', { ...note, releaseId: parentReleaseId })).statusCode,
+    409,
+  );
+  const acknowledge = await command(note);
+  const closed = await query(`${path}/acknowledgements`, acknowledge);
+  assert.equal(closed.statusCode, 200, closed.body);
+  assert.deepEqual((await query(`${path}/acknowledgements`, acknowledge)).json(), closed.json());
+  assert.equal((await post('acknowledgements', note)).statusCode, 409);
+  positions = (await outcomes()).positions;
+  assert.equal(positions[1]!.closed, true);
+  assert.equal(positions[1]!.responses.length, 0);
+  // The record says what happened: a note, no response, and no gap implied.
+  assert.equal(positions[1]!.dispositions.length, 1);
+  assert.equal(positions[1]!.dispositions[0]!.responseId, null);
+  assert.equal(positions[1]!.dispositions[0]!.observations, note.note);
+  assert.equal(positions[1]!.dispositions[0]!.unresolvedGaps, '');
+  assert.equal(positions[1]!.closure!.dispositionId, positions[1]!.dispositions[0]!.id);
+  assert.match(positions[1]!.closure!.rationale, /no team response was required/);
   view = await review();
   assert.equal(view.nextInject!.id, 'main-2');
   assert.equal(view.followUpChoice, null);
@@ -472,6 +559,40 @@ test('the facilitator chooses one approved follow-up after closure; the other is
   );
   const activity = readResponse(RunActivitySchema, (await query(`${path}/activity`)).json());
   assert.equal(activity.filter((event) => event.kind === 'follow-up-selected').length, 2);
+});
+
+test('a follow-up marked as needing a response is answered and reviewed like any inject', async () => {
+  await releaseNext();
+  await closeOpen();
+  await ok('follow-ups', await choose('follow-b'));
+  await releaseNext();
+  const releaseId = (await review()).releases.at(-1)!.id;
+  const outcomes = async () =>
+    readResponse(OutcomeReviewSchema, (await query(`${path}/outcomes`)).json());
+  assert.equal((await outcomes()).positions[1]!.responseExpected, true);
+  const refused = await post('acknowledgements', { releaseId, note: 'Read.' });
+  assert.equal(refused.statusCode, 409);
+  assert.match(refused.json().error.message, /Only an information-only follow-up/);
+  const response = await ok(
+    'team-responses',
+    {
+      releaseId,
+      previousResponseId: null,
+      actions: 'Ask the supplier for the restore evidence now.',
+      rationale: 'The follow-up shows it was never requested.',
+      informationRequests: '',
+    },
+    'participant',
+  );
+  const disposition = await ok('dispositions', {
+    releaseId,
+    responseId: response.id,
+    decision: 'reviewed',
+    observations: 'Discussed, not performed.',
+    unresolvedGaps: '',
+  });
+  await ok('closures', { releaseId, dispositionId: disposition.id, rationale: 'Reviewed.' });
+  assert.equal((await review()).nextInject!.id, 'main-2');
 });
 
 test('a choice needs an active, current exercise and is rolled back with its activity', async () => {

@@ -16,6 +16,7 @@ import {
   type DispositionRequest,
   type ClosureRequest,
   type CompletionRequest,
+  type AcknowledgeRequest,
   type OutcomeReview,
   type TeamOutcomes,
 } from '../contracts/outcomes.js';
@@ -60,7 +61,16 @@ export class OutcomeService {
     return context;
   }
 
-  private positions(runId: string) {
+  // An information-only follow-up is acknowledged by the facilitator instead of answered.
+  private informationOnly(context: Context, injectId: string): boolean {
+    return (
+      context.definition.injects.find((inject) => inject.id === injectId)?.followUpOf?.response ===
+      'information-only'
+    );
+  }
+
+  private positions(context: Context) {
+    const runId = context.run.id;
     return this.store.exercises.releases(runId).map((release, index) => {
       const responses = this.store.outcomes.responses(release.id);
       const closure = this.store.outcomes.closure(release.id);
@@ -69,6 +79,7 @@ export class OutcomeService {
         position: index + 1,
         responses,
         response: responseView(responses.at(-1)),
+        responseExpected: !this.informationOnly(context, release.injectId),
         dispositions: this.store.outcomes.dispositions(release.id),
         closure,
         closed: !!closure,
@@ -79,7 +90,7 @@ export class OutcomeService {
   review(actor: Actor, track: Track, runId: string): OutcomeReview {
     const context = this.context(actor, track, runId, true);
     const { run } = context;
-    const positions = this.positions(runId);
+    const positions = this.positions(context);
     return {
       run,
       positions,
@@ -93,18 +104,22 @@ export class OutcomeService {
   }
 
   team(actor: Actor, track: Track, runId: string): TeamOutcomes {
-    const { run, member } = this.context(actor, track, runId, false);
+    const context = this.context(actor, track, runId, false);
+    const { run, member } = context;
     if (member.kind !== 'participant')
       throw new AppError(403, 'FORBIDDEN', 'Participant access required.');
     // Team discussion is shared; inject bodies and facilitator observations are not.
     return {
       run,
-      positions: this.positions(runId).map(({ releaseId, position, response, closed }) => ({
-        releaseId,
-        position,
-        response,
-        closed,
-      })),
+      positions: this.positions(context).map(
+        ({ releaseId, position, response, responseExpected, closed }) => ({
+          releaseId,
+          position,
+          response,
+          responseExpected,
+          closed,
+        }),
+      ),
     };
   }
 
@@ -144,10 +159,15 @@ export class OutcomeService {
     });
   }
 
-  private openRelease(context: Context, releaseId: string): void {
-    if (!this.store.exercises.releases(context.run.id).some((release) => release.id === releaseId))
+  // Returns whether the open release is an information-only follow-up.
+  private openRelease(context: Context, releaseId: string): boolean {
+    const release = this.store.exercises
+      .releases(context.run.id)
+      .find((item) => item.id === releaseId);
+    if (!release)
       throw new AppError(404, 'NOT_FOUND', 'That released position is unavailable in this run.');
     if (this.store.outcomes.closure(releaseId)) conflict('This position is already closed.');
+    return this.informationOnly(context, release.injectId);
   }
 
   private stamp(context: Context, actor: Actor, kind: string) {
@@ -171,7 +191,8 @@ export class OutcomeService {
       TeamResponseSchema,
       true,
       (context) => {
-        this.openRelease(context, input.releaseId);
+        if (this.openRelease(context, input.releaseId))
+          conflict('This follow-up is for information only; it takes no team response.');
         const previous = this.store.outcomes.responses(input.releaseId).at(-1);
         if ((previous?.id ?? null) !== input.previousResponseId)
           conflict('Review the latest team response before revising it.');
@@ -207,7 +228,8 @@ export class OutcomeService {
       DispositionSchema,
       false,
       (context) => {
-        this.openRelease(context, input.releaseId);
+        if (this.openRelease(context, input.releaseId))
+          conflict('Acknowledge an information-only follow-up; it has no response to review.');
         const response = this.store.outcomes.responses(input.releaseId).at(-1);
         if ((response?.id ?? null) !== input.responseId)
           conflict('Review the current response revision.');
@@ -235,7 +257,8 @@ export class OutcomeService {
 
   close(actor: Actor, track: Track, runId: string, input: ClosureRequest): Closure {
     return this.execute(actor, track, runId, 'close', input, ClosureSchema, false, (context) => {
-      this.openRelease(context, input.releaseId);
+      if (this.openRelease(context, input.releaseId))
+        conflict('Acknowledge an information-only follow-up to close it.');
       const disposition = this.store.outcomes.dispositions(input.releaseId).at(-1);
       const response = this.store.outcomes.responses(input.releaseId).at(-1);
       if (
@@ -264,6 +287,49 @@ export class OutcomeService {
     });
   }
 
+  // One facilitator step for an information-only follow-up: it records that the follow-up was
+  // delivered and noted, then closes it. No team response exists, and none is implied missing.
+  acknowledge(actor: Actor, track: Track, runId: string, input: AcknowledgeRequest): Closure {
+    return this.execute(
+      actor,
+      track,
+      runId,
+      'acknowledge',
+      input,
+      ClosureSchema,
+      false,
+      (context) => {
+        if (!this.openRelease(context, input.releaseId))
+          conflict('Only an information-only follow-up is closed by acknowledgement.');
+        const disposition: Disposition = {
+          ...this.stamp(context, actor, 'disposition'),
+          releaseId: input.releaseId,
+          responseId: null,
+          decision: 'reviewed',
+          observations: input.note,
+          unresolvedGaps: '',
+        };
+        this.store.outcomes.saveDisposition(disposition);
+        const noted = { ...context.run, revision: disposition.runRevision };
+        this.store.exercises.event(noted, 'disposition-recorded', actor.id, disposition.id);
+        const value: Closure = {
+          ...this.stamp({ ...context, run: noted }, actor, 'closure'),
+          releaseId: input.releaseId,
+          dispositionId: disposition.id,
+          rationale: 'Information-only follow-up acknowledged; no team response was required.',
+        };
+        this.store.outcomes.saveClosure(value);
+        this.store.exercises.event(
+          { ...noted, revision: value.runRevision },
+          'position-closed',
+          actor.id,
+          value.id,
+        );
+        return value;
+      },
+    );
+  }
+
   complete(actor: Actor, track: Track, runId: string, input: CompletionRequest): Completion {
     return this.execute(
       actor,
@@ -274,7 +340,7 @@ export class OutcomeService {
       CompletionSchema,
       false,
       (context) => {
-        const positions = this.positions(runId);
+        const positions = this.positions(context);
         if (
           !positions.length ||
           !this.exercises.sequence(context).exhausted ||
