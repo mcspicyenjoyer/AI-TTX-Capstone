@@ -317,18 +317,10 @@ main = screen(
   'Exercises',
   'Facilitator workspace',
   'Technical exercise / Draft run',
-  'Step 0 Ready precedes start. After start: Approve inject, then Release to inbox. Pausing freezes new writes; resume needs current context.',
+  'Confirm the briefing, then start. After start: Approve inject, then Release to inbox. Pausing freezes new writes; resume needs current context.',
 );
 tabs(main, ['Run', 'Record report'], 'Run');
-text(main, 'Team contact-route check', 20, 'Semi Bold');
-band(main, 'Ready / Recorded team answers and facilitator rationale');
-entry(main, 'First contact', 'Team names the incident coordination route.');
-entry(
-  main,
-  'Contact details and fallback',
-  'Team explains where to find the route and when to escalate.',
-);
-text(main, 'Prepared briefing', 20, 'Semi Bold');
+text(main, 'Starting arrangements', 20, 'Semi Bold');
 text(main, 'Common context, selected references and role-specific knowledge.', 16);
 text(main, '[x] Briefing and permitted actions acknowledged.', 15);
 actions(main, ['Confirm briefing and start']);

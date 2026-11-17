@@ -2,6 +2,22 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-053 - Step 0 is withdrawn
+
+17 November 2026: the user states that the Step 0 requirement belonged to a separate project and was applied to this one by mistake, and directs that it be removed from every form, from the code and from the documents so that later work does not build on it. Step 0 was the recorded team contact-route check before technical inject 1: three oral answers, named respondents and a facilitator Ready / Clarification required / Hold decision, required before start, approval, release and resume (ADR-022, extended by ADR-024/025 and referenced by ADR-033). It is not a Form B obligation. This is the explicit user authority AGENTS requires for removing a run precondition.
+
+Removed: the check's contracts, the `POST .../step0` route, the service gate, the facilitator form and its draft-recovery logic, the participant status notice, its record in new exercise-record snapshots, its place in the AAR finding categories and prompt (now `record-only-aar-4`), its tests and its browser suite. REQ-020 is withdrawn and its ID retired. `ReviewSchema` loses `step0Checks` and `step0Ready`; `BriefingViewSchema` loses `step0Status`.
+
+Kept, because they are ordinary exercise delivery and not Step 0: the role briefing, the package's gap dispositions, and the start command's requirements (exact confirmed profile, the briefing/gap/simulation acknowledgement, no package hold, every package role assigned) with its preparation record bound to package and assignments. Exact approval, release, pause/resume and closure rules are unchanged.
+
+Consequence for participants: an assigned participant now reads the common briefing, shared references and their own role briefing as soon as the run exists, instead of after a Ready decision. The withheld-until-Ready projection existed only so the prepared contact answer was not shown before the oral check. Other roles' briefings, facilitator material and unreleased injects stay excluded server-side.
+
+Earlier data is not deleted or rewritten. Schema version 3, which created `step0_checks`, is retired: a new database skips the table, and a database from an earlier build keeps its table and rows, unread. Two read-only legacy values stay so earlier evidence still loads: the `step0-recorded` activity kind and the `step0` record kind in snapshots captured before this decision. Nothing writes them. A stored Hold or missing check no longer blocks anything. A new snapshot of an earlier run omits the check's records. No AAR category may cite a `step0` record, so re-saving an earlier AAR review that cites one is refused until that finding is removed.
+
+Earlier decisions, WORK entries, evaluation reports and the archived history still mention Step 0. They record what was decided, built and run at the time and are left as written. They are not requirements; ADR-022's Step 0 instruction and ADR-025's Step 0 paragraph are superseded by this decision. ADR-022's tier 3-5 audience statement is not changed by this decision.
+
+Alternatives: drop the table and rewrite stored snapshots (destroys recorded evidence and breaks snapshot hashes; needs separate explicit authority), remove the two legacy values as well (earlier completed runs, snapshots and AARs would stop loading), or keep the check as an optional step (the user asked for removal, and an optional gate would keep inviting work on it). All rejected. Maintenance: two commented legacy literals and one retired migration version.
+
 ## ADR-052 - Bounded live trial of the follow-up recommendation
 
 14 November 2026: the user asks why the recommendation was tested only with a fake provider and authorises live calls through their Codex subscription. Ordinary tests stay independent of live AI, as AGENTS requires; a separate, bounded live trial is added beside them rather than replacing them.
@@ -338,7 +354,7 @@ At the ADR-029 checkpoint the interface was fake-provider-only. ADR-030 adds the
 
 ## Decision register
 
-Current delivery precedence: ADR-021 applies Form B first, with a five-inject intermediate baseline, expansion to ten and a parallel operational skeleton. ADR-029/030 record profile-first intake and its bounded subscription adapter; ADR-031 selects the simpler next-draft incident direction. Earlier decisions remain historical where superseded; their additional features are not prerequisites of baseline delivery.
+Current delivery precedence: ADR-053 withdraws Step 0; mentions of it in earlier entries are history. ADR-021 applies Form B first, with a five-inject intermediate baseline, expansion to ten and a parallel operational skeleton. ADR-029/030 record profile-first intake and its bounded subscription adapter; ADR-031 selects the simpler next-draft incident direction. Earlier decisions remain historical where superseded; their additional features are not prerequisites of baseline delivery.
 
 | ID / status / date | Decision and reason | Alternatives / consequence |
 | --- | --- | --- |
@@ -440,7 +456,9 @@ Alternatives: implement every accumulated design addition first, which postpones
 
 ## ADR-022 - Tier 3-5 audience and baseline briefing
 
-Accepted for scope clarification on 4 October 2026: the user identifies tiers 3-5 as the intended SME audience and expects people to know their incident contacts and basic responsibilities before play. Record this as a short Step 0 briefing/confirmation within baseline preparation, not an extra inject or revival of the deferred readiness engine. Requirements are in [PROJECT](PROJECT.md#step-0---baseline-preparation); the verified CSA mapping and proposed integration are in [architecture](architecture.md#step-0---baseline-preparation).
+Superseded in part on 17 November 2026: ADR-053 withdraws the Step 0 check this decision introduced. The text below is kept as the record of the original decision.
+
+Accepted for scope clarification on 4 October 2026: the user identifies tiers 3-5 as the intended SME audience and expects people to know their incident contacts and basic responsibilities before play. Record this as a short Step 0 briefing/confirmation within baseline preparation, not an extra inject or revival of the deferred readiness engine. Requirements are in [PROJECT](PROJECT.md#starting-arrangements-and-briefing); the verified CSA mapping and proposed integration are in [architecture](architecture.md#starting-arrangements-and-briefing).
 
 Distinguish expected basic arrangements from demonstrated capability and formal certification. Missing information is not proof of an absent process or failure of tiers 1-2; conversely, an audience label or completed briefing cannot establish compliance. Keep deliberate synthetic gaps visible to their appropriate roles and the reviewer, resolving essential preparation gaps explicitly before play rather than silently fixing the organisation or inventing readiness. The historical fixture remains unchanged. Synthetic tests are authorised; this does not authorise live contacts, AI processing or changes to saved demonstrations.
 
@@ -484,6 +502,8 @@ Follow-up review correction, 5 October: an unsaved Step 0 check blocks local sta
 The user-designated planning consultation is advisory, not scope authority or runtime evidence. Existing TASK-001D/E permits policy-independent outcome foundations alongside TASK-006's typed inputs, but unresolved play/role/content policies still precede playable integration. Early fake-provider cases do not prove actual model feasibility or authorise the application's live AI connection.
 
 ## ADR-025 - Bounded technical response loop and current handoff
+
+Superseded in part on 17 November 2026: ADR-053 withdraws Step 0, so the Step 0 paragraph below no longer applies. The response-loop decisions stand.
 
 Chosen on 5 October 2026 by the coding agent under the user's instruction to continue and exercise project judgement, after reviewing their supplied default proposals and latest website consultation. These are implementation defaults selected under that delegation, not a claim that the user personally specified every field or that the operational worker agreed the future package contract. ADR-021/022's Form B authority and tier 3-5 audience came from the user's direct instructions; neither establishes certification.
 

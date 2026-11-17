@@ -110,7 +110,7 @@ const store = new Store(join(data, 'ttx.sqlite'));
 const results: Record<string, unknown>[] = [];
 try {
   // No generator writes follow-ups yet, so the frozen fixture package gets two per decision
-  // inject here, before Step 0 binds to its hash.
+  // inject here, before the run starts against its hash.
   const context = prepareInterpretationRun(
     store,
     false,

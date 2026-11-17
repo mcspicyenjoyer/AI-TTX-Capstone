@@ -4,12 +4,7 @@ import type { Actor, Activity, Confirmation, Profile, ProfileList } from '../con
 import { AppError } from './errors.js';
 import { readProfile } from './validation.js';
 import { contentHash } from './integrity.js';
-import {
-  ExerciseStore,
-  migrateExercises,
-  migrateFollowUps,
-  migrateStep0,
-} from './exercise-store.js';
+import { ExerciseStore, migrateExercises, migrateFollowUps } from './exercise-store.js';
 import { OutcomeStore, migrateOutcomes } from './outcome-store.js';
 import { IntakeStore, migrateIntakes } from './intake-store.js';
 import { ExtractionStore, migrateExtractions } from './extraction-store.js';
@@ -57,7 +52,10 @@ export class Store {
       `);
       });
     if (version < 2) this.transaction(() => migrateExercises(this.db));
-    if (version < 3) this.transaction(() => migrateStep0(this.db));
+    // Version 3 is retired. It created a table for a preparation check that ADR-053 withdrew.
+    // New databases skip it; a database made by an earlier build keeps its table and rows
+    // untouched, and nothing reads or writes them.
+    if (version < 3) this.transaction(() => this.db.exec('PRAGMA user_version = 3'));
     if (version < 4) this.transaction(() => migrateOutcomes(this.db));
     if (version < 5) this.transaction(() => migrateIntakes(this.db));
     if (version < 6) this.transaction(() => migrateExtractions(this.db));

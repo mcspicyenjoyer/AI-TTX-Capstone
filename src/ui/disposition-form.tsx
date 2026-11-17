@@ -37,7 +37,7 @@ export function DispositionForm({
   const dirty = !!draft.observations || !!draft.unresolvedGaps || draft.decision !== 'reviewed';
   useUnsavedGuard(dirty || !!rationale.trim());
   return (
-    <fieldset className="step0-form" disabled={disabled}>
+    <fieldset className="record-form" disabled={disabled}>
       <legend>Facilitator review</legend>
       <p className="muted">
         {position.response

@@ -7,7 +7,7 @@ import { ParticipantExercise, ParticipantTechnicalExercise } from './participant
 import { OutcomeWorkspace } from './outcome-workspace.js';
 import { RecordReportWorkspace } from './record-report-workspace.js';
 import { ClarificationWorkspace } from './clarification-workspace.js';
-import { useCanLeave, useUnsavedGuard } from './unsaved-guard.js';
+import { useCanLeave } from './unsaved-guard.js';
 
 export function ExerciseWorkspace({
   actor,
@@ -21,21 +21,17 @@ export function ExerciseWorkspace({
   const canLeave = useCanLeave();
   const {
     disabled,
-    editing,
     reload,
     error,
     refreshError,
     pending,
     busy,
     perform,
-    setDraftContext,
     selected,
-    clearStep0,
     runs,
     loading,
     review,
   } = vm;
-  useUnsavedGuard(editing.current);
   return (
     <section className="exercise-workspace">
       <div className="page-heading">
@@ -47,7 +43,7 @@ export function ExerciseWorkspace({
           className="icon-button"
           title="Refresh exercises"
           aria-label="Refresh exercises"
-          disabled={disabled || editing.current}
+          disabled={disabled}
           onClick={() => void reload()}
         >
           <RefreshCw size={19} />
@@ -71,42 +67,16 @@ export function ExerciseWorkspace({
           Retry same request
         </button>
       )}
-      {editing.current && (
-        <div className="run-actions">
-          <button
-            className="secondary"
-            disabled={disabled}
-            onClick={() => {
-              setDraftContext('stale');
-              void reload(selected, false, true);
-            }}
-          >
-            <RefreshCw size={17} />
-            Refresh context and keep draft
-          </button>
-          <button
-            className="secondary"
-            disabled={disabled}
-            onClick={() => {
-              clearStep0();
-              void reload();
-            }}
-          >
-            Discard unsaved check
-          </button>
-        </div>
-      )}
       {runs.length > 0 && (
         <label className="exercise-picker">
           Exercise
           <select
             aria-label="Exercise"
             value={selected}
-            disabled={disabled || editing.current}
+            disabled={disabled}
             onChange={(event) => {
               if (!canLeave()) return;
               setTab('run');
-              clearStep0();
               void reload(event.target.value);
             }}
           >
@@ -136,7 +106,7 @@ export function ExerciseWorkspace({
             <button
               role="tab"
               aria-selected={tab === 'run'}
-              disabled={disabled || editing.current}
+              disabled={disabled}
               onClick={() => setTab('run')}
             >
               <List size={17} />
@@ -145,7 +115,7 @@ export function ExerciseWorkspace({
             <button
               role="tab"
               aria-selected={tab === 'report'}
-              disabled={disabled || editing.current}
+              disabled={disabled}
               onClick={() => setTab('report')}
             >
               <FileText size={17} />
@@ -169,7 +139,7 @@ export function ExerciseWorkspace({
               vm={vm}
               actor={actor}
               selected={selected}
-              blocked={disabled || editing.current}
+              blocked={disabled}
               onChanged={() => void reload()}
               onSessionExpired={onSessionExpired}
             />
@@ -181,7 +151,7 @@ export function ExerciseWorkspace({
             key={selected}
             actor={actor}
             selected={selected}
-            blocked={disabled || editing.current}
+            blocked={disabled}
             onChanged={() => void reload()}
             onSessionExpired={onSessionExpired}
           />

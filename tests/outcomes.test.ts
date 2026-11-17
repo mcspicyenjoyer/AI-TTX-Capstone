@@ -99,16 +99,6 @@ beforeEach(async () => {
     200,
   );
   const review = (await query(`${root}/review`)).json();
-  await ok('step0', {
-    packageHash: review.packageHash,
-    assignmentHash: review.assignmentHash,
-    respondentIds: ['demo-participant', 'demo-observer'],
-    firstContact: 'Controller.',
-    contactRoute: 'Synthetic card.',
-    fallback: 'Alternate controller route.',
-    decision: 'ready',
-    rationale: 'Both fixture roles represented.',
-  });
   await ok('start', {
     packageHash: review.packageHash,
     assignmentHash: review.assignmentHash,

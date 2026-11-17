@@ -14,59 +14,18 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
   await page.getByRole('button', { name: 'Confirm profile', exact: true }).click();
   await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Step 0: Starting arrangements' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Starting arrangements', exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve inject', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Release to inbox', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Confirm briefing and start' })).toBeDisabled();
-  let finishPoll!: () => void;
-  let signalPoll!: () => void;
-  const pollStarted = new Promise<void>((resolve) => {
-    signalPoll = resolve;
-  });
-  const pollHeld = new Promise<void>((resolve) => {
-    finishPoll = resolve;
-  });
-  await page.route('**/technical-check-01/review', async (route) => {
-    const response = await route.fetch();
-    const detail = await response.json();
-    // Distinguish this delayed read fixture from the currently displayed server revision.
-    detail.run.revision = 999;
-    signalPoll();
-    await pollHeld;
-    await route.fulfill({ response, json: detail });
-  });
-  const latePoll = page.waitForResponse((response) =>
-    response.url().endsWith('/technical-check-01/review'),
-  );
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await pollStarted;
-  await page
-    .getByLabel('Who would the team contact first?', { exact: true })
-    .fill('Synthetic incident lead through the controller.');
-  finishPoll();
-  await latePoll;
-  await page.unroute('**/technical-check-01/review');
   await expect(page.locator('.run-meta')).toContainText('Exercise revision 1');
-  await page
-    .getByLabel('How would they contact them or find the details?', { exact: true })
-    .fill('Consult the supplied synthetic contact card.');
-  await page
-    .getByLabel('What is their fallback or escalation route?', { exact: true })
-    .fill('Ask the controller to represent the alternate route, without making calls.');
-  await page
-    .getByLabel('Decision rationale and gap disposition', { exact: true })
-    .fill('Team oral response recorded; controller cover is a reviewed exercise assumption.');
-  await page.getByLabel('Facilitator decision', { exact: true }).selectOption('ready');
-  // Cross a polling interval with an unsaved oral answer; do not overwrite its context or text.
-  await page.waitForTimeout(5500);
-  await expect(page.getByLabel('Who would the team contact first?', { exact: true })).toHaveValue(
-    'Synthetic incident lead through the controller.',
-  );
   await fits(page);
-  await page.screenshot({ path: testInfo.outputPath('step0-desktop.png'), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('briefing-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await fits(page);
-  await page.screenshot({ path: testInfo.outputPath('step0-mobile.png'), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('briefing-mobile.png'), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1080 });
 
   const participantContext = await browser.newContext({ baseURL });
@@ -78,25 +37,16 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
       participant.getByText('No injects released to you.', { exact: true }),
     ).toBeVisible();
     await expect(participant.getByText('PRIVATE CONTROL NOTE', { exact: false })).toHaveCount(0);
-    await expect(
-      participant.getByText('same controller as the simulated alternative channel', {
-        exact: false,
-      }),
-    ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Record Step 0 decision', exact: true }).click();
-    await expect(
-      page.getByText('Team contact-route check recorded', { exact: true }),
-    ).toBeVisible();
+    // The acknowledgement survives a polling interval; starting still needs it ticked.
     await page.getByLabel('I have briefed the assigned roles', { exact: false }).check();
-    await page.getByLabel('Facilitator decision', { exact: true }).selectOption('hold');
-    await page
-      .getByLabel('Decision rationale and gap disposition', { exact: true })
-      .fill('Unsaved correction must not be hidden by starting.');
-    await expect(page.getByRole('button', { name: 'Confirm briefing and start' })).toBeDisabled();
-    await expect(page.getByLabel('Exercise', { exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: 'Discard unsaved check', exact: true }).click();
-    await page.getByLabel('I have briefed the assigned roles', { exact: false }).check();
+    await page.waitForTimeout(5500);
+    await expect(
+      page.getByLabel('I have briefed the assigned roles', { exact: false }),
+    ).toBeChecked();
     await page.getByRole('button', { name: 'Confirm briefing and start' }).click();
+    await expect(
+      page.getByText('Briefing confirmed and exercise started', { exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve inject', exact: true })).toBeEnabled();
     const recipient = page
       .getByRole('group', { name: 'Recipients', exact: true })

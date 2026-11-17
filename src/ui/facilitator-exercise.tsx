@@ -2,7 +2,6 @@ import { Activity, Check, CheckCircle2, Pause, Play, Send, ShieldCheck } from 'l
 import { RunSchema, ApprovalSchema, ReleaseSchema } from '../contracts/exercise.js';
 import type { ExerciseWorkspaceModel } from './use-exercise-workspace.js';
 import { date, labels, exerciseText, optionLabel, releaseTotal } from './exercise-format.js';
-import { Step0Form } from './step0-form.js';
 import { EvidenceImages } from './artefact-images.js';
 import { RoleMessages } from './exercise-blocks.js';
 
@@ -13,7 +12,6 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
     disabled,
     acknowledged,
     setAcknowledged,
-    editing,
     submit,
     inject,
     recipients,
@@ -47,12 +45,7 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
       <div className="run-columns">
         <div>
           <section className="run-section" aria-label="Starting arrangements">
-            <h2>
-              {review.run.track === 'technical'
-                ? 'Step 0: Starting arrangements'
-                : 'Starting arrangements'}
-            </h2>
-            <Step0Form vm={vm} />
+            <h2>Starting arrangements</h2>
             <p className="preserve-lines">{exerciseText(review.package.briefing.common)}</p>
             <ul className="run-references">
               {review.package.briefing.references.map((reference) => (
@@ -111,10 +104,8 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                   className="primary"
                   disabled={
                     disabled ||
-                    editing.current ||
                     !acknowledged ||
                     !review.profileConfirmed ||
-                    !review.step0Ready ||
                     review.run.state !== 'draft'
                   }
                   onClick={() =>
@@ -191,9 +182,7 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                       className="secondary"
                       disabled={
                         disabled ||
-                        editing.current ||
                         !review.profileConfirmed ||
-                        !review.step0Ready ||
                         !recipients.length ||
                         review.run.state !== 'active' ||
                         approvalMatches
@@ -215,9 +204,7 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                       className="primary"
                       disabled={
                         disabled ||
-                        editing.current ||
                         !review.profileConfirmed ||
-                        !review.step0Ready ||
                         !approvalMatches ||
                         review.run.state !== 'active'
                       }
@@ -276,7 +263,7 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
               {review.run.state === 'paused' && (
                 <button
                   className="secondary"
-                  disabled={disabled || editing.current || !review.step0Ready}
+                  disabled={disabled}
                   onClick={() => submit(RunSchema, 'resume')}
                 >
                   <Play size={17} />

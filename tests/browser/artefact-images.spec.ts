@@ -162,17 +162,6 @@ test('generate review attach freeze and release a PowerShell image with reload a
       expectedRunRevision: store.exercises.run(runId)!.revision,
     });
     const context = exercises.review(actor, 'technical', runId);
-    exercises.recordStep0(actor, 'technical', runId, {
-      ...state(),
-      packageHash: context.packageHash,
-      assignmentHash: context.assignmentHash,
-      respondentIds: packagePlayers.map((p) => p.actorId),
-      firstContact: 'Facilitator',
-      contactRoute: 'Test route',
-      fallback: 'Controller',
-      decision: 'ready',
-      rationale: 'Test only',
-    });
     exercises.start(actor, 'technical', runId, {
       ...state(),
       packageHash: context.packageHash,

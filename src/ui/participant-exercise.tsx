@@ -224,11 +224,6 @@ export function ParticipantExercise({
           </button>
         )}
       </div>
-      {!['ready', 'not-required'].includes(briefing.step0Status) && (
-        <p className="run-notice">
-          <strong>Step 0:</strong> {optionLabel(briefing.step0Status)}
-        </p>
-      )}
       {outcomes?.error && (
         <p className="error" role="alert">
           <TriangleAlert size={18} />

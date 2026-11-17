@@ -70,16 +70,6 @@ test('real server restart returns to sign-in without reload and requires manual 
       return response.json();
     }
     const view = await review();
-    await command('step0', {
-      packageHash: view.packageHash,
-      assignmentHash: view.assignmentHash,
-      respondentIds: ['demo-participant', 'demo-observer'],
-      firstContact: 'Simulated incident lead.',
-      contactRoute: 'Synthetic contact card.',
-      fallback: 'Controller represents the alternate route.',
-      decision: 'ready',
-      rationale: 'Oral evidence for this fixture, not a contactability test.',
-    });
     await command('start', {
       packageHash: view.packageHash,
       assignmentHash: view.assignmentHash,
@@ -118,9 +108,9 @@ test('real server restart returns to sign-in without reload and requires manual 
     await expect(
       page.getByText('Restart detected; exercise paused', { exact: true }),
     ).toBeVisible();
-    await expect(page.getByText('Team contact-route check recorded', { exact: true })).toHaveCount(
-      1,
-    );
+    await expect(
+      page.getByText('Briefing confirmed and exercise started', { exact: true }),
+    ).toHaveCount(1);
     await page.getByRole('button', { name: 'Resume exercise', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Release to inbox', exact: true }),

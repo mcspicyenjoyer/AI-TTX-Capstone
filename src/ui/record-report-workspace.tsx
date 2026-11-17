@@ -28,7 +28,8 @@ const titles: Record<ReportRecord['kind'], string> = {
   boundary: 'Snapshot boundaries',
   run: 'Exercise',
   package: 'Frozen package',
-  step0: 'Step 0',
+  // Legacy snapshots only (ADR-053): a withdrawn preparation check kept for their citations.
+  step0: 'Team contact-route check (withdrawn)',
   release: 'Release',
   response: 'Team response',
   disposition: 'Facilitator disposition',
@@ -235,16 +236,18 @@ function Report({ view }: { view: RecordReportView }) {
         </section>
       ) : (
         <>
-          <section aria-label="Step 0 record">
-            <h3>
-              Step 0 <Citation id={report.id} self />
-            </h3>
-            {report.records
-              .filter((r) => r.kind === 'step0')
-              .map((r) => (
-                <RecordDetail key={r.id} record={r} />
-              ))}
-          </section>
+          {report.records.some((r) => r.kind === 'step0') && (
+            <section aria-label="Withdrawn preparation check">
+              <h3>
+                {titles.step0} <Citation id={report.id} self />
+              </h3>
+              {report.records
+                .filter((r) => r.kind === 'step0')
+                .map((r) => (
+                  <RecordDetail key={r.id} record={r} />
+                ))}
+            </section>
+          )}
           {report.objectives.map((objective) => (
             <section key={objective.id} aria-label={objective.id}>
               <h3>

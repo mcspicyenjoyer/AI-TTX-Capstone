@@ -64,7 +64,7 @@ export function ResponseForm({
     }));
   }
   return (
-    <fieldset className="step0-form" disabled={disabled}>
+    <fieldset className="record-form" disabled={disabled}>
       <legend>Agreed team response</legend>
       {position.response && (
         <button

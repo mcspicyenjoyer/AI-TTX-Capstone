@@ -7,8 +7,6 @@ import {
   RunSchema,
   MemberSchema,
   RunActivitySchema,
-  Step0CheckSchema,
-  type Step0Check,
   type Approval,
   type ExercisePackage,
   type FollowUpSelection,
@@ -64,18 +62,6 @@ export function migrateExercises(db: DatabaseSync): void {
     CREATE INDEX run_activity_lookup ON run_activity(run_id, sequence);
     CREATE INDEX release_recipient_lookup ON release_recipients(actor_id, release_id);
     PRAGMA user_version = 2;
-  `);
-}
-
-export function migrateStep0(db: DatabaseSync): void {
-  db.exec(`
-    CREATE TABLE step0_checks (
-      sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
-      run_id TEXT NOT NULL REFERENCES exercise_runs(id),
-      payload TEXT NOT NULL CHECK(json_valid(payload))
-    ) STRICT;
-    CREATE INDEX step0_run_lookup ON step0_checks(run_id, sequence);
-    PRAGMA user_version = 3;
   `);
 }
 
@@ -207,28 +193,6 @@ export class ExerciseStore {
         'INSERT INTO run_preparations VALUES (?, ?) ON CONFLICT(run_id) DO UPDATE SET payload = excluded.payload',
       )
       .run(runId, JSON.stringify(value));
-  }
-
-  // Screens show the latest 100 checks. A complete report must include every check, so it
-  // reads up to the hard bound and refuses rather than silently dropping older evidence.
-  step0Checks(runId: string, complete = false): Step0Check[] {
-    const rows = this.db
-      .prepare('SELECT * FROM step0_checks WHERE run_id = ? ORDER BY sequence DESC LIMIT ?')
-      .all(runId, complete ? 10001 : 100);
-    if (complete && rows.length > 10000)
-      throw new Error('The Step 0 history exceeds the complete-record bound.');
-    return rows.reverse().map((row) => {
-      const check = readStored(Step0CheckSchema, JSON.parse(String(row.payload)));
-      if (check.id !== row.id || check.runId !== row.run_id)
-        throw new Error('Step 0 identity mismatch.');
-      return check;
-    });
-  }
-
-  saveStep0(value: Step0Check): void {
-    this.db
-      .prepare('INSERT INTO step0_checks (id, run_id, payload) VALUES (?, ?, ?)')
-      .run(value.id, value.runId, JSON.stringify(value));
   }
 
   approval(id: string): Approval | null {

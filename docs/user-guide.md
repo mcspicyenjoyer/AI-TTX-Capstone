@@ -45,7 +45,7 @@ The historical demonstration used [http://127.0.0.1:3031/](http://127.0.0.1:3031
 | **Snapshot**                 | A fixed copy of the completed exercise record used as the source for a report.                                                                   |
 | **AAR**                      | After-action report: findings and proposed improvements based on that snapshot, reviewed in the **After-action review** section.                 |
 
-**The overall sequence:** review organisation -> configure generation -> review package -> freeze -> Step 0 and briefing -> release and discuss five injects -> complete -> debrief -> snapshot -> reviewed AAR.
+**The overall sequence:** review organisation -> configure generation -> review package -> freeze -> briefing and start -> release and discuss five injects -> complete -> debrief -> snapshot -> reviewed AAR.
 
 ### Jump to a Step
 
@@ -162,7 +162,7 @@ Do not choose the completed reference package expecting to replay it. Its frozen
 ### Finish Preparation First
 
 1. Open the **Preparation** step, select **Plan being exercised** and assign the appropriate confirmed people to each role.
-2. Review **Shared Step 0 references**, each role's briefing and the shared background. Shared information should establish the starting situation, not reveal future technical discoveries or the solution.
+2. Review **Shared references**, each role's briefing and the shared background. Shared information should establish the starting situation, not reveal future technical discoveries or the solution.
 3. If you changed anything, select **Save preparation**. If the saved preparation is already correct, continue without saving; the button is disabled when nothing has changed.
 
 Some controls allow several selections. On Windows, use Ctrl-click to add or remove an individual choice without replacing the other selections; check the resulting list before saving.
@@ -203,19 +203,18 @@ In the historical 3031 dataset, the separate Review draft had a saved PowerShell
 3. Select **Approve and freeze package** and confirm.
 4. Note the **Frozen run** identifier, then open **Exercises** and select that run.
 
-**Expected result:** **Approved and frozen**, five accepted injects and a corresponding exercise run. The package is now read-only. It cannot be edited or have its images replaced. Freezing does not start the run, send any messages or answer Step 0 for the team.
+**Expected result:** **Approved and frozen**, five accepted injects and a corresponding exercise run. The package is now read-only. It cannot be edited or have its images replaced. Freezing does not start the run or send any messages.
 
 ## Step 8: Prepare the People and Start
 
 **Who:** facilitator and representatives of every assigned participant role.
 
 1. Check the selected exercise and assignments. Have participants sign in using their own role accounts, in separate browser sessions, and choose the same exercise.
-2. In Step 0, ask the team whom they would contact first, how they would find/use the contact route, and what fallback they would use. References may be consulted. Record their answers rather than supplying a model answer first.
-3. Select respondents covering **every participant role**, not only the recipients of the first inject. Choose the **Facilitator decision** and fill **Decision rationale and gap disposition**.
-4. Choose **Ready** only when the starting arrangements have a reviewed basis, then select **Record Step 0 decision**. If clarification is needed or the exercise should be held, record that decision honestly instead. Correct the gaps or record a reviewed exercise assumption before recording a later Ready decision.
-5. Review the briefing and required acknowledgements, then select **Confirm briefing and start**.
+2. Give participants time to read the shared context, references and their own role briefing in the **Briefing** tab. Confirm that every participant role has someone assigned.
+3. Under **Starting arrangements**, review the briefing, the assigned roles and the preparation gaps with their dispositions. Agree the limits of the discussion: no real calls, notifications or system changes.
+4. Tick the acknowledgement, then select **Confirm briefing and start**.
 
-**Expected result:** the run becomes active, with the first inject ready for facilitator approval. The Ready decision is a check of stated contact arrangements, not a test that real people are reachable. Do not make real calls during this discussion exercise.
+**Expected result:** the run becomes active, with the first inject ready for facilitator approval. Do not make real calls during this discussion exercise.
 
 ## Step 9: Release, Discuss and Close Each Inject
 
@@ -283,7 +282,7 @@ There is no report PDF/download control or completed-action tracker in this vers
 You only need your assigned account and the exercise selected by the facilitator.
 
 1. Sign in using the operator-supplied address and your own access code. In the prepared example, accounts are `player-business`, `player-engineering` and `player-it`. Use the account assigned to your function, not the facilitator account.
-2. Choose the exercise the facilitator names. Read the references available to you and contribute to the Step 0 contact discussion. Read your briefing in the **Briefing** tab when it becomes available.
+2. Choose the exercise the facilitator names. Read the shared context, the references and your role briefing in the **Briefing** tab.
 3. Wait for the facilitator to release an inject. Each released inject opens in its own numbered tab with its situation, role-specific content and discussion questions. When it includes story messages, the whole body stays plain text with its spacing preserved, so quoted headings are not mistaken for verified facts or separate questions. Non-story briefing/profile content can still use tagged Fact, Proposal, Unknown and other rows. Optional images appear as separately labelled thumbnails; select **Enlarge image** to see one full size. If you are reading an earlier inject when a new one arrives, the new tab is marked **New** instead of opening. You are not expected to see every other role's information or future messages.
 4. Discuss what your function knows, what it does not know, and what the team would do next. Do not run commands shown in an artefact or contact a real supplier as part of the exercise.
 5. Agree one response in the **Team response** panel beside the inject (below it on a narrow screen). The nominated scribe fills **Agreed actions**, **Team rationale** and optional **Information requests**, then selects **Submit team response**. To correct an existing response, select **Revise team response**, make the changes, then **Submit team response** again. Check the saved response before moving on.
@@ -307,9 +306,8 @@ The facilitator's interpretations, private notes and AAR are not participant scr
 | **Generate image** is disabled                    | Save the message/preparation, use an unfrozen draft, and check AI availability, any active image job and the package's image limit. Images are optional.                                                                                                                                  |
 | An image disappeared from the draft               | Text, recipient, clock or preparation edits may have invalidated its attachment. Review the saved version, attach a suitable image again and reaccept the affected inject.                                                                                                                |
 | **Approve and freeze package** is disabled        | Check all five acceptances, saved preparation and objective coverage. Image attachment or later edits may have reset acceptance.                                                                                                                                                          |
-| Start, release or close is blocked                | Check Step 0, briefing, run state, current approval/recipients, the latest response and its disposition. Close the current inject before progressing.                                                                                                                                     |
+| Start, release or close is blocked                | Check the profile confirmation, briefing acknowledgement, run state, current approval/recipients, the latest response and its disposition. Close the current inject before progressing.                                                                                                   |
 | The run or response changed while you were typing | Read the latest saved version, select **Review latest state**, compare your retained draft with the new information, then submit the intended revision. Do not overwrite another person's contribution without discussion.                                                                |
-| Step 0 says its context changed                   | Use **Refresh context and keep draft**, review the refreshed information and tick **I have reviewed this draft against the refreshed context.** If the package or assignments changed, use **Discard unsaved check** and record a new check against the new context instead.              |
 | A participant cannot see an image                 | Check that it was attached before freezing and its inject was released to that participant's role. Different role visibility is intentional.                                                                                                                                              |
 | "Request outcome not confirmed" appears           | Use the displayed exact-retry control, such as **Retry same request**. Do not refresh and submit a new command just because the reply was lost. If already reloaded, check saved state with the operator before trying again.                                                             |
 | AI fails or reaches its limit                     | Keep the recorded failure. Existing draft review, text-only injects, manual interpretation and manual AAR remain available where their prerequisites exist. A failed new package generation does not create a usable package; use a reviewed existing draft or ask the operator for help. |

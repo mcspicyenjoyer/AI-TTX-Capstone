@@ -182,16 +182,6 @@ beforeEach(async () => {
     200,
   );
   const view = await review();
-  await ok('step0', {
-    packageHash: view.packageHash,
-    assignmentHash: view.assignmentHash,
-    respondentIds: ['demo-participant', 'demo-observer'],
-    firstContact: 'Controller.',
-    contactRoute: 'Synthetic card.',
-    fallback: 'Alternate controller route.',
-    decision: 'ready',
-    rationale: 'Both fixture roles represented.',
-  });
   await ok('start', {
     packageHash: view.packageHash,
     assignmentHash: view.assignmentHash,

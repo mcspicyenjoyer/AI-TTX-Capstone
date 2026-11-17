@@ -162,7 +162,7 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await expect(freeze).toBeEnabled();
   await step('Preparation');
   await page.getByLabel('Plan being exercised', { exact: true }).selectOption('test-plan');
-  await page.getByLabel('Shared Step 0 references', { exact: true }).selectOption('shared-route');
+  await page.getByLabel('Shared references', { exact: true }).selectOption('shared-route');
   await page.getByLabel('Internal IT briefing', { exact: true }).selectOption(['it', 'restore']);
   await page.getByLabel('Business leadership people', { exact: true }).selectOption(['imran']);
   await page.getByLabel('Internal IT people', { exact: true }).selectOption(['ethan']);

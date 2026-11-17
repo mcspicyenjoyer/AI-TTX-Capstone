@@ -80,12 +80,12 @@ const mutations: Mutation[] = [
     ),
   },
   {
-    name: 'Step 0 references exclude specialist role material',
+    name: 'shared references exclude specialist role material',
     file: engine,
-    test: 'preparation shared Step 0',
+    test: 'preparation shared references',
     edit: replaceOnce(
-      '? definition.briefing.references',
-      '? [...definition.briefing.references, ...definition.roles.map((item) => item.briefing)]',
+      'references: definition.briefing.references,',
+      'references: [...definition.briefing.references, ...definition.roles.map((item) => item.briefing)],',
     ),
   },
   {

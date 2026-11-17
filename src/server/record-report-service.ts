@@ -127,25 +127,6 @@ export class RecordReportService {
           value: objective.text,
           citations: [definition.id],
         });
-      for (const check of this.store.exercises.step0Checks(runId, true))
-        add(
-          check.id,
-          'step0',
-          {
-            firstContact: check.firstContact,
-            contactRoute: check.contactRoute,
-            fallback: check.fallback,
-            decision: check.decision,
-            rationale: check.rationale,
-            respondentIds: check.respondentIds.join(', '),
-            packageHash: check.packageHash,
-            assignmentHash: check.assignmentHash,
-            runRevision: String(check.runRevision),
-          },
-          null,
-          check.recordedAt,
-          check.actorId,
-        );
       const releasePositions = new Map<string, number>();
       const clocks = releasedExerciseClocks(releases, clockReference);
       const responseIds = new Set<string>();

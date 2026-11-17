@@ -14,7 +14,7 @@ export function prepareInterpretationRun(
   plan = generationPlan(),
   profile = generationProfile,
   target = generationTarget,
-  // Runs after the package is frozen and before Step 0 binds to its hash.
+  // Runs after the package is frozen and before the run starts against its hash.
   afterFreeze?: (runId: string) => void,
 ) {
   const actor = store.loginIdentity('facilitator')!.actor;
@@ -52,17 +52,6 @@ export function prepareInterpretationRun(
     idempotencyKey: randomUUID(),
   });
   const initial = exercises.review(actor, 'technical', runId);
-  exercises.recordStep0(actor, 'technical', runId, {
-    ...state(),
-    packageHash: initial.packageHash,
-    assignmentHash: initial.assignmentHash,
-    respondentIds: packagePlayers.map((player) => player.actorId),
-    firstContact: 'Facilitator.',
-    contactRoute: 'Test route.',
-    fallback: 'Test cover.',
-    decision: 'ready',
-    rationale: 'Synthetic test only.',
-  });
   exercises.start(actor, 'technical', runId, {
     ...state(),
     packageHash: initial.packageHash,

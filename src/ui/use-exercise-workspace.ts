@@ -16,15 +16,6 @@ import {
 import { ApiError, request } from './api.js';
 
 type Pending = { schema: TSchema; path: string; body: Record<string, unknown> };
-const emptyStep0 = {
-  firstContact: '',
-  contactRoute: '',
-  fallback: '',
-  rationale: '',
-  decision: 'clarification-required',
-};
-const step0Binding = (review: Review) =>
-  `${review.run.track}/${review.run.id}/${review.packageHash}/${review.assignmentHash}`;
 
 export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void) {
   const [runs, setRuns] = useState<RunList>([]);
@@ -40,28 +31,19 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
   const [recipients, setRecipients] = useState<string[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [refreshError, setRefreshError] = useState('');
-  const [step0, setStep0] = useState(emptyStep0);
-  const [step0OutcomeUnknown, setStep0OutcomeUnknown] = useState(false);
-  const [draftContext, setDraftContext] = useState<'current' | 'stale' | 'review' | 'confirmed'>(
-    'current',
-  );
-  const [respondents, setRespondents] = useState<string[]>([]);
   const generation = useRef(0);
   const binding = useRef('');
   const polling = useRef(false);
-  const editing = useRef(false);
-  const draftBinding = useRef('');
-  const draftRevision = useRef<number | null>(null);
   const refresh = useRef<() => void>(() => {});
 
-  async function reload(choice = selected, background = false, keepDraft = false) {
+  async function reload(choice = selected, background = false) {
     const current = ++generation.current;
     if (background) polling.current = true;
     else {
       setLoading(true);
       setError('');
       setRefreshError('');
-      if (!keepDraft) setReview(null);
+      setReview(null);
       // Keep same-run participant forms mounted through transient refresh failures.
       // Run changes and terminal access failures still clear their private context.
       if (choice !== selected) {
@@ -78,16 +60,9 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
         ),
       );
       const all = lists.flat();
-      if (current !== generation.current || (background && editing.current)) return;
+      if (current !== generation.current) return;
       setRuns(all);
-      const matchingRun = all.find((item) => `${item.track}/${item.id}` === choice);
-      if (keepDraft && !matchingRun) {
-        setReview(null);
-        throw new Error(
-          'This exercise is no longer assigned. Review any earlier request outcome after access returns.',
-        );
-      }
-      const run = matchingRun ?? all[0];
+      const run = all.find((item) => `${item.track}/${item.id}` === choice) ?? all[0];
       const next = run ? `${run.track}/${run.id}` : '';
       if (next !== selected) {
         setBriefing(null);
@@ -107,26 +82,14 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
           request(ReviewSchema, `${root}/review`),
           request(RunActivitySchema, `${root}/activity`),
         ]);
-        if (current !== generation.current || (background && editing.current)) return;
+        if (current !== generation.current) return;
         setReview(detail);
         setEvents(activity);
-        if (keepDraft) setDraftContext('review');
         const inject = detail.package.injects.find((item) => item.id === detail.nextInject?.id);
         const nextBinding = `${run.id}/${detail.packageHash}/${detail.assignmentHash}/${inject?.id ?? ''}`;
         if (!background || binding.current !== nextBinding) {
           setAcknowledged(false);
           binding.current = nextBinding;
-          if (!keepDraft)
-            setRespondents(
-              detail.members
-                .filter(
-                  (member) =>
-                    member.kind === 'participant' &&
-                    member.roleId &&
-                    detail.package.roles.some((role) => role.id === member.roleId),
-                )
-                .map((member) => member.actorId),
-            );
           setRecipients(
             detail.approval?.recipientIds ??
               detail.members
@@ -173,7 +136,7 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
   }
 
   refresh.current = () => {
-    if (!busy && !loading && !pending && !polling.current && !editing.current && !document.hidden)
+    if (!busy && !loading && !pending && !polling.current && !document.hidden)
       void reload(selected, true);
   };
 
@@ -199,10 +162,7 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
       await request(command.schema, command.path, command.body);
       if (current !== generation.current) return;
       setPending(null);
-      if (command.path.endsWith('/step0')) {
-        clearStep0();
-      }
-      await reload(selected, false, editing.current);
+      await reload(selected);
     } catch (error) {
       if (current !== generation.current) return;
       if (error instanceof ApiError && error.status === 401) {
@@ -211,7 +171,6 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
       }
       setError(error instanceof Error ? error.message : 'The result could not be confirmed.');
       if (error instanceof ApiError && error.status < 500) setPending(null);
-      else if (command.path.endsWith('/step0')) setStep0OutcomeUnknown(true);
       if (error instanceof ApiError && [403, 404].includes(error.status)) {
         generation.current++;
         setReview(null);
@@ -219,8 +178,6 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
         setInbox([]);
         setEvents([]);
       }
-      if (error instanceof ApiError && error.status === 409 && editing.current)
-        setDraftContext('stale');
     } finally {
       setBusy(false);
     }
@@ -228,8 +185,6 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
 
   function submit(schema: TSchema, action: string, body: Record<string, unknown> = {}) {
     if (!review || busy || pending) return;
-    if (editing.current && !['step0', 'pause'].includes(action)) return;
-    if (action === 'step0' && !canRecordStep0) return;
     const command = {
       schema,
       path: `/api/tracks/${review.run.track}/runs/${review.run.id}/${action}`,
@@ -249,37 +204,6 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
     !!review?.approval &&
     [...recipients].sort().join(',') === [...review.approval.recipientIds].sort().join(',');
   const isSkeleton = review?.package.kind === 'development-skeleton';
-  const draftMatches =
-    !editing.current || (!!review && draftBinding.current === step0Binding(review));
-  const canRecordStep0 =
-    !!review &&
-    ['draft', 'paused'].includes(review.run.state) &&
-    draftMatches &&
-    !step0OutcomeUnknown &&
-    ['current', 'confirmed'].includes(draftContext);
-
-  function clearStep0() {
-    editing.current = false;
-    draftBinding.current = '';
-    draftRevision.current = null;
-    setStep0(emptyStep0);
-    setStep0OutcomeUnknown(false);
-    setDraftContext('current');
-  }
-
-  function beginStep0Edit() {
-    if (!editing.current && review) {
-      draftBinding.current = step0Binding(review);
-      draftRevision.current = review.run.revision;
-    }
-    editing.current = true;
-  }
-
-  function editStep0(field: keyof typeof step0, value: string) {
-    beginStep0Edit();
-    setStep0((previous) => ({ ...previous, [field]: value }));
-  }
-
   return {
     actor,
     runs,
@@ -295,26 +219,13 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
     recipients,
     pending,
     refreshError,
-    step0,
-    step0OutcomeUnknown,
-    draftContext,
-    respondents,
-    editing,
-    draftRevision,
     disabled,
     inject,
     approvalMatches,
     isSkeleton,
-    draftMatches,
-    canRecordStep0,
     reload,
     perform,
     submit,
-    clearStep0,
-    beginStep0Edit,
-    editStep0,
-    setDraftContext,
-    setRespondents,
     setAcknowledged,
     setRecipients,
   };

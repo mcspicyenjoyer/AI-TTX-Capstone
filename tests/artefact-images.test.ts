@@ -135,17 +135,6 @@ function releaseFirst(recipients = packagePlayers.map((player) => player.actorId
     expectedRunRevision: store.exercises.run(runId)!.revision,
   });
   const context = exercises.review(actor, 'technical', runId);
-  exercises.recordStep0(actor, 'technical', runId, {
-    ...state(),
-    packageHash: context.packageHash,
-    assignmentHash: context.assignmentHash,
-    respondentIds: packagePlayers.map((p) => p.actorId),
-    firstContact: 'Facilitator',
-    contactRoute: 'Synthetic route',
-    fallback: 'Controller',
-    decision: 'ready',
-    rationale: 'Test only',
-  });
   exercises.start(actor, 'technical', runId, {
     ...state(),
     packageHash: context.packageHash,

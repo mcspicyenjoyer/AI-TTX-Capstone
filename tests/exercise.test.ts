@@ -90,36 +90,9 @@ function startInput(view: Review) {
 }
 async function start(path = root) {
   await confirmProfile();
-  await recordStep0(path);
   const response = await query(`${path}/start`, startInput(await review(path)));
   assert.equal(response.statusCode, 200, response.body);
   return review(path);
-}
-function step0Input(view: Review, decision = 'ready') {
-  return {
-    expectedRunRevision: view.run.revision,
-    idempotencyKey: randomUUID(),
-    packageHash: view.packageHash,
-    assignmentHash: view.assignmentHash,
-    respondentIds: view.members
-      .filter(
-        (member) =>
-          member.kind === 'participant' &&
-          member.roleId &&
-          view.package.roles.some((role) => role.id === member.roleId),
-      )
-      .map((member) => member.actorId),
-    firstContact: 'The incident lead, represented by the synthetic controller.',
-    contactRoute: 'Use the synthetic contact card supplied for this check.',
-    fallback: 'Ask the controller to represent the alternate route; no real calls.',
-    decision,
-    rationale: 'Oral answer recorded for the engineering fixture, not verified contactability.',
-  };
-}
-async function recordStep0(path = root, decision = 'ready') {
-  const response = await query(`${path}/step0`, step0Input(await review(path), decision));
-  assert.equal(response.statusCode, 200, response.body);
-  return response.json();
 }
 function approvalInput(view: Review, recipients = ['demo-participant']) {
   const inject = view.package.injects.find((item) => item.id === view.nextInject!.id)!;
@@ -255,13 +228,11 @@ test('participants receive only their briefing and no future inject, other role 
   assert.equal(anonymous.statusCode, 401);
 });
 
-test('Step 0 requires confirmed exact profile, current assignments and explicit acknowledgements', async () => {
+test('start requires confirmed exact profile, current assignments and explicit acknowledgements', async () => {
   let view = await review();
   assert.equal((await query(`${root}/start`, startInput(view))).statusCode, 409);
   await confirmProfile();
-  assert.equal((await query(`${root}/start`, startInput(view))).statusCode, 409);
   assert.deepEqual((await query(`${root}/activity`)).json(), []);
-  await recordStep0();
   view = await review();
   for (const changes of [{ packageHash: '0'.repeat(64) }, { assignmentHash: '0'.repeat(64) }])
     assert.equal(
@@ -285,7 +256,7 @@ test('Step 0 requires confirmed exact profile, current assignments and explicit 
   view = await review();
   assert.equal(view.run.state, 'active');
   assert.equal(view.preparation!.assignmentHash, view.assignmentHash);
-  assert.equal((await query(`${root}/activity`)).json().length, 2);
+  assert.equal((await query(`${root}/activity`)).json().length, 1);
   const profile = (await query('/api/profiles/example-sme-01/revisions/profile-r1')).json().profile;
   assert.ok(
     profile.statements.some(
@@ -300,19 +271,16 @@ test('preparation holds and missing role assignments cannot become ready by ackn
   editPackage((definition) => {
     definition.briefing.gaps[0]!.disposition = 'hold';
   });
-  await recordStep0();
   assert.equal((await query(`${root}/start`, startInput(await review()))).statusCode, 409);
   editPackage((definition) => {
     definition.briefing.gaps[0]!.disposition = 'exercise-assumption';
   });
   database((db) => db.prepare("DELETE FROM run_members WHERE actor_id = 'demo-observer'").run());
-  assert.equal((await query(`${root}/step0`, step0Input(await review()))).statusCode, 400);
-  assert.equal((await review()).step0Ready, false);
   assert.equal((await query(`${root}/start`, startInput(await review()))).statusCode, 409);
   assert.equal((await review()).preparation, null);
 });
 
-test('technical role coverage does not impose its contact-route check on operational packages', async () => {
+test('an operational package with reviewed content starts under the same rules; the skeleton stays unplayable', async () => {
   await confirmProfile();
   const definition = structuredClone(technicalPackage);
   definition.id = 'operational-policy-test';
@@ -337,11 +305,7 @@ test('technical role coverage does not impose its contact-route check on operati
     ReviewSchema,
     (await query(`${path}/review`, undefined, 'operational')).json(),
   );
-  assert.equal(snapshot.step0Ready, true);
-  assert.deepEqual(snapshot.step0Checks, []);
-  assert.equal((await query(`${path}/step0`, step0Input(snapshot), 'operational')).statusCode, 409);
   const briefing = (await query(`${path}/briefing`, undefined, 'participant')).json();
-  assert.equal(briefing.step0Status, 'not-required');
   assert.equal(briefing.common, definition.briefing.common);
   assert.equal((await query(`${path}/start`, startInput(snapshot), 'operational')).statusCode, 200);
   assert.equal(
@@ -353,7 +317,6 @@ test('technical role coverage does not impose its contact-route check on operati
 test('all write operations enforce membership, roles, origin and strict request contracts', async () => {
   const view = await start();
   const commands = [
-    ['step0', step0Input(view)],
     ['start', startInput(view)],
     ['pause', { expectedRunRevision: view.run.revision, idempotencyKey: randomUUID() }],
     ['resume', { expectedRunRevision: view.run.revision, idempotencyKey: randomUUID() }],
@@ -475,7 +438,7 @@ test('approval and release retries are atomic, durable receipts rather than dupl
   const events = (await query(`${root}/activity`)).json();
   assert.deepEqual(
     events.map((event: { kind: string }) => event.kind),
-    ['step0-recorded', 'briefing-confirmed', 'inject-approved', 'inject-released'],
+    ['briefing-confirmed', 'inject-approved', 'inject-released'],
   );
   database((db) => {
     assert.equal(db.prepare('SELECT COUNT(*) AS count FROM inject_releases').get()!.count, 1);
@@ -516,7 +479,7 @@ test('competing approvals with different keys cannot both win the same expected 
     query(`${root}/approvals`, approvalInput(view)),
   ]);
   assert.deepEqual(results.map((response) => response.statusCode).sort(), [200, 409]);
-  assert.equal((await query(`${root}/activity`)).json().length, 3);
+  assert.equal((await query(`${root}/activity`)).json().length, 2);
 });
 
 test('changed package or membership invalidates preparation and release approval', async () => {
@@ -525,7 +488,6 @@ test('changed package or membership invalidates preparation and release approval
   editPackage((definition) => {
     definition.injects[0]!.body = 'Changed reviewed content';
   });
-  assert.equal((await review()).step0Ready, false);
   assert.equal((await query(`${root}/releases`, releaseInput(approval))).statusCode, 409);
   database((db) => {
     const payload = JSON.stringify(technicalPackage);
@@ -538,7 +500,6 @@ test('changed package or membership invalidates preparation and release approval
       "UPDATE run_members SET role_id = 'observer' WHERE actor_id = 'demo-participant'",
     ).run();
   });
-  assert.equal((await review()).step0Ready, false);
   assert.equal((await query(`${root}/releases`, releaseInput(approval))).statusCode, 409);
   assert.deepEqual((await query(`${root}/inbox`, undefined, 'participant')).json(), []);
 });
@@ -634,14 +595,13 @@ test('restart retains test-entered release and briefing, invalidates sessions an
   const restored = await review();
   assert.equal(restored.run.state, 'paused');
   assert.deepEqual(restored.preparation, before.preparation);
-  assert.deepEqual(restored.step0Checks, before.step0Checks);
   assert.deepEqual(restored.releases, [released]);
   assert.deepEqual((await query(`${root}/releases`, input)).json(), released);
   assert.equal((await query(`${root}/inbox`, undefined, 'participant')).json().length, 1);
   const events = (await query(`${root}/activity`)).json();
   assert.equal(events.at(-1).kind, 'run-recovered');
   assert.equal(events.at(-1).actorId, null);
-  assert.equal(events.length, 5);
+  assert.equal(events.length, 4);
 });
 
 test('pending approval cannot release after restart or resume without renewed exact approval', async () => {
@@ -780,7 +740,7 @@ test('additive v1 migration preserves saved profiles, confirmations and original
     DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; DROP TABLE run_debriefs; DROP TABLE aar_revisions; DROP TABLE clarification_records; DROP TABLE record_reports; DROP TABLE interpretation_revisions; DROP TABLE extraction_jobs; DROP TABLE extraction_worker;
     DROP TABLE intake_receipts; DROP TABLE intake_revisions; DROP TABLE intakes;
     DROP TABLE run_completions; DROP TABLE position_closures; DROP TABLE response_dispositions; DROP TABLE team_responses;
-    DROP TABLE step0_checks; DROP TABLE release_recipients; DROP TABLE inject_releases; DROP TABLE inject_approvals;
+    DROP TABLE release_recipients; DROP TABLE inject_releases; DROP TABLE inject_approvals;
     DROP TABLE run_commands; DROP TABLE run_activity; DROP TABLE run_preparations;
     DROP TABLE run_members; DROP TABLE exercise_runs; DROP TABLE exercise_packages;
     DROP TABLE package_draft_commands; DROP TABLE package_draft_history; DROP TABLE package_drafts; DELETE FROM actors WHERE username IN ('observer','operational'); PRAGMA user_version = 1;
@@ -819,154 +779,26 @@ test('startup does not overwrite package content or restore revoked exercise mem
   warning.mock.restore();
 });
 
-test('Step 0 records evidence before revealing the prepared answer and preserves clarification history', async () => {
-  await confirmProfile();
-  let view = await review();
+test('participants read their own briefing before the exercise starts, without private material', async () => {
   const before = await query(`${root}/briefing`, undefined, 'participant');
-  assert.equal(before.json().step0Status, 'pending');
-  assert.ok(!before.body.includes('same controller as the simulated alternative channel'));
-  assert.ok(!before.body.includes(technicalPackage.roles[0]!.briefing));
-  assert.equal((await query(`${root}/start`, startInput(view))).statusCode, 409);
-  for (const decision of ['clarification-required', 'hold']) {
-    await recordStep0(root, decision);
-    view = await review();
-    assert.equal(view.step0Ready, false);
-    assert.equal((await query(`${root}/start`, startInput(view))).statusCode, 409);
-    assert.equal(
-      (await query(`${root}/briefing`, undefined, 'participant')).json().step0Status,
-      decision,
-    );
-  }
-  await recordStep0();
-  view = await review();
-  assert.equal(view.step0Ready, true);
-  assert.deepEqual(
-    view.step0Checks.map((check) => check.decision),
-    ['clarification-required', 'hold', 'ready'],
-  );
-  const after = await query(`${root}/briefing`, undefined, 'participant');
-  assert.equal(after.json().common, technicalPackage.briefing.common);
-  assert.equal(after.json().role.briefing, technicalPackage.roles[0]!.briefing);
-  for (const privateValue of [
-    'respondentIds',
-    'rationale',
-    'step0Checks',
-    view.step0Checks[0]!.rationale,
-  ])
-    assert.ok(!after.body.includes(privateValue));
-  assert.equal((await query(`${root}/start`, startInput(view))).statusCode, 200);
+  assert.equal(before.statusCode, 200);
+  assert.equal(before.json().state, 'draft');
+  assert.equal(before.json().common, technicalPackage.briefing.common);
+  assert.deepEqual(before.json().references, technicalPackage.briefing.references);
+  assert.equal(before.json().role.briefing, technicalPackage.roles[0]!.briefing);
+  assert.ok(!before.body.includes(technicalPackage.roles[1]!.briefing));
+  assert.deepEqual(Object.keys(before.json()).sort(), [
+    'common',
+    'references',
+    'revisionId',
+    'role',
+    'runId',
+    'state',
+    'track',
+  ]);
 });
 
-test('Step 0 validates evidence, respondents, exact context and idempotency rather than trusting a checkbox', async () => {
-  await confirmProfile();
-  const view = await review();
-  for (const change of [
-    { firstContact: '   ' },
-    { contactRoute: '' },
-    { fallback: '' },
-    { rationale: '' },
-    { decision: 'passed-ctm' },
-    { respondentIds: [] },
-    { respondentIds: ['demo-facilitator'] },
-    { respondentIds: ['demo-observer'] },
-    { respondentIds: ['demo-participant'] },
-    { respondentIds: ['missing'] },
-    { respondentIds: ['demo-participant', 'demo-participant'] },
-    { actorId: 'forged' },
-  ])
-    assert.equal(
-      (await query(`${root}/step0`, { ...step0Input(view), ...change })).statusCode,
-      400,
-    );
-  for (const change of [
-    { packageHash: '0'.repeat(64) },
-    { assignmentHash: '0'.repeat(64) },
-    { expectedRunRevision: 99 },
-  ])
-    assert.equal(
-      (await query(`${root}/step0`, { ...step0Input(view), ...change })).statusCode,
-      409,
-    );
-  const input = step0Input(view);
-  const saved = await query(`${root}/step0`, input);
-  assert.equal(saved.statusCode, 200);
-  assert.deepEqual((await query(`${root}/step0`, input)).json(), saved.json());
-  assert.equal(
-    (await query(`${root}/step0`, { ...input, firstContact: 'Changed answer' })).statusCode,
-    409,
-  );
-  assert.equal((await review()).step0Checks.length, 1);
-  assert.equal((await query(`${root}/activity`)).json().length, 1);
-});
-
-test('a Step 0 activity failure rolls back evidence, command and run revision', async () => {
-  await confirmProfile();
-  const before = await review();
-  const input = step0Input(before);
-  database((db) =>
-    db.exec(
-      "CREATE TRIGGER fail_step0 BEFORE INSERT ON run_activity WHEN NEW.kind = 'step0-recorded' BEGIN SELECT RAISE(FAIL, 'test failure'); END",
-    ),
-  );
-  assert.equal((await query(`${root}/step0`, input)).statusCode, 500);
-  assert.deepEqual(await review(), before);
-  database((db) => {
-    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM run_commands').get()!.count, 0);
-    db.exec('DROP TRIGGER fail_step0');
-  });
-  assert.equal((await query(`${root}/step0`, input)).statusCode, 200);
-});
-
-test('a later Step 0 hold blocks resume; correction preserves history and needs new release approval', async () => {
-  await start();
-  const approval = await approve();
-  const active = await review();
-  assert.equal((await query(`${root}/step0`, step0Input(active, 'hold'))).statusCode, 409);
-  assert.equal(
-    (
-      await query(`${root}/pause`, {
-        expectedRunRevision: active.run.revision,
-        idempotencyKey: randomUUID(),
-      })
-    ).statusCode,
-    200,
-  );
-  await recordStep0(root, 'hold');
-  let view = await review();
-  assert.equal(
-    (
-      await query(`${root}/resume`, {
-        expectedRunRevision: view.run.revision,
-        idempotencyKey: randomUUID(),
-      })
-    ).statusCode,
-    409,
-  );
-  await recordStep0();
-  view = await review();
-  assert.equal(
-    (
-      await query(`${root}/resume`, {
-        expectedRunRevision: view.run.revision,
-        idempotencyKey: randomUUID(),
-      })
-    ).statusCode,
-    200,
-  );
-  assert.equal(
-    (
-      await query(`${root}/releases`, {
-        ...releaseInput(approval),
-        expectedRunRevision: (await review()).run.revision,
-      })
-    ).statusCode,
-    409,
-  );
-  assert.equal((await review()).step0Checks.length, 3);
-  assert.equal((await query(`${root}/releases`, releaseInput(await approve()))).statusCode, 200);
-});
-
-test('v2 migration preserves records but never invents Step 0 evidence for an old active run', async () => {
+test('v2 migration preserves records, skips the retired version and resumes with renewed approval', async () => {
   await start();
   const approval = await approve();
   const released = (await query(`${root}/releases`, releaseInput(approval))).json();
@@ -974,37 +806,70 @@ test('v2 migration preserves records but never invents Step 0 evidence for an ol
   await app.close();
   database((db) =>
     db.exec(
-      "DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; DROP TABLE run_debriefs; DROP TABLE aar_revisions; DROP TABLE clarification_records; DROP TABLE record_reports; DROP TABLE interpretation_revisions; DROP TABLE package_draft_commands; DROP TABLE package_draft_history; DROP TABLE package_drafts; DROP TABLE extraction_jobs; DROP TABLE extraction_worker; DROP TABLE intake_receipts; DROP TABLE intake_revisions; DROP TABLE intakes; DROP TABLE run_completions; DROP TABLE position_closures; DROP TABLE response_dispositions; DROP TABLE team_responses; DROP TABLE step0_checks; DELETE FROM run_activity WHERE kind = 'step0-recorded'; DELETE FROM run_commands; PRAGMA user_version = 2;",
+      'DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; DROP TABLE run_debriefs; DROP TABLE aar_revisions; DROP TABLE clarification_records; DROP TABLE record_reports; DROP TABLE interpretation_revisions; DROP TABLE package_draft_commands; DROP TABLE package_draft_history; DROP TABLE package_drafts; DROP TABLE extraction_jobs; DROP TABLE extraction_worker; DROP TABLE intake_receipts; DROP TABLE intake_revisions; DROP TABLE intakes; DROP TABLE run_completions; DROP TABLE position_closures; DROP TABLE response_dispositions; DROP TABLE team_responses; DELETE FROM run_commands; PRAGMA user_version = 2;',
     ),
   );
   app = await buildApp({ dataDirectory: directory, publicPort: 3000 });
   cookies.facilitator = await login('facilitator');
-  let view = await review();
+  const view = await review();
   assert.equal(view.run.state, 'paused');
   assert.deepEqual(view.releases, [released]);
   assert.deepEqual(view.preparation, preparation);
-  assert.deepEqual(view.step0Checks, []);
-  assert.equal(view.step0Ready, false);
-  assert.equal(
-    (
-      await query(`${root}/resume`, {
-        expectedRunRevision: view.run.revision,
-        idempotencyKey: randomUUID(),
-      })
-    ).statusCode,
-    409,
-  );
+  const resumed = await query(`${root}/resume`, {
+    expectedRunRevision: view.run.revision,
+    idempotencyKey: randomUUID(),
+  });
+  assert.equal(resumed.statusCode, 200, resumed.body);
   assert.equal(
     (
       await query(`${root}/releases`, {
         ...releaseInput(approval),
-        expectedRunRevision: view.run.revision,
+        expectedRunRevision: resumed.json().revision,
       })
     ).statusCode,
     409,
   );
-  await recordStep0();
-  view = await review();
+  assert.deepEqual((await review()).releases, [released]);
+  database((db) => {
+    assert.equal(db.prepare('PRAGMA user_version').get()!.user_version, 13);
+    // The retired version 3 adds nothing to a database that never had its table.
+    assert.equal(
+      db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'step0_checks'").get()!
+        .count,
+      0,
+    );
+  });
+});
+
+test('a database from an earlier build keeps its withdrawn preparation-check rows, unread and unchanged', async () => {
+  await start();
+  await app.close();
+  // Reconstruct what an earlier build stored, in this disposable test database only.
+  database((db) => {
+    db.exec(`
+      CREATE TABLE step0_checks (
+        sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
+        run_id TEXT NOT NULL REFERENCES exercise_runs(id),
+        payload TEXT NOT NULL CHECK(json_valid(payload))
+      ) STRICT;
+      INSERT INTO step0_checks (id, run_id, payload)
+        VALUES ('step0-legacy', 'technical-check-01', '{"decision":"hold"}');
+      INSERT INTO run_activity (run_id, kind, actor_id, occurred_at, reference_id, run_revision)
+        VALUES ('technical-check-01', 'step0-recorded', 'demo-facilitator', '2026-10-05T00:00:00.000Z', 'step0-legacy', 1);
+    `);
+  });
+  app = await buildApp({ dataDirectory: directory, publicPort: 3000 });
+  cookies.facilitator = await login('facilitator');
+  cookies.participant = await login('participant');
+  const view = await review();
+  assert.equal(view.run.state, 'paused');
+  assert.ok(!('step0Checks' in view) && !('step0Ready' in view));
+  // The earlier activity entry still loads; the stored Hold decision gates nothing.
+  const events = (await query(`${root}/activity`)).json();
+  assert.equal(
+    events.filter((event: { kind: string }) => event.kind === 'step0-recorded').length,
+    1,
+  );
   assert.equal(
     (
       await query(`${root}/resume`, {
@@ -1014,8 +879,17 @@ test('v2 migration preserves records but never invents Step 0 evidence for an ol
     ).statusCode,
     200,
   );
-  assert.deepEqual((await review()).releases, [released]);
-  database((db) => assert.equal(db.prepare('PRAGMA user_version').get()!.user_version, 13));
+  assert.equal((await query(`${root}/briefing`, undefined, 'participant')).statusCode, 200);
+  assert.equal((await query(`${root}/step0`, { expectedRunRevision: 1 })).statusCode, 404);
+  database((db) =>
+    assert.deepEqual(
+      db
+        .prepare('SELECT id, payload FROM step0_checks')
+        .all()
+        .map((row) => ({ ...row })),
+      [{ id: 'step0-legacy', payload: '{"decision":"hold"}' }],
+    ),
+  );
 });
 
 test('borrowed approval is rejected even when the run revisions line up', async () => {

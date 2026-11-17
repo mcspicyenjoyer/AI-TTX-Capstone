@@ -487,7 +487,7 @@ export function PackageWorkspace({
                 {[
                   {
                     id: 'shared',
-                    name: 'Shared Step 0 references',
+                    name: 'Shared references',
                     evidence: preparation.preparation.sharedEvidence,
                   },
                   ...preparation.roles.map((role) => ({
@@ -997,7 +997,7 @@ export function PackageWorkspace({
             <h2>Package approval</h2>
             {view.draft.status === 'frozen' ? (
               <p>
-                Frozen run: <code>{view.draft.runId}</code>. Awaiting Step 0 and release in
+                Frozen run: <code>{view.draft.runId}</code>. Awaiting briefing and release in
                 Exercises.
               </p>
             ) : (
@@ -1023,7 +1023,7 @@ export function PackageWorkspace({
                   onClick={() => {
                     if (
                       window.confirm(
-                        'Approve and freeze this exact package? Further edits will not be permitted. Participants still require Step 0 and explicit per-inject release.',
+                        'Approve and freeze this exact package? Further edits will not be permitted. Participants still require the briefing and explicit per-inject release.',
                       )
                     )
                       void send({

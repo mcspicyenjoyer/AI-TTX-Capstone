@@ -15,6 +15,8 @@ export const ReportRecordSchema = Type.Object(
           'boundary',
           'run',
           'package',
+          // Read-only legacy kind: present only in snapshots captured before ADR-053 withdrew
+          // that preparation check. No new snapshot contains it.
           'step0',
           'release',
           'response',

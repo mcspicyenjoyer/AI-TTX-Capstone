@@ -175,7 +175,7 @@ export function OutcomeWorkspace({
             </p>
           )}
           {'canComplete' in view && view.canComplete && (
-            <fieldset className="step0-form" disabled={disabled}>
+            <fieldset className="record-form" disabled={disabled}>
               <legend>Complete exercise</legend>
               <OutcomeText label="Completion rationale" value={rationale} onChange={setRationale} />
               <button

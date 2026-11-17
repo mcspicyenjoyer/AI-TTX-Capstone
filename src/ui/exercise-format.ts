@@ -193,6 +193,7 @@ export function releaseTotal(injects: { id: string; followUpOf?: { injectId: str
 export const date = (value: string) =>
   new Date(value).toLocaleString('en-SG', { dateStyle: 'medium', timeStyle: 'short' });
 export const labels: Record<RunActivity[number]['kind'], string> = {
+  // Legacy activity from earlier builds only (ADR-053); nothing records it now.
   'step0-recorded': 'Team contact-route check recorded',
   'briefing-confirmed': 'Briefing confirmed and exercise started',
   'inject-approved': 'Inject approved',

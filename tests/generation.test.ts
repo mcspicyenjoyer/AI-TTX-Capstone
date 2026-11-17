@@ -231,7 +231,7 @@ test('preparation corrects person assignments, resets acceptance and rejects inv
   view = service.freeze(actor, view.draft.id, command(view));
   assert.equal((await query(url, preparationCommand(view))).statusCode, 409);
 });
-test('preparation shared Step 0 references do not disclose role knowledge or future injects', async () => {
+test('preparation shared references do not disclose other role knowledge or future injects', async () => {
   let view = proposed();
   view = service.reviewPreparation(actor, view.draft.id, preparationCommand(view));
   view = acceptAll(view);
@@ -241,43 +241,15 @@ test('preparation shared Step 0 references do not disclose role knowledge or fut
     const response = await query(`${root}/briefing`, undefined, player.actorId);
     assert.equal(response.statusCode, 200);
     const briefing = response.json();
-    assert.equal(briefing.step0Status, 'pending');
     assert.match(briefing.references.join(' '), /SHARED_ROUTE/);
     assert.match(briefing.references.join(' '), /EXERCISE ASSUMPTION.*PROPOSAL/);
     assert.doesNotMatch(
-      response.body,
-      /IT_ONLY|ENGINEERING_ONLY|LEADERSHIP_ONLY|restore-tested|simulated user report|evaluationCriteria/,
+      briefing.references.join(' ') + briefing.common,
+      /IT_ONLY|ENGINEERING_ONLY|LEADERSHIP_ONLY|restore-tested/,
     );
+    assert.doesNotMatch(response.body, /simulated user report|evaluationCriteria/);
     assert.deepEqual((await query(`${root}/inbox`, undefined, player.actorId)).json(), []);
   }
-  const review = (await query(`${root}/review`)).json();
-  assert.equal(
-    (
-      await query(`${root}/start`, {
-        idempotencyKey: randomUUID(),
-        expectedRunRevision: review.run.revision,
-        packageHash: review.packageHash,
-        assignmentHash: review.assignmentHash,
-        acknowledgeBriefing: true,
-        acknowledgeGaps: true,
-        acknowledgeSimulation: true,
-      })
-    ).statusCode,
-    409,
-  );
-  const ready = await query(`${root}/step0`, {
-    idempotencyKey: randomUUID(),
-    expectedRunRevision: review.run.revision,
-    packageHash: review.packageHash,
-    assignmentHash: review.assignmentHash,
-    respondentIds: packagePlayers.map((player) => player.actorId),
-    firstContact: 'Facilitator',
-    contactRoute: 'Reviewed synthetic reference',
-    fallback: 'Record a gap',
-    decision: 'ready',
-    rationale: 'References reviewed by all roles.',
-  });
-  assert.equal(ready.statusCode, 200, ready.body);
   const markers = ['LEADERSHIP_ONLY', 'ENGINEERING_ONLY', 'IT_ONLY'];
   for (const [index, player] of packagePlayers.entries()) {
     const response = await query(`${root}/briefing`, undefined, player.actorId);
@@ -1016,16 +988,6 @@ test('generation five positions deliver only each role body and retain the exist
     return response.json();
   };
   const initial = await review();
-  await post('step0', {
-    packageHash: initial.packageHash,
-    assignmentHash: initial.assignmentHash,
-    respondentIds: packagePlayers.map((p) => p.actorId),
-    firstContact: 'Facilitator simulates contact.',
-    contactRoute: 'Synthetic arrangement.',
-    fallback: 'Facilitator represents the alternate.',
-    decision: 'ready',
-    rationale: 'Three synthetic role representatives.',
-  });
   const markers = ['LEADERSHIP_ONLY', 'ENGINEERING_ONLY', 'IT_ONLY'];
   for (const [index, player] of packagePlayers.entries()) {
     const briefing = await query(`${root}/briefing`, undefined, player.actorId);

@@ -97,16 +97,6 @@ export async function prepare(page: Page, baseURL: string, paused = false) {
   await page.getByRole('button', { name: 'Confirm profile', exact: true }).click();
   await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();
   const review = await (await page.request.get(`${root}/review`)).json();
-  await command(page, baseURL, 'step0', {
-    packageHash: review.packageHash,
-    assignmentHash: review.assignmentHash,
-    respondentIds: ['demo-participant', 'demo-observer'],
-    firstContact: 'Incident lead.',
-    contactRoute: 'Synthetic card.',
-    fallback: 'Alternate controller.',
-    decision: 'ready',
-    rationale: 'Both assigned roles represented in the fixture.',
-  });
   await command(page, baseURL, 'start', {
     packageHash: review.packageHash,
     assignmentHash: review.assignmentHash,
@@ -124,19 +114,6 @@ export async function prepare(page: Page, baseURL: string, paused = false) {
   if (paused) await command(page, baseURL, 'pause');
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
   await expect(page.locator('.run-meta')).toBeVisible();
-}
-export async function answerStep0(page: Page, decision: string, rationale: string) {
-  await page
-    .getByLabel('Who would the team contact first?', { exact: true })
-    .fill('Incident lead.');
-  await page
-    .getByLabel('How would they contact them or find the details?', { exact: true })
-    .fill('Consult the synthetic contact card.');
-  await page
-    .getByLabel('What is their fallback or escalation route?', { exact: true })
-    .fill('Controller represents the alternate route.');
-  await page.getByLabel('Facilitator decision', { exact: true }).selectOption(decision);
-  await page.getByLabel('Decision rationale and gap disposition', { exact: true }).fill(rationale);
 }
 export async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -333,7 +333,7 @@ test('record report captures all five positions under three objectives with reso
   );
   for (const kind of ['release', 'response', 'disposition', 'closure'])
     assert.equal(report.records.filter((r) => r.kind === kind).length, 5);
-  assert.equal(report.records.filter((r) => r.kind === 'step0').length, 1);
+  assert.equal(report.records.filter((r) => r.kind === 'step0').length, 0);
   assert.equal(report.records.filter((r) => r.kind === 'completion').length, 1);
   assert(report.records.filter((r) => r.kind === 'activity').length > 100);
   assert.equal(
@@ -462,26 +462,50 @@ test('report requires a complete frozen run and does not silently publish partia
   assert.equal(service.list(context.actor, context.runId).length, 0);
 });
 
-test('report includes every Step 0 check, not only the latest 100 shown on screen', () => {
-  const first = store.exercises.step0Checks(context.runId)[0]!;
-  // A long correction history is unusual; this checks the report cannot truncate it.
-  for (let index = 0; index < 100; index++)
-    store.exercises.saveStep0({
-      ...first,
-      id: `step0-extra-${index}`,
-      rationale: `Synthetic historical check ${index}.`,
-    });
-  assert.equal(store.exercises.step0Checks(context.runId).length, 100);
-  const all = store.exercises.step0Checks(context.runId, true);
-  assert.equal(all.length, 101);
-  const recorded = capture()
-    .report.records.filter((record) => record.kind === 'step0')
-    .map((record) => record.id);
-  assert.deepEqual(
-    recorded,
-    all.map((check) => check.id),
+test('a snapshot captured by an earlier build still loads with its withdrawn preparation-check record', () => {
+  const view = capture();
+  // Reconstruct an earlier build's snapshot in this disposable database: same report plus
+  // the record kind those builds wrote.
+  const legacy = structuredClone(view.report);
+  legacy.id = 'report-legacy';
+  legacy.records.find((record) => record.kind === 'boundary')!.id = legacy.id;
+  for (const record of legacy.records)
+    for (const field of record.fields)
+      field.citations = field.citations.map((id) => (id === view.report.id ? legacy.id : id));
+  legacy.records.push({
+    id: 'step0-legacy',
+    kind: 'step0',
+    revision: null,
+    recordedAt: '2026-10-05T00:00:00.000Z',
+    actorId: context.actor.id,
+    position: null,
+    fields: [{ label: 'decision', value: 'ready', citations: ['step0-legacy'] }],
+  });
+  legacy.timeline.unshift('step0-legacy');
+  const payload = JSON.stringify(legacy);
+  database((db) =>
+    db
+      .prepare('INSERT INTO record_reports VALUES (?,?,?,?,?,?,?)')
+      .run(
+        legacy.id,
+        legacy.runId,
+        legacy.ownerId,
+        'legacy-command',
+        legacy.createdAt,
+        payload,
+        contentHash(payload),
+      ),
   );
-  assert.equal(recorded[0], first.id);
+  const stored = service.get(context.actor, context.runId, legacy.id);
+  assert.equal(stored.report.records.filter((record) => record.kind === 'step0').length, 1);
+  // The record stays readable, but no AAR finding category may cite it any more.
+  const output = fakeAar(stored);
+  const finding = output.objectives[0]!.areasForImprovement[0]!;
+  for (const category of ['team-decision', 'facilitator-observation'] as const) {
+    finding.category = category;
+    finding.evidence = [{ recordId: 'step0-legacy', field: 'decision', quote: 'ready' }];
+    assert.throws(() => validateAar(output, stored), /attribution/);
+  }
 });
 
 test('report API is facilitator-only, owner/run-bound and rejects client-supplied report content', async () => {

@@ -35,7 +35,7 @@ let definition: ExercisePackage;
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 
 // Adds two information-only follow-ups to every decision inject of the frozen generated
-// package, before Step 0 binds to the package hash. No generator writes these yet.
+// package, before the run starts against the package hash. No generator writes these yet.
 function addFollowUps(runId: string) {
   const run = store.exercises.run(runId)!;
   const frozen = store.exercises.package(run.packageId, run.packageRevisionId).definition;
