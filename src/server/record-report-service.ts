@@ -13,6 +13,7 @@ import { InterpretationService } from './interpretation-service.js';
 import { validateInterpretation } from './interpretation-content.js';
 import { AppError } from './errors.js';
 import { planClockReference, releasedExerciseClocks } from './record-report-clock.js';
+import { plainEvidenceText } from './generation-content.js';
 
 function conflict(message: string): never {
   throw new AppError(409, 'REPORT_CONFLICT', message);
@@ -62,7 +63,11 @@ export class RecordReportService {
       const pinned = this.store.profile(frozen.target.profileId, frozen.target.profileRevisionId);
       const clockReference =
         pinned?.contentHash === frozen.target.profileHash
-          ? planClockReference(pinned.profile, plan.scenario.referenceClaimId)
+          ? planClockReference(
+              pinned.profile,
+              plan.scenario.referenceClaimId,
+              frozen.wordingVersion === 'plain-1',
+            )
           : null;
       const id = 'report-' + randomUUID(),
         createdAt = new Date().toISOString();
@@ -119,7 +124,7 @@ export class RecordReportService {
         revision: definition.revisionId,
         contentHash: context.hash,
         grouping:
-          'Injects are grouped by the next named decision point in this frozen package; positions after the last decision remain under that final objective. This is a presentation mapping, not an assessment.',
+          'Updates are grouped under the next decision the team was asked to make. Later updates stay with the final decision. The grouping is not a score.',
       });
       for (const objective of report.objectives)
         packageRecord.fields.push({
@@ -142,7 +147,7 @@ export class RecordReportService {
         if (!objective) conflict('The frozen objective mapping is unavailable.');
         objective.positions.push(position);
         releasePositions.set(release.id, position);
-        add(
+        const releaseRecord = add(
           release.id,
           'release',
           {
@@ -162,6 +167,51 @@ export class RecordReportService {
           position,
           release.releasedAt,
         );
+        // Only the frozen compiler's selected profile lines can establish a gap's origin.
+        // A similar sentence in an exercise email, chat or participant answer cannot.
+        if (frozen.wordingVersion === 'plain-1') {
+          const gaps = new Set<string>();
+          if (pinned?.contentHash === frozen.target.profileHash) {
+            for (const message of plan.positions[index]!.messages) {
+              const alreadyBriefed = frozen.preparation
+                ? [
+                    ...frozen.preparation.sharedEvidence,
+                    ...(plan.roles.find((role) => role.roleId === message.roleId)
+                      ?.briefingEvidence ?? []),
+                  ]
+                : [];
+              const selected = message.evidence.filter(
+                (item) => !alreadyBriefed.some((prior) => prior.claimId === item.claimId),
+              );
+              const rendered = selected.map((item) => plainEvidenceText(item, pinned.profile));
+              const roleBody = inject.roleBodies?.find(
+                (item) => item.roleId === message.roleId,
+              )?.body;
+              if (!roleBody || !release.deliveries?.some((item) => item.body === roleBody))
+                continue;
+              const heading = "\n\nFrom the organisation's records:\n";
+              const stop = roleBody.lastIndexOf('\n\nDiscussion:\n');
+              if (stop < 0 || !roleBody.slice(0, stop).endsWith(heading + rendered.join('\n\n')))
+                continue;
+              selected.forEach((item, i) => {
+                if (item.status === 'unknown' || item.status === 'conflict') gaps.add(rendered[i]!);
+              });
+            }
+          }
+          // Presence (even when empty) disables the legacy inline-origin fallback.
+          releaseRecord.fields.push({
+            label: 'releasedProfileGaps',
+            value: String(gaps.size),
+            citations: [release.id],
+          });
+          [...gaps].forEach((value, i) =>
+            releaseRecord.fields.push({
+              label: 'releasedProfileGap.' + (i + 1),
+              value,
+              citations: [release.id],
+            }),
+          );
+        }
         const responses = this.store.outcomes.responses(release.id);
         for (const response of responses) {
           responseIds.add(response.id);
@@ -248,7 +298,7 @@ export class RecordReportService {
           'debrief',
           {
             basis:
-              'Facilitator-recorded debrief after completion. Participant feedback is the facilitator summary, not verbatim and not evidence of executed actions.',
+              'The facilitator wrote these notes after the exercise. They summarise what participants said. They are not direct quotes or proof of action.',
             // Blank notes are omitted rather than shown as quotable placeholders.
             ...Object.fromEntries(
               (
@@ -276,7 +326,7 @@ export class RecordReportService {
             claimIds: answer.claimIds.join(', '),
             knowledge: answer.unknown
               ? 'Information request; not known at this time.'
-              : 'Facilitator-supplied answer citing confirmed-profile claims; not execution evidence.',
+              : 'The facilitator based this answer on the confirmed organisation records. It does not show that anyone took action.',
             releaseId: answer.releaseId,
             profileId: answer.profileId,
             profileRevisionId: answer.profileRevisionId,
@@ -378,17 +428,16 @@ export class RecordReportService {
         id,
         'boundary',
         {
-          method:
-            'Deterministic app-record snapshot. No AI drafting, strengths, areas for improvement or new exercise run.',
+          method: 'These are saved exercise records, not a new exercise or an AI review.',
           clarificationLimit: this.store.clarifications.list(runId).length
-            ? 'Only the facilitator clarification answers explicitly logged in this snapshot are evidence. Unlogged answers remain outside the app record.'
-            : "This trial's clarification answers are outside the app record and are not included.",
+            ? 'Only answers the facilitator recorded here are included. Answers given outside the app are not included.'
+            : 'No clarification answers were recorded. Answers given outside the app are not included.',
           evidenceLimit:
-            'Team statements and facilitator-reviewed interpretations are not evidence of executed actions or successful recovery.',
+            'What the team said and what the facilitator reviewed do not show that anyone took action or restored a service.',
           snapshotPolicy:
-            'Fixed at capture. Later interpretation reviews and debrief entries require a new snapshot; earlier reports do not change.',
+            'This copy stays unchanged. Save a new copy to include later response reviews or debrief notes.',
           clockPolicy:
-            'Fictional exercise clocks use each released simulation offset and the explicit fictional reference recorded in the releases, not app recording timestamps. Related responses, dispositions and closures inherit their release position, not a separately observed action time. Missing or conflicting clock evidence stays unavailable. Interpretation reviews are post-exercise analysis, not exercise events.',
+            'Exercise time is calculated from the start time and elapsed minutes shared in the updates. Responses, reviews and closures show the time of their update, not when someone took action. If the times are missing or disagree, no time is shown. Response analysis is kept separate from exercise events.',
           reviewedInterpretations: String(reviewed),
           excludedUnreviewedInterpretations: String(unreviewed),
           excludedStaleInterpretations: String(stale),

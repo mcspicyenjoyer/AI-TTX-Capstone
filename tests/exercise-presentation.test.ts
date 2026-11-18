@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   coverageText,
   documentTypeLabel,
+  demoName,
   exerciseText,
   optionLabel,
   parseExerciseText,
@@ -12,6 +13,8 @@ import {
 } from '../src/ui/exercise-format.js';
 import { artefactKinds } from '../src/contracts/generation.js';
 import { artefactText, objectiveCoverageProblems } from '../src/server/generation-content.js';
+import { technicalPackage } from '../src/server/technical-fixture.js';
+import { operationalPackage } from '../src/server/operational-fixture.js';
 import { generationPlan } from './generation-fixture.js';
 
 test('objective-coverage labels cover singular, range and missing coverage without changing inputs', () => {
@@ -22,19 +25,21 @@ test('objective-coverage labels cover singular, range and missing coverage witho
   const originalProblems = JSON.stringify(problems);
   const display = problems.map(coverageText);
   assert(
-    display.includes('Inject 1 (containment decision) must evaluate obtain-isolation-authority.'),
-  );
-  assert(
     display.includes(
-      'Inject 1 must evaluate establish-scope or preserve-evidence for the containment objective.',
+      'Update 1 (limiting the disruption): check whether the team can get permission to disconnect equipment.',
     ),
   );
   assert(
     display.includes(
-      'Injects 2-3 must evaluate check-dependencies or distinguish-target-and-estimate for the minimum-continuity objective.',
+      'Update 1 (limiting the disruption): check whether the team can find out what is affected or keep records of what happened.',
     ),
   );
-  assert(display.includes('No inject evaluates establish-scope.'));
+  assert(
+    display.includes(
+      'Updates 2-3 (keeping essential work going): check whether the team can check which people, systems and services are needed or tell a recovery target from a supplier estimate.',
+    ),
+  );
+  assert(display.includes('No update checks whether the team can find out what is affected.'));
   assert(display.every((message) => !/\bpositions?\b/i.test(message)));
   assert.equal(JSON.stringify(plan), originalPlan);
   assert.equal(JSON.stringify(problems), originalProblems);
@@ -53,10 +58,10 @@ test('document types share display labels while preserving stored kind values', 
   const original = JSON.stringify(kinds);
   assert.deepEqual(kinds.map(documentTypeLabel), [
     'Network diagram',
-    'BCP',
-    'BIA',
-    'DRP',
-    'Guided context',
+    'Business continuity plan',
+    'Business impact analysis',
+    'Disaster recovery plan',
+    'Answers about the organisation',
   ]);
   assert.equal(JSON.stringify(kinds), original);
 });
@@ -102,13 +107,13 @@ test('controlled option labels use sentence case and preserve domain acronyms an
   ];
   const original = JSON.stringify(values);
   assert.deepEqual(values.map(optionLabel), [
-    'Obtain isolation authority',
+    'Get permission to disconnect equipment',
     'Ransom note',
     'PowerShell transcript',
-    'Clarification required',
-    'MFA',
-    'RTO hours',
-    'RPO hours',
+    'More information needed',
+    'Extra sign-in checks',
+    'Recovery time target',
+    'Maximum acceptable data loss',
     'Internal IT',
     'MSP and MSSP',
     'BCP DRP BIA SOC',
@@ -120,19 +125,91 @@ test('controlled option labels use sentence case and preserve domain acronyms an
 
 test('exercise presentation removes known stock labels without changing the source record or clock', () => {
   const record = {
-    body: 'SIMULATION / +45 elapsed minutes\nA simulated user report says shared files cannot be opened. Ransomware is suspected, not established.\nFACT / Company-wide fictional reference time: Monday 28 September 2026, 09:00 Singapore time (2026-09-28T09:00:00+08:00). All calls, payments, filings and external contacts are simulated.\nUNKNOWN / restore-tested: no value recorded',
+    body: 'SIMULATION / +45 elapsed minutes\nA simulated user report says shared working files on FS01 cannot be opened. Drawing delivery is affected. Ransomware is suspected, not established; no endpoint-agent alert is supplied.\nFACT / Company-wide fictional reference time: Monday 28 September 2026, 09:00 Singapore time (2026-09-28T09:00:00+08:00). All calls, payments, filings and external contacts are simulated.\nUNKNOWN / restore-tested: no value recorded',
   };
   const original = JSON.stringify(record);
   const display = exerciseText(record.body);
-  assert(display.startsWith('+45 elapsed minutes\nA user report says'));
-  assert(!/SIMULATION|fictional|simulated/.test(display));
+  assert(
+    display.startsWith(
+      '+45 elapsed minutes\nStaff report that they cannot open shared files on FS01.',
+    ),
+  );
+  assert.equal(
+    display.slice(display.indexOf('\nFACT')),
+    record.body.slice(record.body.indexOf('\nFACT')),
+  );
   assert(display.includes('2026-09-28T09:00:00+08:00'));
-  assert(display.includes('Ransomware is suspected, not established.'));
+  assert(
+    display.includes(
+      'Ransomware is suspected; there is no security alert from a monitored device in this update.',
+    ),
+  );
   assert(display.includes('UNKNOWN / restore-tested: no value recorded'));
   assert.equal(JSON.stringify(record), original);
   assert.equal(exerciseText('SIMULATED SCENARIO: Files unavailable.'), 'Files unavailable.');
   assert.equal(exerciseText('SIMULATED SCENARIO: suspected ransomware.'), 'Suspected ransomware.');
   assert.equal(exerciseText('lowercase original quotation.'), 'lowercase original quotation.');
+});
+
+test('legacy briefing keeps the scenario clock, uncertainty and exact authored background', () => {
+  const background =
+    '\r\n\r\nBackground:\r\n- Eastline wrote: keep the fictional reference wording.';
+  const raw =
+    'SIMULATED SCENARIO: suspected ransomware makes shared engineering files on Drawing server unavailable, affecting Design. Entry point, extent and cause remain unconfirmed. Exercise assumption: disruption/discovery starts at the fictional reference, not at plan activation. 2026-09-28T09:00:00+08:00 Record activation separately; it does not restart the elapsed recovery clock. Minimum service recovery requires validated engineering work and authorised restoration, not merely a running server.' +
+    background;
+  const display = exerciseText(raw);
+  assert(display.startsWith('Shared files on Drawing server are unavailable.'));
+  assert(display.includes('the cause and extent are not confirmed'));
+  assert(display.includes('2026-09-28T09:00:00+08:00'));
+  assert(display.endsWith(background));
+  assert(raw.includes('fictional reference, not at plan activation'));
+});
+
+test('built-in previews use plain briefings without changing the fixtures or claiming real actions', () => {
+  const original = JSON.stringify([technicalPackage, operationalPackage]);
+  const plain = (pkg: typeof technicalPackage) =>
+    [
+      pkg.briefing.common,
+      ...pkg.briefing.references,
+      ...pkg.roles.map((role) => role.briefing),
+      ...pkg.briefing.gaps.flatMap((gap) => [gap.description, gap.rationale]),
+    ]
+      .map(exerciseText)
+      .join('\n');
+  const delivery = plain(technicalPackage),
+    preview = plain(operationalPackage);
+  assert(!/synthetic|fixture|MSS?P|unaddressed|contactability/i.test(delivery + preview));
+  assert(delivery.includes('The facilitator plays the incident lead'));
+  assert(delivery.includes('Do not disconnect or restore real systems.'));
+  assert(delivery.includes('Only the facilitator can approve or send it.'));
+  assert(preview.includes('You cannot start an exercise or send updates here.'));
+  assert(preview.includes('No one has been assigned to this role.'));
+  assert.equal(
+    demoName(operationalPackage.kind, operationalPackage.title),
+    'Operational exercise preview',
+  );
+  assert.equal(
+    demoName(technicalPackage.kind, 'Unaddressed participant'),
+    'Participant not on the recipient list',
+  );
+  assert.equal(demoName('generated-five-inject', technicalPackage.title), technicalPackage.title);
+  assert.equal(
+    exerciseText('Quote: ' + operationalPackage.briefing.common),
+    'Quote: ' + operationalPackage.briefing.common,
+  );
+  assert.equal(JSON.stringify([technicalPackage, operationalPackage]), original);
+});
+
+test('the five source statuses remain distinct from an exercise action or completion status', () => {
+  assert.deepEqual(['fact', 'proposal', 'assumption', 'unknown', 'conflict'].map(optionLabel), [
+    'Supported by the records',
+    'Proposed',
+    'Assumed for this exercise',
+    'Not known',
+    'Sources disagree',
+  ]);
+  assert.equal(optionLabel('restore-tested'), 'Restore test');
+  assert.equal(optionLabel('constructor'), 'Constructor');
 });
 
 test('presentation is not a general word scrubber and leaves arbitrary story and source wording intact', () => {
@@ -164,7 +241,7 @@ test('every story kind preserves literal stock phrases, blank lines and CRLF aft
       const original = prefix + suffix;
       assert.equal(
         exerciseText(original),
-        `+0 elapsed minutes${newline}A user report says files are unavailable.${newline}${newline}${suffix}`,
+        `+0 elapsed minutes${newline}A simulated user report says files are unavailable.${newline}${newline}${suffix}`,
         `${kind} with ${JSON.stringify(newline)}`,
       );
       assert.equal(exerciseText(story), story);
@@ -172,8 +249,8 @@ test('every story kind preserves literal stock phrases, blank lines and CRLF aft
   }
   assert.equal(
     exerciseText('A PowerShell transcript from another source mentions fictional reference'),
-    'A PowerShell transcript from another source mentions reference',
-    'Only an anchored application story heading stops wrapper cleanup.',
+    'A PowerShell transcript from another source mentions fictional reference',
+    'An authored sentence outside a known generated wrapper is never rewritten.',
   );
 });
 

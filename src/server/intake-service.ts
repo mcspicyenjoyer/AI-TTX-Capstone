@@ -62,31 +62,32 @@ export class IntakeService {
       draft.claims.filter((item) => item.review === 'accepted'),
     ).map((question) => question.slice(0, 500));
     if (!draft.sources.some((source) => source.kind === 'network'))
-      questions.push('Which supported diagram describes the organisation network?');
+      questions.push(
+        'Which network diagram shows how the organisation connects its devices and services?',
+      );
     for (const [kind, question] of [
-      [
-        'service',
-        'Which business services must continue, and what is each minimum service outcome?',
-      ],
+      ['service', 'Which services must keep running? What must each one still let people do?'],
       ['role', 'Who owns decisions, and who acts when the owner is unavailable?'],
-      [
-        'third-party',
-        'Which third parties support the services, and what authority or service limits apply?',
-      ],
+      ['third-party', 'Which suppliers support each service? What can they do or approve?'],
       ['data', 'Which working records are needed for recovery?'],
     ])
       if (!draft.entities.some((item) => item.kind === kind && item.review === 'accepted'))
         questions.push(question!);
     if (!draft.claims.some((item) => item.predicate === 'rto-hours' && item.review === 'accepted'))
       questions.push(
-        'What are the proposed service RTO/RPO targets, and what evidence supports feasibility?',
+        'How soon should each service return? How much recent work could it lose? What shows these targets are realistic?',
       );
     if (!draft.claims.some((item) => item.predicate === 'depends-on' && item.review === 'accepted'))
       questions.push('Which systems, people and suppliers does each service depend on?');
     for (const service of draft.entities.filter(
       (item) => item.kind === 'service' && item.review === 'accepted',
     )) {
-      for (const predicate of ['rto-hours', 'rpo-hours', 'recovery-priority', 'depends-on']) {
+      for (const [predicate, question] of [
+        ['rto-hours', 'How soon should this service return?'],
+        ['rpo-hours', 'How many hours of recent work could this service afford to lose?'],
+        ['recovery-priority', 'Which services should return before this one?'],
+        ['depends-on', 'Which systems, people or suppliers does it need?'],
+      ] as const) {
         if (
           !draft.claims.some(
             (item) =>
@@ -97,7 +98,7 @@ export class IntakeService {
           )
         )
           questions.push(
-            `${service.name}: what evidence establishes ${predicate}, or why should it remain unresolved?`,
+            `${service.name}: ${question} Give the source or explain what is still unknown.`,
           );
       }
     }
@@ -108,7 +109,7 @@ export class IntakeService {
           ? questions
           : [
               ...questions.slice(0, 19),
-              `${questions.length - 19} further service context gaps remain. Review each accepted service's recovery targets and dependencies.`,
+              `${questions.length - 19} more questions remain. Check when each service should return and what it needs to run.`,
             ],
       extractionAvailable:
         !!this.provider || (this.subscriptionEnabled && this.store.extractions.available()),

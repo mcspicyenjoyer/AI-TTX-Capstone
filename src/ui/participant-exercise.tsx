@@ -3,7 +3,7 @@ import { Clock, FileText, Inbox, RefreshCw, TriangleAlert } from 'lucide-react';
 import type { Actor } from '../contracts/profile.js';
 import type { ExerciseWorkspaceModel } from './use-exercise-workspace.js';
 import { useOutcomes, type OutcomeModel } from './use-outcomes.js';
-import { date, exerciseText, optionLabel, parseExerciseText } from './exercise-format.js';
+import { date, demoName, exerciseText, optionLabel, parseExerciseText } from './exercise-format.js';
 import { Blocks } from './exercise-blocks.js';
 import { ResponseForm } from './response-form.js';
 import { SavedResponse } from './outcome-workspace.js';
@@ -13,7 +13,9 @@ type Entry = { id: string; number: number; title: string; item: InboxItem | null
 
 function BriefingPanel({
   briefing,
+  roleName,
 }: {
+  roleName: string;
   briefing: NonNullable<ExerciseWorkspaceModel['briefing']>;
 }) {
   const common = parseExerciseText(exerciseText(briefing.common)).blocks;
@@ -23,18 +25,18 @@ function BriefingPanel({
   );
   return (
     <div className="briefing-view">
-      <h2>Starting arrangements</h2>
+      <h2>Exercise briefing</h2>
       <section className="briefing-card" aria-label="Situation">
         <h3>Situation</h3>
         <Blocks blocks={common} />
       </section>
       <section className="briefing-card" aria-label="Your role">
-        <h3>Your role: {briefing.role.name}</h3>
+        <h3>Your role: {roleName}</h3>
         <Blocks blocks={role} />
       </section>
       {references.length > 0 && (
-        <section className="briefing-card" aria-label="References">
-          <h3>References</h3>
+        <section className="briefing-card" aria-label="Reference material">
+          <h3>Reference material</h3>
           <Blocks blocks={references} />
         </section>
       )}
@@ -67,13 +69,19 @@ function TeamResponsePanel({
       {!view ? (
         <p className="muted">{error ? 'Responses are unavailable.' : 'Loading responses...'}</p>
       ) : !position ? (
-        <p className="muted">No response record for this inject.</p>
+        <p className="muted">No team response is available for this update.</p>
+      ) : !position.responseExpected ? (
+        <p className="muted">For information only. No team response is needed.</p>
       ) : (
         <>
           {position.response ? (
             <SavedResponse response={position.response} />
           ) : (
-            <p className="muted">No team response recorded.</p>
+            <p className="muted">
+              {position.closed
+                ? 'No team response was recorded.'
+                : 'No one has submitted a team response yet.'}
+            </p>
           )}
           {!position.closed && view.run.state !== 'completed' && (
             <ResponseForm
@@ -99,28 +107,40 @@ function InjectPanel({
   outcomes?: OutcomeModel;
   blocked: boolean;
 }) {
-  const parsed = entry.item ? parseExerciseText(exerciseText(entry.item.body)) : null;
+  const item = entry.item;
+  const parsed = item ? parseExerciseText(exerciseText(item.readingBody ?? item.body)) : null;
   return (
     <div className={`inject-view${outcomes ? ' with-response' : ''}`}>
       <article className="inbox-item" aria-labelledby={`inject-title-${entry.id}`}>
         <header className="inject-head">
-          <p className="inject-number">Inject {entry.number}</p>
+          <p className="inject-number">Update {entry.number}</p>
           <h3 id={`inject-title-${entry.id}`}>{entry.title}</h3>
           <p className="inject-meta">
             {parsed?.elapsedMinutes != null && (
               <span className="story-clock">
-                <Clock size={14} />+{parsed.elapsedMinutes} min
+                <Clock size={14} />
+                {parsed.elapsedMinutes} min into the exercise
               </span>
             )}
             {entry.item && (
-              <time dateTime={entry.item.releasedAt}>Released {date(entry.item.releasedAt)}</time>
+              <time dateTime={entry.item.releasedAt}>Sent {date(entry.item.releasedAt)}</time>
             )}
           </p>
         </header>
         {parsed ? (
-          <Blocks blocks={parsed.blocks} images={entry.item!.images} factTitle="What you know" />
+          <Blocks
+            blocks={parsed.blocks}
+            images={entry.item!.images}
+            factTitle="Organisation records"
+          />
         ) : (
-          <p className="muted">No message was released to your role for this inject.</p>
+          <p className="muted">Your role did not receive a message for this update.</p>
+        )}
+        {item?.readingBody !== undefined && (
+          <details className="facilitator-note">
+            <summary>Original update</summary>
+            <p className="preserve-lines">{item.body}</p>
+          </details>
         )}
       </article>
       {outcomes && <TeamResponsePanel model={outcomes} releaseId={entry.id} blocked={blocked} />}
@@ -143,7 +163,7 @@ function entriesFor(inbox: InboxItem[], positions?: { releaseId: string; positio
       entries.push({
         id: position.releaseId,
         number: position.position,
-        title: `Inject ${position.position}`,
+        title: `Update ${position.position}`,
         item: null,
       });
   return entries.sort((a, b) => a.number - b.number);
@@ -184,6 +204,10 @@ export function ParticipantExercise({
     if (newest && following && !typing) choose(newest);
   }, [newest, tab]);
   if (!briefing) return null;
+  const roleName = demoName(
+    vm.runs.find((run) => run.id === briefing.runId)?.kind,
+    briefing.role.name,
+  );
   const active = tab === 'briefing' || entries.some((entry) => entry.id === tab) ? tab : 'briefing';
   const ids = ['briefing', ...entries.map((entry) => entry.id)];
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -201,12 +225,12 @@ export function ParticipantExercise({
     <div className="participant-run">
       <div className="participant-summary">
         <div>
-          <p className="summary-role">{briefing.role.name}</p>
+          <p className="summary-role">{roleName}</p>
           <p className="muted">
             {inbox.length
-              ? `${inbox.length} ${inbox.length === 1 ? 'inject' : 'injects'} released to you`
-              : 'Waiting for an inject released to you'}
-            {clock !== null && ` · story time +${clock} min`}
+              ? `${inbox.length} ${inbox.length === 1 ? 'update' : 'updates'} sent to you`
+              : 'Waiting for your first update'}
+            {clock !== null && ` · ${clock} min into the exercise`}
           </p>
         </div>
         <span className={`badge ${briefing.state === 'active' ? 'confirmed' : 'pending'}`}>
@@ -215,8 +239,8 @@ export function ParticipantExercise({
         {outcomes && (
           <button
             className="icon-button"
-            title="Refresh outcomes"
-            aria-label="Refresh outcomes"
+            title="Refresh team responses"
+            aria-label="Refresh team responses"
             disabled={outcomes.busy || !!outcomes.pending}
             onClick={() => void outcomes.reload()}
           >
@@ -224,6 +248,7 @@ export function ParticipantExercise({
           </button>
         )}
       </div>
+      <p className="muted">Exercise only. Do not contact real people or change systems.</p>
       {outcomes?.error && (
         <p className="error" role="alert">
           <TriangleAlert size={18} />
@@ -233,12 +258,13 @@ export function ParticipantExercise({
       {outcomes?.pending && !outcomes.busy && (
         <button className="secondary" onClick={() => void outcomes.perform(outcomes.pending!)}>
           <RefreshCw size={16} />
-          Retry outcome request
+          Retry saving the response
         </button>
       )}
       {outcomes?.view?.run.state === 'paused' && (
         <p className="run-notice" role="status">
-          Paused. Submissions, review and closure are frozen; local drafts are retained.
+          The exercise is paused. Your draft stays here. You can submit it when the exercise
+          resumes.
         </p>
       )}
       <div
@@ -265,7 +291,7 @@ export function ParticipantExercise({
               key={entry.id}
               id={`participant-tab-${entry.id}`}
               role="tab"
-              aria-label={`Inject ${entry.number}: ${entry.title}${unseen ? ', new' : ''}`}
+              aria-label={`Update ${entry.number}: ${entry.title}${unseen ? ', new' : ''}`}
               aria-selected={active === entry.id}
               aria-controls={`participant-panel-${entry.id}`}
               tabIndex={active === entry.id ? 0 : -1}
@@ -285,14 +311,14 @@ export function ParticipantExercise({
         aria-labelledby="participant-tab-briefing"
         hidden={active !== 'briefing'}
       >
-        <BriefingPanel briefing={briefing} />
+        <BriefingPanel briefing={briefing} roleName={roleName} />
       </div>
       <section className="participant-inbox" aria-label="Released inbox">
         {/* Team response slots stay reachable even when nothing was delivered to this player. */}
         {inbox.length === 0 && (
           <div className="empty-inline">
             <Inbox size={26} />
-            <p>No injects released to you.</p>
+            <p>No updates sent to you yet.</p>
           </div>
         )}
         {entries.map((entry) => (

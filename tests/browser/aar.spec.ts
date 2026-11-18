@@ -43,15 +43,18 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
       await page.getByRole('button', { name: 'Exercises', exact: true }).click();
       await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
       await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-      const workspace = page.getByRole('region', { name: 'AAR workspace', exact: true });
+      const workspace = page.getByRole('region', {
+        name: 'After-action review workspace',
+        exact: true,
+      });
       const draft = workspace.locator(':scope > label > select');
-      const snapshots = page.getByLabel('Snapshot', { exact: true });
+      const snapshots = page.getByLabel('Saved exercise record', { exact: true });
       await expect(draft).toHaveValue(ready.record.id);
       await workspace.getByRole('button', { name: 'Edit draft', exact: true }).click();
       const proposal = workspace.getByLabel('Improvement proposal 1', { exact: true });
       const owner = workspace.getByLabel('Improvement owner 1', { exact: true });
       const due = workspace.getByLabel('Improvement due date 1', { exact: true });
-      const rationale = workspace.getByLabel('AAR review rationale', { exact: true });
+      const rationale = workspace.getByLabel('Reason for your report decision', { exact: true });
       await proposal.fill('Unsaved evidence-review proposal.');
       await owner.selectOption({ label: 'Imran' });
       const ownerId = await owner.inputValue();
@@ -75,15 +78,19 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
           case 'snapshot':
             return snapshots.selectOption(first.report.id);
           case 'manual':
-            return workspace.getByRole('button', { name: 'New manual AAR', exact: true }).click();
+            return workspace
+              .getByRole('button', { name: 'Write report yourself', exact: true })
+              .click();
           case 'ai':
-            return workspace.getByRole('button', { name: 'Draft AAR', exact: true }).click();
+            return workspace
+              .getByRole('button', { name: 'Draft report with AI', exact: true })
+              .click();
           case 'capture':
             return page
-              .getByRole('button', { name: 'Capture record snapshot', exact: true })
+              .getByRole('button', { name: 'Save a copy of the exercise record', exact: true })
               .click();
           case 'refresh':
-            return workspace.getByRole('button', { name: 'Refresh AAR', exact: true }).click();
+            return workspace.getByRole('button', { name: 'Refresh reports', exact: true }).click();
         }
       };
       const before = service.list(context.actor, context.runId);
@@ -106,7 +113,7 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
 
       const debrief = page
         .getByRole('region', { name: 'Debrief', exact: true })
-        .getByRole('textbox', { name: 'Facilitator observations', exact: true });
+        .getByRole('textbox', { name: 'What the facilitator observed', exact: true });
       // Debrief and AAR are separate sections of the tab; both stay mounted (ADR-045).
       const section = (name: string) => page.getByRole('tab', { name, exact: true }).click();
       if (action === 'draft') {
@@ -139,9 +146,13 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
         await expect(page.getByRole('alert')).toBeVisible();
         await expect(rationale).toHaveValue('Unsaved reviewer rationale.');
         await expect(rationale).toBeDisabled();
-        await expect(workspace.getByRole('button', { name: 'New manual AAR' })).toBeDisabled();
+        await expect(
+          workspace.getByRole('button', { name: 'Write report yourself' }),
+        ).toBeDisabled();
         await expect(snapshots).toBeDisabled();
-        await page.getByRole('button', { name: 'Retry snapshot request', exact: true }).click();
+        await page
+          .getByRole('button', { name: 'Try saving the same copy again', exact: true })
+          .click();
         await expect(snapshots).not.toHaveValue(snapshot.report.id);
         expect(captureCommands).toHaveLength(2);
         expect(captureCommands[1]).toBe(captureCommands[0]);
@@ -156,12 +167,12 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
       } else if (action === 'refresh') {
         await expect(draft).toHaveValue(ready.record.id);
         await expect(rationale).toHaveValue('');
-        await expect(workspace).toContainText('Facilitator-reviewed: accept');
+        await expect(workspace).toContainText('Facilitator review: Accepted');
       } else {
         await expect(draft).not.toHaveValue(ready.record.id);
         if (action === 'draft') await expect(draft).toHaveValue(manual.record.id);
         else expect(service.list(context.actor, context.runId).records).toHaveLength(3);
-        if (action === 'ai') await expect(workspace).toContainText('Status: queued');
+        if (action === 'ai') await expect(workspace).toContainText('Status: Waiting to start');
         else await expect(rationale).toHaveValue('');
       }
       if (action === 'draft') {
@@ -213,11 +224,14 @@ test('uncertain AAR review keeps edits and exact retry while draft and snapshot 
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-    const workspace = page.getByRole('region', { name: 'AAR workspace', exact: true });
+    const workspace = page.getByRole('region', {
+      name: 'After-action review workspace',
+      exact: true,
+    });
     await expect(
       workspace.getByRole('heading', { name: 'After-action review', exact: true, level: 2 }),
     ).toBeVisible();
-    const rationale = workspace.getByLabel('AAR review rationale', { exact: true });
+    const rationale = workspace.getByLabel('Reason for your report decision', { exact: true });
     await rationale.fill('Retain this exact review until the outcome is confirmed.');
     const commands: string[] = [];
     await page.route('**/aars/*/review', async (route) => {
@@ -227,14 +241,16 @@ test('uncertain AAR review keeps edits and exact retry while draft and snapshot 
         await route.abort();
       } else await route.continue();
     });
-    await workspace.getByRole('button', { name: 'Save manual AAR', exact: true }).click();
+    await workspace.getByRole('button', { name: 'Submit facilitator review', exact: true }).click();
     await expect(workspace.getByRole('alert')).toBeVisible();
     const saved = service.get(context.actor, context.runId, manual.record.id);
     expect(saved.record.review!.notes).toBe(await rationale.inputValue());
     await expect(rationale).toBeDisabled();
-    await expect(workspace.getByLabel('AAR draft', { exact: true })).toBeDisabled();
-    await page.getByLabel('Snapshot', { exact: true }).selectOption(first.report.id);
-    await expect(page.getByLabel('Snapshot', { exact: true })).toHaveValue(snapshot.report.id);
+    await expect(workspace.getByLabel('Report draft', { exact: true })).toBeDisabled();
+    await page.getByLabel('Saved exercise record', { exact: true }).selectOption(first.report.id);
+    await expect(page.getByLabel('Saved exercise record', { exact: true })).toHaveValue(
+      snapshot.report.id,
+    );
     // The local AAR guard explains the block; the page-wide banner must not repeat it.
     await expect(
       page
@@ -244,23 +260,29 @@ test('uncertain AAR review keeps edits and exact retry while draft and snapshot 
     await expect(
       page.getByText('Resolve the pending request before leaving this view.'),
     ).toHaveCount(1);
-    await page.getByRole('button', { name: 'Capture record snapshot', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Save a copy of the exercise record', exact: true })
+      .click();
     expect(reports.list(context.actor, context.runId)).toHaveLength(2);
     await expect(rationale).toHaveValue('Retain this exact review until the outcome is confirmed.');
-    await workspace.getByRole('button', { name: 'Retry same AAR request', exact: true }).click();
-    await expect(workspace).toContainText('Facilitator-reviewed: override');
+    await workspace
+      .getByRole('button', { name: 'Retry the same report request', exact: true })
+      .click();
+    await expect(workspace).toContainText('Facilitator review: Manual report submitted');
     await expect(rationale).toHaveValue('');
     expect(commands).toHaveLength(2);
     expect(commands[1]).toBe(commands[0]);
     expect(service.get(context.actor, context.runId, manual.record.id)).toEqual(saved);
-    await page.getByLabel('Snapshot', { exact: true }).selectOption(first.report.id);
-    await expect(page.getByLabel('Snapshot', { exact: true })).toHaveValue(first.report.id);
+    await page.getByLabel('Saved exercise record', { exact: true }).selectOption(first.report.id);
+    await expect(page.getByLabel('Saved exercise record', { exact: true })).toHaveValue(
+      first.report.id,
+    );
   } finally {
     store.close();
   }
 });
 
-test('AAR draft is bound to snapshot, quoted and facilitator-reviewed with unassigned proposals on desktop and mobile', async ({
+test('Report draft is bound to snapshot, quoted and facilitator-reviewed with unassigned proposals on desktop and mobile', async ({
   page,
   browser,
   exerciseServer,
@@ -280,17 +302,20 @@ test('AAR draft is bound to snapshot, quoted and facilitator-reviewed with unass
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-    const workspace = page.getByRole('region', { name: 'AAR workspace', exact: true });
+    const workspace = page.getByRole('region', {
+      name: 'After-action review workspace',
+      exact: true,
+    });
     await expect(workspace).toContainText(snapshot.hash);
-    await workspace.getByRole('button', { name: 'Draft AAR', exact: true }).click();
-    await expect(workspace).toContainText('Status: queued');
+    await workspace.getByRole('button', { name: 'Draft report with AI', exact: true }).click();
+    await expect(workspace).toContainText('Status: Waiting to start');
     const job = service.claim()!;
     expect(job.snapshot).toEqual(snapshot);
     const output = fakeAar(snapshot);
     output.improvementActions[0]!.proposal =
       '<script>window.aarInjected=true</script> Review the evidence requirements.';
     service.complete({ id: job.id, failed: false, output, inputTokens: 10, outputTokens: 20 });
-    await workspace.getByRole('button', { name: 'Refresh AAR', exact: true }).click();
+    await workspace.getByRole('button', { name: 'Refresh reports', exact: true }).click();
     const draft = workspace.getByRole('article', { name: 'After-action review draft' });
     await expect(
       draft.getByRole('heading', { name: 'After-action review', exact: true }),
@@ -327,14 +352,14 @@ test('AAR draft is bound to snapshot, quoted and facilitator-reviewed with unass
     await expect(due).toBeDisabled();
     await draft.getByLabel('Improvement owner 1', { exact: true }).selectOption({ label: 'Imran' });
     await draft
-      .getByLabel('AAR review rationale', { exact: true })
+      .getByLabel('Reason for your report decision', { exact: true })
       .fill('Reviewed against the fixed app snapshot.');
-    await expect(draft.getByRole('button', { name: 'Accept AAR', exact: true })).toBeDisabled();
-    const save = draft.getByRole('button', { name: 'Save AAR edits', exact: true });
+    await expect(draft.getByRole('button', { name: 'Accept report', exact: true })).toBeDisabled();
+    const save = draft.getByRole('button', { name: 'Submit edited review', exact: true });
     await expect(save).toBeDisabled();
     await due.fill('2026-11-30');
     await save.click();
-    await expect(draft).toContainText('Facilitator-reviewed: edit');
+    await expect(draft).toContainText('Facilitator review: Edited and saved');
     const actions = draft.getByRole('region', { name: 'Proposed improvement actions' });
     await expect(actions).toContainText('Imran');
     await expect(actions).toContainText('2026-11-30');
@@ -360,10 +385,10 @@ test('AAR draft is bound to snapshot, quoted and facilitator-reviewed with unass
       expect(result.status()).toBe(403);
       expect(await result.text()).not.toContain('agreed evidence');
       await expect(
-        participant.getByRole('heading', { name: 'Participant workspace', exact: true }),
+        participant.getByRole('heading', { name: 'Your exercise', exact: true }),
       ).toBeVisible();
       await expect(
-        participant.getByRole('region', { name: 'AAR workspace', exact: true }),
+        participant.getByRole('region', { name: 'After-action review workspace', exact: true }),
       ).toHaveCount(0);
     } finally {
       await participant.close();
@@ -394,11 +419,16 @@ test('manual AAR adds a cited finding for an objective whose positions closed un
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-    const workspace = page.getByRole('region', { name: 'AAR workspace', exact: true });
-    await workspace.getByRole('button', { name: 'New manual AAR', exact: true }).click();
-    await expect(workspace).toContainText('Status: manual');
+    const workspace = page.getByRole('region', {
+      name: 'After-action review workspace',
+      exact: true,
+    });
+    await workspace.getByRole('button', { name: 'Write report yourself', exact: true }).click();
+    await expect(workspace).toContainText('Status: Manual draft');
     const objective = workspace.getByRole('region', {
-      name: 'AAR minimum-continuity',
+      name:
+        'Review: ' +
+        snapshot.report.objectives.find((item) => item.id === 'minimum-continuity')!.text,
       exact: true,
     });
     await objective.getByRole('button', { name: 'Add strength', exact: true }).click();
@@ -410,10 +440,10 @@ test('manual AAR adds a cited finding for an objective whose positions closed un
       .getByLabel('Exact excerpt', { exact: true })
       .fill(disposition.fields.find((f) => f.label === 'observations')!.value);
     await workspace
-      .getByLabel('AAR review rationale', { exact: true })
+      .getByLabel('Reason for your report decision', { exact: true })
       .fill('Manual finding for an objective closed without a team response.');
-    await workspace.getByRole('button', { name: 'Save manual AAR', exact: true }).click();
-    await expect(workspace).toContainText('Facilitator-reviewed: override');
+    await workspace.getByRole('button', { name: 'Submit facilitator review', exact: true }).click();
+    await expect(workspace).toContainText('Facilitator review: Manual report submitted');
     expect(errors).toEqual([]);
   } finally {
     store.close();
@@ -432,24 +462,26 @@ test('failed AAR leaves a manual draft and future clarification log never backfi
     await login(page, 'facilitator');
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
-    await expect(page.getByRole('region', { name: 'Facilitator clarification log' })).toHaveCount(
-      0,
-    );
+    await expect(page.getByRole('region', { name: 'Questions and answers' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-    const workspace = page.getByRole('region', { name: 'AAR workspace', exact: true });
-    await workspace.getByRole('button', { name: 'Draft AAR', exact: true }).click();
-    await expect(workspace).toContainText('Status: queued');
+    const workspace = page.getByRole('region', {
+      name: 'After-action review workspace',
+      exact: true,
+    });
+    await workspace.getByRole('button', { name: 'Draft report with AI', exact: true }).click();
+    await expect(workspace).toContainText('Status: Waiting to start');
     const job = service.claim()!;
     service.complete({ id: job.id, failed: true, output: null, inputTokens: -1, outputTokens: -1 });
-    await workspace.getByRole('button', { name: 'Refresh AAR', exact: true }).click();
-    await expect(workspace).toContainText('Input tokens: unknown');
-    await workspace.getByRole('button', { name: 'New manual AAR', exact: true }).click();
-    await expect(workspace).toContainText('Status: manual');
+    await workspace.getByRole('button', { name: 'Refresh reports', exact: true }).click();
+    await expect(workspace).toContainText('Status: AI draft unavailable');
+    await expect(workspace.getByText('AI usage details')).toHaveCount(0);
+    await workspace.getByRole('button', { name: 'Write report yourself', exact: true }).click();
+    await expect(workspace).toContainText('Status: Manual draft');
     await workspace
-      .getByLabel('AAR review rationale', { exact: true })
+      .getByLabel('Reason for your report decision', { exact: true })
       .fill('Manual continuation after provider failure.');
-    await workspace.getByRole('button', { name: 'Save manual AAR', exact: true }).click();
-    await expect(workspace).toContainText('Facilitator-reviewed: override');
+    await workspace.getByRole('button', { name: 'Submit facilitator review', exact: true }).click();
+    await expect(workspace).toContainText('Facilitator review: Manual report submitted');
     expect(service.list(context.actor, context.runId).remainingCalls).toBe(2);
   } finally {
     store.close();
@@ -467,8 +499,8 @@ test('facilitator records future active-position clarification and unknown witho
     await login(page, 'facilitator');
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
-    const panel = page.getByRole('region', { name: 'Facilitator clarification log', exact: true });
-    const record = panel.getByRole('button', { name: 'Record clarification', exact: true });
+    const panel = page.getByRole('region', { name: 'Questions and answers', exact: true });
+    const record = panel.getByRole('button', { name: 'Save answer', exact: true });
     await panel.getByLabel('Not known at this time', { exact: true }).check();
     await expect(record).toBeDisabled();
     await panel
@@ -481,12 +513,12 @@ test('facilitator records future active-position clarification and unknown witho
     );
     await panel.getByLabel('Not known at this time', { exact: true }).uncheck();
     await panel
-      .getByLabel('Clarification answer', { exact: true })
+      .getByLabel('Answer from the records', { exact: true })
       .fill(
         'The cited profile claim is the current discussion source; no executed action is asserted.',
       );
     await panel
-      .getByLabel('Confirmed claim IDs', { exact: true })
+      .getByLabel('Supporting profile record IDs (separate with commas)', { exact: true })
       .fill(generationProfile.environment!.claims[0]!.id);
     await expect(record).toBeDisabled();
     await panel

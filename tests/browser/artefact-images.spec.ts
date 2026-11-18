@@ -49,7 +49,7 @@ test('generate review attach freeze and release a PowerShell image with reload a
   try {
     await login(page, 'facilitator');
     await expect(page.locator('.sidebar-bottom')).not.toContainText('Synthetic');
-    await page.getByRole('button', { name: 'Package generation', exact: true }).click();
+    await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
     await expect(
       page.locator('.preserve-lines').filter({ hasText: /^SIMULATED SCENARIO:/ }),
     ).toHaveCount(0);
@@ -57,8 +57,8 @@ test('generate review attach freeze and release a PowerShell image with reload a
     await expect(panel.getByRole('button', { name: 'Generate image', exact: true })).toBeEnabled();
     await page.getByLabel('Story message 1 text', { exact: true }).fill('UNSAVED STORY');
     await expect(panel.getByRole('button', { name: 'Generate image', exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: 'Discard inject edits', exact: true }).click();
-    const kind = page.getByLabel('Story message 1 kind', { exact: true });
+    await page.getByRole('button', { name: 'Discard update edits', exact: true }).click();
+    const kind = page.getByLabel('Story message 1 type', { exact: true });
     await expect(kind.locator('option[value="powershell-transcript"]')).toHaveText(
       'PowerShell transcript',
     );
@@ -79,7 +79,7 @@ test('generate review attach freeze and release a PowerShell image with reload a
     await expect(saved.locator('.exercise-text')).toHaveJSProperty('textContent', literalBody);
     await expect(saved.locator('.story-message, .fact-section, .discussion')).toHaveCount(0);
     await panel.getByRole('button', { name: 'Generate image', exact: true }).click();
-    await expect(panel).toContainText('Queued for image worker.');
+    await expect(panel).toContainText('Waiting for image generation to start.');
     const job = images.claim()!;
     expect(job.prompt).toContain('generic PowerShell console screenshot');
     expect(job.prompt).toContain(JSON.stringify(transcript));
@@ -97,7 +97,7 @@ test('generate review attach freeze and release a PowerShell image with reload a
     await panel.getByRole('button', { name: 'Attach image', exact: true }).click();
     await expect(panel).toContainText('Image attached.');
     await page.reload();
-    await page.getByRole('button', { name: 'Package generation', exact: true }).click();
+    await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
     await expect(panel).toContainText('Image attached.');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -123,7 +123,7 @@ test('generate review attach freeze and release a PowerShell image with reload a
     await panel.getByRole('link', { name: 'Download Story update 1', exact: true }).click();
     expect((await downloaded).suggestedFilename()).toBe(`${job.id}.png`);
     await panel.getByRole('button', { name: 'Generate image', exact: true }).click();
-    await expect(panel).toContainText('Queued for image worker.');
+    await expect(panel).toContainText('Waiting for image generation to start.');
     const replacement = images.claim()!;
     expect(
       images.complete({
@@ -141,14 +141,14 @@ test('generate review attach freeze and release a PowerShell image with reload a
     );
     for (let i = 0; i < 5; i++) {
       await page.getByRole('tab', { name: new RegExp(`^${i + 1}\\.`) }).click();
-      await page.getByRole('button', { name: 'Accept inject', exact: true }).click();
+      await page.getByRole('button', { name: 'Accept update', exact: true }).click();
       await expect(page.getByRole('tab', { name: new RegExp(`^${i + 1}\\.`) })).toContainText(
         'Accepted',
       );
     }
-    await page.getByRole('button', { name: 'Approve and freeze package', exact: true }).click();
+    await page.getByRole('button', { name: 'Approve and lock package', exact: true }).click();
     await expect(
-      page.getByText('Approved and frozen / 5 of 5 injects accepted', { exact: true }),
+      page.getByText('Approved and locked: 5 of 5 main updates accepted.', { exact: true }),
     ).toBeVisible();
     await page.getByRole('tab', { name: /^1\./ }).click();
     await expect(page.getByRole('img')).toHaveCount(1);
@@ -261,7 +261,7 @@ test('failed image generation permits manual review and uncertain requests retry
       outputTokens: 1,
     });
     await login(page, 'facilitator');
-    await page.getByRole('button', { name: 'Package generation', exact: true }).click();
+    await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
     page.on('dialog', (dialog) => dialog.accept());
     let lost = false;
     await page.route('**/api/packages/*/images', async (route) => {
@@ -272,10 +272,12 @@ test('failed image generation permits manual review and uncertain requests retry
     });
     await page.getByRole('button', { name: 'Generate image', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: 'Retry same request', exact: true }),
+      page.getByRole('button', { name: 'Retry the same request', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Retry same request', exact: true }).click();
-    await expect(page.getByText('Queued for image worker.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Retry the same request', exact: true }).click();
+    await expect(
+      page.getByText('Waiting for image generation to start.', { exact: true }),
+    ).toBeVisible();
     expect(store.artefactImages.list().length).toBe(1);
     const job = images.claim()!;
     images.complete({
@@ -288,8 +290,8 @@ test('failed image generation permits manual review and uncertain requests retry
     await expect(page.getByText(/Image generation failed, returned an invalid image/)).toBeVisible({
       timeout: 10_000,
     });
-    await expect(page.getByRole('button', { name: 'Accept inject', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Accept inject', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Accept update', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Accept update', exact: true }).click();
     await expect(page.getByRole('tab', { name: /^1\./ })).toContainText('Accepted');
   } finally {
     store.close();

@@ -14,7 +14,8 @@ import { contentHash } from '../src/server/integrity.js';
 import { checkReportReferences, type RecordReportView } from '../src/contracts/record-report.js';
 import type { InterpretationView, ReviewInterpretation } from '../src/contracts/interpretation.js';
 import { decisions } from '../src/contracts/generation.js';
-import { evidenceText, objectiveActions, objectives } from '../src/server/generation-content.js';
+import { plainEvidenceText, objectiveActions } from '../src/server/generation-content.js';
+import { plainObjectives as objectives } from '../src/server/exercise-wording.js';
 import { validateAar } from '../src/server/aar-content.js';
 import { generationPlan, generationProfile, generationTarget } from './generation-fixture.js';
 import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
@@ -267,6 +268,30 @@ for (const field of ['value', 'explanation'] as const) {
   }
 }
 
+test('plain releases distinguish selected organisation evidence from a matching sentence inside an email', () => {
+  const plan = generationPlan();
+  const position = plan.positions[0]!;
+  const selected = { claimId: 'restore', status: 'unknown' as const };
+  const other = { claimId: 'comparison', status: 'conflict' as const };
+  position.messages[0]!.evidence.push(selected);
+  position.artefacts![0]!.body += '\n' + plainEvidenceText(other, generationProfile);
+  context = prepareInterpretationRun(store, true, undefined, [], plan);
+  const release = capture().report.records.find((record) => record.kind === 'release')!;
+  assert(
+    release.fields.some(
+      (field) =>
+        field.label.startsWith('delivery.') &&
+        field.value.includes(plainEvidenceText(other, generationProfile)),
+    ),
+  );
+  assert.deepEqual(
+    release.fields
+      .filter((field) => field.label.startsWith('releasedProfileGap.'))
+      .map((field) => field.value),
+    [plainEvidenceText(selected, generationProfile)],
+  );
+});
+
 test('all twenty exercise records inherit their release clock while reviews remain post-exercise analysis', () => {
   // The miniature fixture does not release its reference claim. Before release evidence exists
   // no record has an exercise time; then release the plan's exact rendered reference line.
@@ -276,7 +301,8 @@ test('all twenty exercise records inherit their release clock while reviews rema
   assert.equal(unreleased.length, 20);
   assert(unreleased.every((field) => field.value.endsWith(' / exercise time unavailable')));
   const release = store.exercises.releases(context.runId)[0]!;
-  release.deliveries![0]!.body += '\n' + evidenceText({ claimId: 'reference' }, generationProfile);
+  release.deliveries![0]!.body +=
+    '\n' + plainEvidenceText({ claimId: 'reference' }, generationProfile);
   database((db) =>
     db
       .prepare('UPDATE inject_releases SET payload=? WHERE id=?')
@@ -349,7 +375,7 @@ test('record report captures all five positions under three objectives with reso
   assert(
     report.records
       .find((r) => r.id === report.id)!
-      .fields.some((f) => f.value.includes('clarification answers are outside the app record')),
+      .fields.some((f) => f.value.includes('No clarification answers were recorded')),
   );
   const dates = report.timeline.map((id) => report.records.find((r) => r.id === id)!.recordedAt!);
   assert.deepEqual(dates, [...dates].sort());

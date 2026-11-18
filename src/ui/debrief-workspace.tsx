@@ -12,8 +12,8 @@ import { useUnsavedGuard } from './unsaved-guard.js';
 
 const notes = [
   ['participantFeedback', 'Participant feedback (your summary)'],
-  ['facilitatorObservations', 'Facilitator observations'],
-  ['exerciseDesignNotes', 'Exercise design limitations'],
+  ['facilitatorObservations', 'What the facilitator observed'],
+  ['exerciseDesignNotes', 'What the exercise could not test'],
 ] as const;
 type Notes = Record<(typeof notes)[number][0], string>;
 const empty: Notes = {
@@ -79,8 +79,8 @@ export function DebriefWorkspace({
     <section className="aar-workspace" aria-label="Debrief">
       <h2>Debrief</h2>
       <p className="muted">
-        Record after the exercise ends and before capturing a snapshot. Entries are append-only:
-        record a correction as a new entry, and capture a new snapshot to include it.
+        Add notes before saving a copy of the exercise record. To correct a saved note, add another
+        entry and save a new copy. Earlier copies stay unchanged.
       </p>
       {error && (
         <p className="error" role="alert">
@@ -89,9 +89,13 @@ export function DebriefWorkspace({
       )}
       {records.map((record) => (
         <div key={record.id} className="report-record">
-          <p>
-            {date(record.recordedAt)} / {record.actorId} / {record.id}
-          </p>
+          <p>Recorded {date(record.recordedAt)}</p>
+          <details>
+            <summary>Record details</summary>
+            <p>
+              Recorded by: {record.actorId} / Record ID: {record.id}
+            </p>
+          </details>
           {notes.map(
             ([key, label]) =>
               record[key].trim() && (
@@ -119,7 +123,7 @@ export function DebriefWorkspace({
           </label>
         ))}
         <fieldset>
-          <legend>Participants whose feedback is summarised</legend>
+          <legend>Whose feedback are you summarising?</legend>
           {participants.map((participant) => (
             <label key={participant.actorId} className="clarification-unknown">
               <input
@@ -150,7 +154,7 @@ export function DebriefWorkspace({
       {pending && (
         <button disabled={busy} onClick={() => void save(pending)}>
           <RefreshCw size={17} />
-          Retry debrief record
+          Retry saving this note
         </button>
       )}
     </section>

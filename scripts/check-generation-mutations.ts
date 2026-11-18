@@ -113,13 +113,13 @@ const mutations: Mutation[] = [
     name: 'request exact profile binding',
     file: service,
     test: 'generation binding rejects',
-    edit: removeRule('Only the operator-pinned confirmed'),
+    edit: removeRule('Use the confirmed organisation profile selected'),
   },
   {
     name: 'current confirmed profile',
     file: service,
     test: 'generation requires the exact',
-    edit: removeRule('The exact pinned profile must be current'),
+    edit: removeRule('confirm that the selected profile is still the current version'),
   },
   {
     name: 'provider exact profile binding',
@@ -213,7 +213,7 @@ const mutations: Mutation[] = [
     name: 'threat family applicability before a request',
     file: service,
     test: library,
-    edit: removeRule('No threat-library family applies'),
+    edit: removeRule('No available scenario fits'),
   },
   {
     name: 'pathway nodes require confirmed access links',
@@ -265,11 +265,11 @@ const mutations: Mutation[] = [
   },
   {
     name: 'containment authority expectation is profile-neutral',
-    file: content,
+    file: 'src/server/exercise-wording.ts',
     test: secondProfile,
     edit: replaceOnce(
-      'Obtain the documented approval for each proposed containment action; act only within documented standing authority and escalate unreachable authorisers.',
-      'Obtain the documented server-containment approval; retain laptop-only standing authority and escalate unreachable authorisers.',
+      'Identify who can disconnect the affected equipment and who can approve wider action.',
+      'Obtain server-containment approval; retain laptop-only authority.',
     ),
   },
   {
@@ -327,21 +327,21 @@ const mutations: Mutation[] = [
     name: 'subscription disabled generation',
     file: service,
     test: 'generation disabled queue',
-    edit: removeRule('Subscription generation is disabled.'),
+    edit: removeRule('AI drafting is off.'),
   },
   {
     name: 'unpublished engine package blocked',
     file: engine,
     test: 'generation engine refuses',
-    edit: removeRule('The generated package has not been approved'),
+    edit: removeRule('The facilitator must approve and lock'),
   },
   {
     name: 'recipient-specific inbox projection',
     file: engine,
     test: 'generation five positions deliver',
     edit: replaceOnce(
-      'release.deliveries.find((delivery) => delivery.actorId === actor.id)?.body',
-      'release.deliveries[0]?.body',
+      'release.deliveries?.find((entry) => entry.actorId === actor.id)',
+      'release.deliveries?.[0]',
     ),
   },
   {
@@ -354,7 +354,7 @@ const mutations: Mutation[] = [
     name: 'prior position closure gate',
     file: engine,
     test: 'next inject cannot be approved or released while',
-    edit: removeRule('Close the released position before approving'),
+    edit: removeRule('Close the current update before you approve'),
   },
   {
     name: 'objective decision action at each decision position',

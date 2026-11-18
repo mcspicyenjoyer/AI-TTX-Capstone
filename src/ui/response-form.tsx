@@ -65,7 +65,7 @@ export function ResponseForm({
   }
   return (
     <fieldset className="record-form" disabled={disabled}>
-      <legend>Agreed team response</legend>
+      <legend>Your team decision</legend>
       {position.response && (
         <button
           className="secondary"
@@ -81,34 +81,35 @@ export function ResponseForm({
           }}
         >
           <Pencil size={16} />
-          Revise team response
+          Edit the saved response
         </button>
       )}
       <OutcomeText
-        label="Agreed actions"
+        label="What will the team do, and who will do it?"
         value={draft.actions}
         onChange={(actions) => setDraft({ ...draft, actions })}
       />
       <OutcomeText
-        label="Team rationale"
+        label="Why did you choose this?"
         value={draft.rationale}
         onChange={(rationale) => setDraft({ ...draft, rationale })}
       />
       <OutcomeText
-        label="Information requests"
+        label="What else do you need to know? (optional)"
         value={draft.informationRequests}
         onChange={(informationRequests) => setDraft({ ...draft, informationRequests })}
       />
       {stale && (
         <p className="run-notice" role="status">
-          The exercise or team response changed. Your local draft is retained.
+          The exercise or team response has changed. Your draft is still here. Check the latest
+          response before submitting.
         </p>
       )}
       <div className="run-actions">
         {stale && (
           <button className="secondary" onClick={reviewLatest}>
             <RefreshCw size={16} />
-            Review latest state
+            Use latest version
           </button>
         )}
         <button

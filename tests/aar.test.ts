@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, afterEach, test } from 'node:test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -11,7 +11,12 @@ import { Store } from '../src/server/storage.js';
 import { AarService } from '../src/server/aar-service.js';
 import { RecordReportService } from '../src/server/record-report-service.js';
 import { InterpretationService } from '../src/server/interpretation-service.js';
-import { aarPrompt, validateAar } from '../src/server/aar-content.js';
+import {
+  aarPrompt,
+  aarPromptVersion,
+  legacyAarPromptVersion,
+  validateAar,
+} from '../src/server/aar-content.js';
 import { ClarificationService } from '../src/server/clarification-service.js';
 import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
 import { generationTarget, generationProfile } from './generation-fixture.js';
@@ -266,6 +271,8 @@ test('AAR distinguishes supported profile gaps from missing provenance and keeps
   const sample = structuredClone(snapshot),
     output = fakeAar(sample);
   const release = sample.report.records.find((r) => r.kind === 'release')!;
+  // This fixture models an older saved snapshot; it had no separate profile-source fields.
+  release.fields = release.fields.filter((f) => !f.label.startsWith('releasedProfileGap'));
   const line =
     'CONFLICT / File service / recovery-target: Four and eight hours have different scopes.';
   release.fields.push({ label: 'delivery.test', value: line, citations: [release.id] });
@@ -288,6 +295,44 @@ test('AAR distinguishes supported profile gaps from missing provenance and keeps
   ];
   assert.deepEqual(validateAar(output, sample), output);
 });
+test('plain release gaps require their exact captured profile field, not a quote from a story', () => {
+  const sample = structuredClone(snapshot);
+  const release = sample.report.records.find((r) => r.kind === 'release')!;
+  assert(release.fields.some((field) => field.label === 'releasedProfileGaps'));
+  const line = 'Not confirmed in the records: Drawings / Restore test: No test was provided.';
+  release.fields.push({ label: 'releasedProfileGap.1', value: line, citations: [release.id] });
+  release.fields.push({
+    label: 'delivery.story',
+    value: 'Email from a stranger:\n' + line,
+    citations: [release.id],
+  });
+  const output = fakeAar(sample);
+  const finding = output.objectives[0]!.areasForImprovement[0]!;
+  finding.category = 'profile-gap';
+  finding.evidence = [{ recordId: release.id, field: 'releasedProfileGap.1', quote: line }];
+  assert.deepEqual(validateAar(output, sample), output);
+  finding.evidence[0]!.quote = 'No test was provided.';
+  assert.throws(() => validateAar(output, sample), /origin/);
+  finding.evidence[0] = { recordId: release.id, field: 'delivery.story', quote: line };
+  assert.throws(() => validateAar(output, sample), /origin/);
+});
+
+test('AAR workers use the queued prompt version and keep snapshot quotes unchanged', () => {
+  const old = aarPrompt(snapshot, legacyAarPromptVersion);
+  const current = aarPrompt(snapshot, aarPromptVersion);
+  const instructionLength = old.length - JSON.stringify(snapshot).length - 1;
+  // Locked to the original record-only-aar-4 instruction bytes (before the final newline).
+  assert.equal(
+    createHash('sha256').update(old.slice(0, instructionLength)).digest('hex'),
+    '4e4f25a72e55ccbb88d7b4d03c4ec32e30406fe922bf737cda4a3a3e608ba6eb',
+  );
+  assert(!old.includes('Write each proposal in short everyday English'));
+  assert(current.includes('Write each proposal in short everyday English'));
+  assert(old.endsWith('\n' + JSON.stringify(snapshot)));
+  assert(current.endsWith('\n' + JSON.stringify(snapshot)));
+  assert.throws(() => aarPrompt(snapshot, 'unknown-version'), /version mismatch/);
+});
+
 test('AAR manual review validates citations and version, with accept edit reject override independent of outcomes', () => {
   const before = sourceRows(),
     manual = request('manual');
@@ -626,7 +671,7 @@ test('future clarification answers appear as cited timeline records in their com
     captured.report.records
       .find((r) => r.kind === 'boundary')!
       .fields.find((f) => f.label === 'clarificationLimit')!
-      .value.includes('Only the facilitator clarification answers explicitly logged'),
+      .value.includes('Only answers the facilitator recorded here are included.'),
   );
   assert.deepEqual(store.recordReports.get(snapshot.report.id), snapshot);
   assert.equal(

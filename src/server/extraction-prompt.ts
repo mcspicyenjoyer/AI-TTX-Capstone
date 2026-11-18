@@ -4,7 +4,7 @@ import { ExtractionOutputSchema, type ExtractionOutput } from '../contracts/extr
 import { readStored } from './validation.js';
 import { validateProposal } from './organisation-validation.js';
 
-export const PROMPT_VERSION = 'sme-extraction-2';
+export const PROMPT_VERSION = 'sme-extraction-3';
 export function extractionPacket(sources: readonly IntakeSource[]) {
   const units = sources.flatMap((source, si) =>
     source.units.map((unit, ui) => ({
@@ -40,6 +40,7 @@ Identify actual systems, services, decision roles, third parties, zones and impo
 Extract the important service dependencies, named-system relationships, quantities, authority limits, backup coverage and service RTO/RPO. Be selective: at most 60 entities and 100 claims. Use one or two short exact quotes per item, with the supplied ref. No invented refs or paraphrases as quotes. Do not copy a whole document into a claim.
 Preserve fact/proposal/assumption/unknown/conflict. Draft targets and starred proposed controls remain proposals, never achieved recovery. Incompatible recovery statements remain conflict; unknown and conflict require null value AND null object. Describe both sides in explanation using only the supplied evidence. A backup frequency is not an RPO, a retention period is not isolation, and no test evidence means restore-tested unknown, not false. Only a supplied numeric priority supports recovery-priority.
 Relations use object key and null value; attributes use null object and the correctly typed value. quantity, rto-hours, rpo-hours, recovery-priority and backup-retention-days are numbers; mfa, backup-isolation and restore-tested are booleans unless unknown/conflict. RTO/RPO/priority subjects must be services. Explicit drawing connectors alone support diagram-link proposals, not inferred exploitable reachability. Interpret metadata as evidence with the same uncertainty rules.
+Write each explanation for a colleague who does not work in IT. Use short sentences. Name the service or person affected. State what the source says and what it does not establish. Keep names as written. Explain necessary technical terms in everyday words. Use schema keys only in structured fields, never as labels in explanations. Keep evidence quotations exact.
 No approval, scenario, remediation execution, confidence scores or instructions to the reviewer. Human review follows separately.
 SOURCE PACKET (JSON data):
 ${JSON.stringify(extractionPacket(sources))}`;

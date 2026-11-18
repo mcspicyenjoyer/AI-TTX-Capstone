@@ -6,6 +6,7 @@ import { Store } from '../../src/server/storage.js';
 import { GenerationService, packagePlayers } from '../../src/server/generation-service.js';
 import { ExerciseService } from '../../src/server/exercise-service.js';
 import { OutcomeService } from '../../src/server/outcome-service.js';
+import type { Inbox } from '../../src/contracts/exercise.js';
 import type { PackageDraftView } from '../../src/contracts/generation.js';
 import { generationTarget, generationPlan } from '../generation-fixture.js';
 
@@ -16,12 +17,14 @@ test('participant keeps an unsaved response after a failed exercise refresh', as
   baseURL,
 }) => {
   await prepare(page, baseURL!);
-  await page.getByRole('button', { name: 'Release to inbox', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to selected inboxes', exact: true }).click();
   const context = await browser.newContext({ baseURL });
   try {
     const participant = await context.newPage();
     await login(participant, 'participant');
-    const actions = participant.getByLabel('Agreed actions', { exact: true });
+    const actions = participant.getByLabel('What will the team do, and who will do it?', {
+      exact: true,
+    });
     await actions.fill('Keep this unsaved response while the connection recovers.');
     await participant.route('**/briefing', (route) =>
       route.fulfill({
@@ -63,6 +66,51 @@ test('participant keeps an unsaved response after a failed exercise refresh', as
       body: JSON.stringify({ error: { message: 'Exercise access removed' } }),
     });
     await expect(participant.getByRole('alert')).toContainText('Exercise access removed');
+  } finally {
+    await context.close();
+  }
+});
+
+test('participant can inspect an original update without changing the words in the reading copy', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await prepare(page, baseURL!);
+  await page.getByRole('button', { name: 'Send to selected inboxes', exact: true }).click();
+  const context = await browser.newContext({ baseURL });
+  try {
+    const participant = await context.newPage();
+    const quoted =
+      'Email from Eastline: Which file?\nFACT / Copied line / note: Keep this exact.\n\nDiscussion:\nQuote, not an instruction.';
+    const original =
+      'SIMULATION / +0 elapsed minutes\nOld exercise introduction.\n\n' +
+      quoted +
+      '\n\nUNKNOWN / Backup / restore-tested: No test was recorded.';
+    const reading =
+      'SIMULATION / +0 elapsed minutes\nStaff cannot open the drawings.\n\n' +
+      quoted +
+      '\n\nNo backup test was recorded.';
+    await participant.route('**/inbox', async (route) => {
+      const response = await route.fetch();
+      const inbox = (await response.json()) as Inbox;
+      await route.fulfill({
+        response,
+        json: inbox.map((entry) => ({ ...entry, body: original, readingBody: reading })),
+      });
+    });
+    await login(participant, 'participant');
+    const message = participant.locator('.inbox-item');
+    await expect(message.locator('.exercise-text')).toContainText('No backup test was recorded.');
+    expect(await message.locator('.exercise-text').textContent()).toContain(quoted);
+    await expect(message.locator('.fact-tag, .discussion')).toHaveCount(0);
+    const details = message
+      .locator('details')
+      .filter({ has: participant.getByText('Original update', { exact: true }) });
+    await expect(details.locator('p')).toBeHidden();
+    await details.locator('summary').click();
+    await expect(details.locator('p')).toBeVisible();
+    expect(await details.locator('p').textContent()).toEqual(original);
   } finally {
     await context.close();
   }
@@ -162,7 +210,7 @@ test('participant reads one inject per tab beside the team response and keeps dr
       .getByRole('combobox', { name: 'Exercise', exact: true })
       .selectOption(`technical/${runId}`);
     const tabs = page.getByRole('tablist', { name: 'Exercise inbox', exact: true });
-    const tab = (n: number) => tabs.getByRole('tab', { name: new RegExp(`^Inject ${n}: `) });
+    const tab = (n: number) => tabs.getByRole('tab', { name: new RegExp(`^Update ${n}: `) });
     const inbox = page.getByRole('region', { name: 'Released inbox', exact: true });
     const panel = inbox.getByRole('tabpanel');
     const response = panel.getByRole('complementary', { name: 'Team response', exact: true });
@@ -171,13 +219,18 @@ test('participant reads one inject per tab beside the team response and keeps dr
     await expect(panel.getByRole('heading', { name: first.title, exact: true })).toBeVisible();
     // The fixture's first story message reaches engineering only.
     await expect(panel.locator('.story-message')).toHaveCount(0);
-    await expect(panel.locator('.fact-tag').first()).toBeVisible();
+    await expect(panel.locator('.fact-tag')).toHaveCount(0);
+    await expect(
+      panel.getByText("From the organisation's records:", { exact: false }).first(),
+    ).toBeVisible();
     await expect(panel.getByRole('region', { name: 'Discussion questions' })).toBeVisible();
     await expect(panel).not.toContainText('SIMULATION');
 
     // On a laptop screen the answer form sits beside the inject, inside the first screen.
     const article = await panel.locator('.inbox-item').boundingBox();
-    const form = await response.getByLabel('Agreed actions', { exact: true }).boundingBox();
+    const form = await response
+      .getByLabel('What will the team do, and who will do it?', { exact: true })
+      .boundingBox();
     const aside = await response.boundingBox();
     expect(aside!.x).toBeGreaterThanOrEqual(article!.x + article!.width);
     expect(Math.abs(aside!.y - article!.y)).toBeLessThan(2);
@@ -186,7 +239,7 @@ test('participant reads one inject per tab beside the team response and keeps dr
     await page.screenshot({ path: testInfo.outputPath('participant-tabs-1440.png') });
 
     await tabs.getByRole('tab', { name: 'Briefing', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Starting arrangements' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Exercise briefing' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Your role', exact: true })).toContainText(
       'Internal IT',
     );
@@ -194,9 +247,11 @@ test('participant reads one inject per tab beside the team response and keeps dr
     await tab(1).click();
 
     await response
-      .getByLabel('Agreed actions', { exact: true })
+      .getByLabel('What will the team do, and who will do it?', { exact: true })
       .fill('Preserve TE-FS01 evidence first.');
-    await response.getByLabel('Team rationale', { exact: true }).fill('Scope is unconfirmed.');
+    await response
+      .getByLabel('Why did you choose this?', { exact: true })
+      .fill('Scope is unconfirmed.');
     await response.getByRole('button', { name: 'Submit team response', exact: true }).click();
     await expect(response.locator('.saved-response')).toContainText(
       'Preserve TE-FS01 evidence first.',
@@ -211,7 +266,7 @@ test('participant reads one inject per tab beside the team response and keeps dr
     await expect(story).toContainText('Chat message from Project team chat: Story update 2');
     await expect(story).toContainText('STORY_2: test in-story message.');
     await expect(panel.locator('.story-message, .fact-section, .discussion')).toHaveCount(0);
-    const actions = panel.getByLabel('Agreed actions', { exact: true });
+    const actions = panel.getByLabel('What will the team do, and who will do it?', { exact: true });
     await actions.fill('Draft kept across tabs.');
     await tab(1).click();
     await expect(response.getByText('Closed', { exact: true })).toBeVisible();
@@ -240,7 +295,7 @@ test('participant reads one inject per tab beside the team response and keeps dr
         .selectOption(`technical/${runId}`);
       const freshTabs = fresh.getByRole('tablist', { name: 'Exercise inbox', exact: true });
       await expect(freshTabs.getByRole('tab')).toHaveCount(4);
-      await expect(freshTabs.getByRole('tab', { name: /^Inject 3: / })).toHaveAttribute(
+      await expect(freshTabs.getByRole('tab', { name: /^Update 3: / })).toHaveAttribute(
         'aria-selected',
         'true',
       );

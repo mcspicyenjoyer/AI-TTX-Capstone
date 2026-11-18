@@ -1,5 +1,11 @@
 # AI-assisted TTX Platform Architecture
 
+## Reading an exercise update
+
+The app keeps its structured records and writes separate sentences for the people reading them. New drafts record their wording version. Older drafts still compile with their original wording so a wording change cannot invalidate an approval or change a release.
+
+For an older generated update, the participant inbox can also return a reading copy. The server checks the saved package, profile version, recipient and delivered text. It replaces only the known section written by the app for that role. It does not parse a person's email to decide what is a fact. If the records do not match, the inbox returns the original without a reading copy. Reports and quotations still use the saved record. See the [writing guide](writing-for-exercise-teams.md) for examples.
+
 ## Baseline integration — 15 September 2026
 
 This remains the canonical architecture document. TASK-001A-E implement the bounded Docker-first profile, release, team response, disposition, closure and explicit completion workflow; TASK-005 adds an operational development entry. TASK-006 adds bounded native parsing, optional local subscription extraction and typed profile reconciliation. ADR-032 adds the bounded confirmed-profile five-inject generation/review path below. ADR-034 adds quote-backed response interpretation, a deterministic app-record report and snapshot-bound AAR drafting with independent facilitator review. Branching remains planned. Verification results belong in WORK.

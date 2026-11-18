@@ -65,8 +65,8 @@ export function ClarificationWorkspace({
   }
   if (!editable && !records.length && !error) return null;
   return (
-    <section className="aar-workspace" aria-label="Facilitator clarification log">
-      <h3>Facilitator clarifications</h3>
+    <section className="aar-workspace" aria-label="Questions and answers">
+      <h3>Questions and answers</h3>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -75,7 +75,7 @@ export function ClarificationWorkspace({
       {records.map((r) => (
         <div key={r.id} className="report-record">
           <p>
-            Inject {r.position} / {date(r.recordedAt)} / {r.actorId}
+            Update {r.position} · {date(r.recordedAt)}
           </p>
           <p>
             <strong>Question:</strong>{' '}
@@ -85,13 +85,20 @@ export function ClarificationWorkspace({
             <strong>Answer:</strong> {r.text}
           </p>
           <p>
-            {r.unknown ? 'Information request' : r.claimIds.join(', ')} / {r.id}
+            {r.unknown ? 'No answer was available at the time.' : 'Based on the confirmed profile.'}
           </p>
+          <details>
+            <summary>Record details</summary>
+            <p>
+              {r.id} / {r.actorId}
+            </p>
+            {r.claimIds.length > 0 && <p>{r.claimIds.join(', ')}</p>}
+          </details>
         </div>
       ))}
       {editable && (
         <fieldset className="clarification-form" disabled={busy || !!pending}>
-          <legend>Answer for the current inject</legend>
+          <legend>Record a question about this update</legend>
           <label>
             Participant question
             <textarea
@@ -112,7 +119,7 @@ export function ClarificationWorkspace({
           {!unknown && (
             <>
               <label>
-                Clarification answer
+                Answer from the records
                 <textarea
                   rows={3}
                   maxLength={2000}
@@ -121,7 +128,7 @@ export function ClarificationWorkspace({
                 />
               </label>
               <label>
-                Confirmed claim IDs
+                Supporting profile record IDs (separate with commas)
                 <input value={claims} onChange={(e) => setClaims(e.target.value)} />
               </label>
             </>
@@ -140,14 +147,14 @@ export function ClarificationWorkspace({
             }
           >
             <Save size={17} />
-            Record clarification
+            Save answer
           </button>
         </fieldset>
       )}
       {pending && (
         <button disabled={busy} onClick={() => void save(pending)}>
           <RefreshCw size={17} />
-          Retry clarification record
+          Retry saving the answer
         </button>
       )}
     </section>

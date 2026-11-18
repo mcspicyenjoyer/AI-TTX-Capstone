@@ -713,7 +713,11 @@ time {
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.summary-item svg {
+  flex-shrink: 0;
 }
 .summary-item strong {
   display: block;

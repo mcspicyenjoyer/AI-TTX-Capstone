@@ -26,6 +26,7 @@ import { Store } from './storage.js';
 import { AppError } from './errors.js';
 import { checkRunBinding } from './exercise-validation.js';
 import { fingerprint } from './integrity.js';
+import { legacyReadingBody } from './generation-content.js';
 import { readStored } from './validation.js';
 
 function conflict(message: string): never {
@@ -47,7 +48,7 @@ export class ExerciseService {
       definition.kind === 'generated-five-inject' &&
       !this.store.generation.isFrozen(definition.id, hash)
     )
-      conflict('The generated package has not been approved and frozen.');
+      conflict('The facilitator must approve and lock the exercise materials before play.');
     const members = this.store.exercises.members(runId);
     checkRunBinding(run, definition, members);
     return { run, definition, hash, members, member, assignmentHash: fingerprint(members) };
@@ -78,9 +79,11 @@ export class ExerciseService {
 
   private requirePlayable(context: ReturnType<ExerciseService['context']>): void {
     if (context.definition.kind === 'development-skeleton')
-      conflict('This development fixture has no approved playable content.');
+      conflict('This example has no approved updates to send.');
     if (!this.profileConfirmed(context))
-      conflict('Confirm the bound profile revision before exercise play.');
+      conflict(
+        'Confirm the version of the organisation profile used for this exercise before you start.',
+      );
   }
 
   requirePreparation(context: ReturnType<ExerciseService['context']>): void {
@@ -215,25 +218,52 @@ export class ExerciseService {
   }
 
   inbox(actor: Actor, track: Track, runId: string): Inbox {
-    const { member } = this.context(actor, track, runId, false);
+    const { member, definition, hash } = this.context(actor, track, runId, false);
     if (member.kind !== 'participant')
       throw new AppError(403, 'FORBIDDEN', 'This account has no participant inbox.');
-    return this.store.exercises.releases(runId, actor.id).map((release) => ({
-      id: release.id,
-      runId,
-      injectId: release.injectId,
-      injectRevisionId: release.injectRevisionId,
-      title: release.title,
-      body: release.deliveries
-        ? (release.deliveries.find((delivery) => delivery.actorId === actor.id)?.body ?? '')
-        : release.body,
-      releasedAt: release.releasedAt,
-      ...(release.deliveries?.find((delivery) => delivery.actorId === actor.id)?.images
-        ? {
-            images: release.deliveries.find((delivery) => delivery.actorId === actor.id)!.images,
-          }
-        : {}),
-    }));
+    const releases = this.store.exercises.releases(runId, actor.id);
+    if (!releases.length) return [];
+    const draft =
+      definition.kind === 'generated-five-inject'
+        ? this.store.generation.get(definition.id)?.draft
+        : undefined;
+    const source =
+      draft &&
+      !draft.wordingVersion &&
+      draft.status === 'frozen' &&
+      draft.runId === runId &&
+      draft.frozenPackageHash === hash
+        ? this.store.profile(definition.profileId, definition.profileRevisionId)
+        : undefined;
+    return releases.map((release) => {
+      const delivery = release.deliveries?.find((entry) => entry.actorId === actor.id);
+      const body = release.deliveries ? (delivery?.body ?? '') : release.body;
+      const inject = definition.injects.find(
+        (item) => item.id === release.injectId && item.revisionId === release.injectRevisionId,
+      );
+      const approvedRoleBody = inject?.roleBodies?.find((item) => item.roleId === member.roleId);
+      const readingBody =
+        draft &&
+        source &&
+        source.contentHash === definition.profileHash &&
+        member.roleId &&
+        inject?.position !== undefined &&
+        delivery &&
+        approvedRoleBody?.body === body
+          ? legacyReadingBody(draft, source.profile, inject.position, member.roleId, body)
+          : undefined;
+      return {
+        id: release.id,
+        runId,
+        injectId: release.injectId,
+        injectRevisionId: release.injectRevisionId,
+        title: release.title,
+        body,
+        releasedAt: release.releasedAt,
+        ...(readingBody ? { readingBody } : {}),
+        ...(delivery?.images ? { images: delivery.images } : {}),
+      };
+    });
   }
 
   activity(actor: Actor, track: Track, runId: string) {
@@ -275,14 +305,16 @@ export class ExerciseService {
       if (context.hash !== input.packageHash || context.assignmentHash !== input.assignmentHash)
         conflict('The package or assignments have changed. Review the briefing again.');
       if (!input.acknowledgeBriefing || !input.acknowledgeGaps || !input.acknowledgeSimulation)
-        conflict('Confirm the briefing, gap dispositions and simulation boundary.');
+        conflict(
+          'Confirm that the team has read the briefing, knows what is still open, and will discuss actions rather than carry them out.',
+        );
       if (
         context.definition.briefing.gaps.some((gap) => gap.disposition === 'hold') ||
         context.definition.roles.some(
           (role) => !context.members.some((member) => member.roleId === role.id),
         )
       )
-        conflict('Resolve the preparation hold or missing role assignments before starting.');
+        conflict('Before you start, clear any hold and assign someone to every required role.');
       this.store.exercises.savePreparation(runId, {
         actorId: actor.id,
         confirmedAt: new Date().toISOString(),
@@ -345,14 +377,14 @@ export class ExerciseService {
         if (context.run.state !== 'active')
           conflict('Choosing a follow-up requires an active exercise.');
         const { outstanding, choice } = this.sequence(context);
-        if (outstanding) conflict('Close the released position before choosing its follow-up.');
+        if (outstanding) conflict('Close the current update before choosing its follow-up.');
         if (
           !choice ||
           input.packageHash !== context.hash ||
           input.parentReleaseId !== choice.parentReleaseId ||
           !choice.optionIds.includes(input.injectId)
         )
-          conflict('That is not an approved follow-up for the inject awaiting a choice.');
+          conflict('Choose an approved follow-up for the current update.');
         const run = this.store.exercises.updateRun(context.run);
         const selection: FollowUpSelection = {
           id: `follow-up-${randomUUID()}`,
@@ -380,9 +412,11 @@ export class ExerciseService {
       this.requirePreparation(context);
       if (context.run.state !== 'active') conflict('Approval requires an active exercise.');
       const { outstanding, next: inject, choice } = this.sequence(context);
-      if (outstanding) conflict('Close the released position before approving the next inject.');
+      if (outstanding) conflict('Close the current update before you approve the next one.');
       if (choice && !inject)
-        conflict('Choose the follow-up for the closed inject before approving the next inject.');
+        conflict(
+          'Choose a follow-up for the update you closed before you approve the next update.',
+        );
       if (
         !inject ||
         input.injectId !== inject.id ||
@@ -390,7 +424,9 @@ export class ExerciseService {
         input.contentHash !== fingerprint(inject) ||
         input.packageHash !== context.hash
       )
-        conflict('The selected inject is stale, already released or not next in this package.');
+        conflict(
+          'Check the latest exercise plan. This update has changed, was already sent, or is not next.',
+        );
       const allowed = context.members
         .filter(
           (member) =>
@@ -436,9 +472,9 @@ export class ExerciseService {
       if (context.run.state !== 'active') conflict('Release requires an active exercise.');
       const approval = this.store.exercises.approval(input.approvalId);
       const { outstanding, next: inject, choice } = this.sequence(context);
-      if (outstanding) conflict('Close the released position before releasing the next inject.');
+      if (outstanding) conflict('Close the current update before you send the next one.');
       if (choice && !inject)
-        conflict('Choose the follow-up for the closed inject before releasing the next inject.');
+        conflict('Choose a follow-up for the update you closed before you send the next update.');
       if (
         !approval ||
         !inject ||
@@ -451,7 +487,9 @@ export class ExerciseService {
         approval.injectRevisionId !== inject.revisionId ||
         approval.contentHash !== fingerprint(inject)
       )
-        conflict('A current approval for the exact next inject and recipients is required.');
+        conflict(
+          'Approve the current version of the next update and its list of recipients before sending it.',
+        );
       const recipients = approval.recipientIds;
       if (
         recipients.some(
@@ -465,7 +503,9 @@ export class ExerciseService {
             ),
         )
       )
-        conflict('The approved recipients are no longer eligible.');
+        conflict(
+          'The approved list of recipients is no longer valid. Check who can receive this update.',
+        );
       const run = this.store.exercises.updateRun(context.run);
       const release: Release = {
         id: `release-${randomUUID()}`,

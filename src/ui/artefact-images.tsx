@@ -121,13 +121,13 @@ export function ArtefactImageEditor({
       {latest && (
         <p className={latest.status === 'failed' ? 'error' : 'muted'} role="status">
           {latest.status === 'queued'
-            ? 'Queued for image worker.'
+            ? 'Waiting for image generation to start.'
             : latest.status === 'running'
               ? 'Generating image...'
               : latest.status === 'failed'
                 ? latest.error
                 : !latest.current
-                  ? 'Story message changed.'
+                  ? 'The exercise message has changed since this image was requested.'
                   : attached?.image.id === ready?.id
                     ? 'Image attached.'
                     : 'Image ready for review.'}
@@ -140,7 +140,7 @@ export function ArtefactImageEditor({
           onClick={() => {
             if (
               !window.confirm(
-                'Generate one image from this saved story message using your Codex subscription? Review every word before attaching it.',
+                'Generate one image from this saved exercise message using your Codex subscription? Check that its wording matches the message before attaching it.',
               )
             )
               return;
@@ -157,7 +157,7 @@ export function ArtefactImageEditor({
             onClick={() => {
               if (
                 !window.confirm(
-                  'Attach this exact image after checking its text, claims, dates and recipients against the story message? The inject will need acceptance again.',
+                  'Attach this image after checking its wording, dates and intended audience against the exercise message? You will need to accept this update again.',
                 )
               )
                 return;

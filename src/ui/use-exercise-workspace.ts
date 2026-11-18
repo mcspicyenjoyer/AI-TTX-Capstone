@@ -169,7 +169,11 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
         onSessionExpired();
         return;
       }
-      setError(error instanceof Error ? error.message : 'The result could not be confirmed.');
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'We could not confirm whether the change was saved.',
+      );
       if (error instanceof ApiError && error.status < 500) setPending(null);
       if (error instanceof ApiError && [403, 404].includes(error.status)) {
         generation.current++;

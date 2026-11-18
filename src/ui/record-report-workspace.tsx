@@ -24,27 +24,7 @@ import { DebriefWorkspace } from './debrief-workspace.js';
 import { GuardProvider, useGuardRegistry, useUnsavedGuard } from './unsaved-guard.js';
 import { Citation, RevealRecord } from './record-citation.js';
 
-const titles: Record<ReportRecord['kind'], string> = {
-  boundary: 'Snapshot boundaries',
-  run: 'Exercise',
-  package: 'Frozen package',
-  // Legacy snapshots only (ADR-053): a withdrawn preparation check kept for their citations.
-  step0: 'Team contact-route check (withdrawn)',
-  release: 'Release',
-  response: 'Team response',
-  disposition: 'Facilitator disposition',
-  closure: 'Inject closure',
-  completion: 'Completion',
-  activity: 'Activity',
-  interpretation: 'Reviewed interpretation',
-  clarification: 'Facilitator clarification',
-  debrief: 'Debrief',
-};
-
-function fieldLabel(label: string) {
-  const words = label.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[.-]/g, ' ');
-  return words[0]!.toUpperCase() + words.slice(1);
-}
+import { recordTitles as titles, recordFieldLabel } from './record-language.js';
 
 type Field = ReportRecord['fields'][number];
 const annotations = ['fictionalExerciseClock', 'analysisPhase'];
@@ -69,7 +49,7 @@ function FieldList({ record, fields }: { record: ReportRecord; fields: Field[] }
       {fields.map((field, index) => (
         <div key={index}>
           <dt>
-            {fieldLabel(field.label)} <Citation id={record.id} self />
+            {recordFieldLabel(field.label)} <Citation id={record.id} self />
           </dt>
           <dd>
             {field.value.split(/\r?\n/).map((line, i) => (
@@ -121,8 +101,8 @@ function RecordDetail({ record }: { record: ReportRecord }) {
       )}
       {record.kind === 'interpretation' && (
         <p className="report-analysis">
-          <strong>Post-exercise analysis</strong> / Not an exercise event.{' '}
-          <Citation id={record.id} self />
+          <strong>Post-exercise analysis</strong>. This is a review of the discussion, not an action
+          taken during the exercise. <Citation id={record.id} self />
         </p>
       )}
       {(record.recordedAt || record.actorId || record.revision) && (
@@ -135,7 +115,7 @@ function RecordDetail({ record }: { record: ReportRecord }) {
       <FieldList record={record} fields={content} />
       {identifiers.length > 0 && (
         <details className="record-identifiers">
-          <summary>Identifiers ({identifiers.length})</summary>
+          <summary>Record details ({identifiers.length})</summary>
           <FieldList record={record} fields={identifiers} />
         </details>
       )}
@@ -176,9 +156,12 @@ function Report({ view }: { view: RecordReportView }) {
       <p>
         Captured {date(report.createdAt)} <Citation id={report.id} self />
       </p>
-      <p className="report-hash">
-        SHA-256: {view.hash} <Citation id={report.id} self />
-      </p>
+      <details>
+        <summary>Record verification details</summary>
+        <p className="report-hash">
+          SHA-256: {view.hash} <Citation id={report.id} self />
+        </p>
+      </details>
       {report.records
         .filter((r) => ['boundary', 'run', 'package'].includes(r.kind))
         .map((r) => (
@@ -256,9 +239,9 @@ function Report({ view }: { view: RecordReportView }) {
               {objective.positions.map((position) => {
                 const records = report.records.filter((r) => r.position === position);
                 return (
-                  <section key={position} aria-label={'Inject ' + position}>
+                  <section key={position} aria-label={'Update ' + position}>
                     <h3>
-                      Inject {position}:{' '}
+                      Update {position}:{' '}
                       {
                         records
                           .find((r) => r.kind === 'release')
@@ -364,7 +347,11 @@ export function RecordReportWorkspace({
         }
         if (cause.status < 500) setPending(null);
       }
-      setError(cause instanceof Error ? cause.message : 'Snapshot outcome unconfirmed.');
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'We could not confirm whether the record was saved.',
+      );
     } finally {
       if (current === generation.current) setBusy(false);
     }
@@ -387,7 +374,7 @@ export function RecordReportWorkspace({
           }}
         >
           <Camera size={18} />
-          Capture record snapshot
+          Save a copy of the exercise record
         </button>
         <button
           className="icon-button"
@@ -405,7 +392,7 @@ export function RecordReportWorkspace({
             onClick={() => void load(undefined, pending)}
           >
             <RefreshCw size={18} />
-            Retry snapshot request
+            Try saving the same copy again
           </button>
         )}
       </div>
@@ -414,13 +401,15 @@ export function RecordReportWorkspace({
           {error}
         </p>
       )}
-      {busy && <p role="status">Loading snapshot...</p>}
-      {!busy && !list.length && !error && <p className="muted">No record snapshot captured.</p>}
+      {busy && <p role="status">Loading the saved exercise record...</p>}
+      {!busy && !list.length && !error && (
+        <p className="muted">No exercise record has been saved yet.</p>
+      )}
       {!!list.length && (
         <label className="exercise-picker">
-          Snapshot
+          Saved exercise record
           <select
-            aria-label="Snapshot"
+            aria-label="Saved exercise record"
             value={view?.report.id ?? ''}
             disabled={busy || !!pending}
             onChange={(event) => {
@@ -428,7 +417,7 @@ export function RecordReportWorkspace({
                 void load(event.target.value);
             }}
           >
-            {!view && <option value="">Select snapshot</option>}
+            {!view && <option value="">Select a saved record</option>}
             {list.map((item, i) => (
               <option key={item.id} value={item.id}>
                 {i + 1}. {date(item.createdAt)}
@@ -475,7 +464,9 @@ export function RecordReportWorkspace({
           {view ? (
             <Report key={view.report.id} view={view} />
           ) : (
-            <p className="muted">Capture a record snapshot to list the exercise records here.</p>
+            <p className="muted">
+              Save a copy to see the team responses and facilitator notes here.
+            </p>
           )}
         </div>
         <div
@@ -494,9 +485,7 @@ export function RecordReportWorkspace({
               />
             </GuardProvider>
           ) : (
-            <p className="muted">
-              The after-action review is drafted from a captured record snapshot.
-            </p>
+            <p className="muted">Save a copy of the exercise record before drafting the review.</p>
           )}
         </div>
       </RevealRecord.Provider>

@@ -78,13 +78,15 @@ test('real server restart returns to sign-in without reload and requires manual 
       acknowledgeSimulation: true,
     });
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-    await page.getByRole('button', { name: 'Approve inject', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Release to inbox', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Approve update', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Send to selected inboxes', exact: true }),
+    ).toBeEnabled();
     const participant = await participantContext.newPage();
     await participant.goto('/');
     await signIn(participant, 'participant');
     await expect(
-      participant.getByText('No injects released to you.', { exact: true }),
+      participant.getByText('No updates sent to you yet.', { exact: true }),
     ).toBeVisible();
     await stop();
     await boot();
@@ -103,7 +105,7 @@ test('real server restart returns to sign-in without reload and requires manual 
     await signIn(participant, 'participant');
     await expect(page.getByRole('button', { name: 'Resume exercise', exact: true })).toBeEnabled();
     await expect(
-      page.getByRole('button', { name: 'Release to inbox', exact: true }),
+      page.getByRole('button', { name: 'Send to selected inboxes', exact: true }),
     ).toBeDisabled();
     await expect(
       page.getByText('Restart detected; exercise paused', { exact: true }),
@@ -113,28 +115,30 @@ test('real server restart returns to sign-in without reload and requires manual 
     ).toHaveCount(1);
     await page.getByRole('button', { name: 'Resume exercise', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: 'Release to inbox', exact: true }),
+      page.getByRole('button', { name: 'Send to selected inboxes', exact: true }),
     ).toBeDisabled();
-    await page.getByRole('button', { name: 'Approve inject', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Release to inbox', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Approve update', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Send to selected inboxes', exact: true }),
+    ).toBeEnabled();
 
     // A mutation can also encounter expiry before the next poll. Neither sign-in nor polling retries it.
     await page.request.delete('/api/session', { headers: { origin: baseURL! } });
-    await page.getByRole('button', { name: 'Release to inbox', exact: true }).click();
+    await page.getByRole('button', { name: 'Send to selected inboxes', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await signIn(page);
     expect((await review()).releases).toHaveLength(0);
-    await page.getByRole('button', { name: 'Release to inbox', exact: true }).click();
+    await page.getByRole('button', { name: 'Send to selected inboxes', exact: true }).click();
     await expect(
       participant.getByRole('heading', { name: 'File access report', exact: true }),
     ).toBeVisible({ timeout: 12000 });
     await expect(participant.locator('.inbox-item')).toHaveCount(1);
     expect((await review()).releases).toHaveLength(1);
     await participant
-      .getByLabel('Agreed actions', { exact: true })
+      .getByLabel('What will the team do, and who will do it?', { exact: true })
       .fill('Proposed scope review, not an observed recovery.');
     await participant
-      .getByLabel('Team rationale', { exact: true })
+      .getByLabel('Why did you choose this?', { exact: true })
       .fill('Preserve this test-entered response over restart.');
     await participant.getByRole('button', { name: 'Submit team response', exact: true }).click();
     await expect(participant.locator('.saved-response')).toContainText('Proposed scope review');

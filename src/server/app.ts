@@ -124,7 +124,7 @@ export async function buildApp(options: {
       return reply.code(413).send({
         error: {
           code: 'PAYLOAD_TOO_LARGE',
-          message: 'The request exceeds the supported size. Reduce the source or review content.',
+          message: 'This is too large to save. Use a smaller file or shorten your review.',
         },
       });
     if (
@@ -135,7 +135,8 @@ export async function buildApp(options: {
       return reply.code(400).send({
         error: {
           code: 'INVALID_INPUT',
-          message: 'The request does not match the expected format.',
+          message:
+            'Some information is missing or in the wrong format. Check what you entered and try again.',
         },
       });
     return reply.code(500).send({

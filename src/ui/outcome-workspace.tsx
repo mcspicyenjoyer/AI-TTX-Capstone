@@ -17,15 +17,19 @@ export function SavedResponse({ response }: { response: ResponseView }) {
   return (
     <div className="saved-response">
       <p className="muted">
-        Revision {response.revision} / {response.actorId} / {date(response.recordedAt)}
+        Version {response.revision}, saved {date(response.recordedAt)}
       </p>
+      <details>
+        <summary>Response details</summary>
+        <p>Recorded by: {response.actorId}</p>
+      </details>
       <h3>Agreed actions</h3>
       <p className="inject-body">{response.actions}</p>
-      <h3>Team rationale</h3>
+      <h3>Why the team chose this</h3>
       <p className="inject-body">{response.rationale}</p>
       {response.informationRequests && (
         <>
-          <h3>Information requests</h3>
+          <h3>What the team needed to know</h3>
           <p className="inject-body">{response.informationRequests}</p>
         </>
       )}
@@ -68,8 +72,8 @@ export function OutcomeWorkspace({
         <h2>Responses and outcomes</h2>
         <button
           className="icon-button"
-          title="Refresh outcomes"
-          aria-label="Refresh outcomes"
+          title="Refresh team responses"
+          aria-label="Refresh team responses"
           disabled={busy || !!pending}
           onClick={() => void model.reload()}
         >
@@ -85,27 +89,28 @@ export function OutcomeWorkspace({
       {pending && !busy && (
         <button className="secondary" onClick={() => void model.perform(pending)}>
           <RefreshCw size={16} />
-          Retry outcome request
+          Retry saving the response or review
         </button>
       )}
-      {!view && !error && <p role="status">Loading outcomes...</p>}
+      {!view && !error && <p role="status">Loading team responses...</p>}
       {actor.role === 'facilitator' && <InterpretationStatus model={interpretations} />}
       {view && (
         <>
           {view.run.state === 'paused' && (
             <p className="run-notice" role="status">
-              Paused. Submissions, review and closure are frozen; local drafts are retained.
+              The exercise is paused. Your draft is still here. Resume the exercise to submit a
+              response, save a review or close an update.
             </p>
           )}
-          {!view.positions.length && <p className="muted">No released injects.</p>}
+          {!view.positions.length && <p className="muted">No exercise updates have been sent.</p>}
           {view.positions.map((position) => (
             <section
               key={position.releaseId}
               className="run-section"
-              aria-label={`Inject ${position.position}`}
+              aria-label={`Update ${position.position}`}
             >
               <div className="section-heading">
-                <h3>Inject {position.position}</h3>
+                <h3>Update {position.position}</h3>
                 <span className={`badge ${position.closed ? 'confirmed' : 'pending'}`}>
                   {position.closed ? 'Closed' : 'Open'}
                 </span>
@@ -119,7 +124,7 @@ export function OutcomeWorkspace({
                 <>
                   {position.responses.length > 1 && (
                     <details>
-                      <summary>Response revision history ({position.responses.length})</summary>
+                      <summary>Earlier team responses ({position.responses.length})</summary>
                       {position.responses.map((response) => (
                         <SavedResponse key={response.id} response={response} />
                       ))}
@@ -128,14 +133,23 @@ export function OutcomeWorkspace({
                   {position.dispositions.map((disposition) => (
                     <div className="run-gap" key={disposition.id}>
                       <strong>
-                        {disposition.decision.replaceAll('-', ' ')} / {date(disposition.recordedAt)}
+                        {
+                          {
+                            reviewed: 'Reviewed',
+                            'clarification-required': 'More information requested',
+                            hold: 'Kept open',
+                          }[disposition.decision]
+                        }{' '}
+                        / {date(disposition.recordedAt)}
                       </strong>
                       <p className="inject-body">{disposition.observations}</p>
                       <p className="inject-body">{disposition.unresolvedGaps}</p>
                     </div>
                   ))}
                   {position.closure && (
-                    <p className="run-notice">Closure: {position.closure.rationale}</p>
+                    <p className="run-notice">
+                      Reason for closing this update: {position.closure.rationale}
+                    </p>
                   )}
                   {position.response && (
                     <InterpretationPanel
@@ -177,7 +191,11 @@ export function OutcomeWorkspace({
           {'canComplete' in view && view.canComplete && (
             <fieldset className="record-form" disabled={disabled}>
               <legend>Complete exercise</legend>
-              <OutcomeText label="Completion rationale" value={rationale} onChange={setRationale} />
+              <OutcomeText
+                label="Why is the exercise ready to end?"
+                value={rationale}
+                onChange={setRationale}
+              />
               <button
                 className="primary"
                 disabled={!rationale.trim()}

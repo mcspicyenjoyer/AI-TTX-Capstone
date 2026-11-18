@@ -10,19 +10,24 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   exerciseServer,
 }, testInfo) => {
   await login(page, 'facilitator');
-  await page.getByRole('button', { name: 'Package generation', exact: true }).click();
+  await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'Package generation', exact: true, level: 1 }),
+    page.getByRole('heading', { name: 'Prepare the exercise', exact: true, level: 1 }),
   ).toBeVisible();
-  await expect(page.getByText(generationTarget.profileHash, { exact: true })).toBeVisible();
+  const profileHash = page.getByText(generationTarget.profileHash, { exact: true });
+  await expect(profileHash).toBeHidden();
+  await page.getByText('Profile version and verification details', { exact: true }).click();
+  await expect(profileHash).toBeVisible();
   // The controlled library states whether its family fits the confirmed profile (ADR-037).
-  const family = page.getByLabel('Threat library family', { exact: true });
-  await expect(family).toContainText('Applicable');
-  await expect(family).toContainText('Eligible pathways: TE-FS01 -> Engineering service');
+  const family = page.getByLabel('Scenario fit', { exact: true });
+  await expect(family).toContainText('Fits this profile');
+  await expect(family).toContainText(
+    'Systems and the services that need them: Engineering service relies on TE-FS01',
+  );
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Generate draft', exact: true }).click();
   await expect(
-    page.getByText('Queued for the local package worker.', { exact: true }),
+    page.getByText('Waiting for the exercise draft to start.', { exact: true }),
   ).toBeVisible();
   const store = new Store(join(exerciseServer, 'ttx.sqlite'));
   try {
@@ -43,53 +48,76 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await page.getByRole('button', { name: 'Refresh packages', exact: true }).click();
   // The review is split into steps; a new draft does not move the facilitator (ADR-045).
   const step = (name: string) => page.getByRole('tab', { name: new RegExp('^' + name) }).click();
-  await expect(page.getByRole('tab', { name: /^Injects/ })).toContainText('0/5');
+  await expect(page.getByRole('tab', { name: /^Exercise updates/ })).toContainText('0/5');
   await expect(page.getByRole('tab', { name: /^Profile/ })).toHaveAttribute(
     'aria-selected',
     'true',
   );
-  await expect(page.getByRole('tab', { name: /1. Shared engineering files/ })).toBeHidden();
-  await step('Injects');
+  const firstUpdate = page.getByRole('tab', { name: /^1\. Shared files will not open/ });
+  await expect(firstUpdate).toBeHidden();
+  await step('Exercise updates');
   await expect(page.getByText(generationTarget.profileHash, { exact: true })).toBeHidden();
-  await expect(page.getByRole('tab', { name: /1. Shared engineering files/ })).toBeVisible();
+  await expect(firstUpdate).toBeVisible();
   await step('Scenario');
   await expect(
-    page.locator('.preserve-lines').filter({ hasText: /^Suspected ransomware/ }),
+    page
+      .locator('.preserve-lines')
+      .filter({ hasText: /^Staff cannot open shared files on TE-FS01/ }),
   ).toBeVisible();
-  await expect(page.locator('strong').filter({ hasText: /^Facilitator:$/ })).toBeVisible();
+  await expect(
+    page.locator('strong').filter({ hasText: /^Suppliers represented by the facilitator:$/ }),
+  ).toBeVisible();
   const scenario = page.locator('.run-section').filter({
     has: page.getByRole('heading', { name: 'Scenario and objectives', exact: true }),
   });
   await expect(
     scenario.locator('summary > strong').filter({ hasText: /^Business leadership$/ }),
   ).toBeVisible();
+  await step('Exercise updates');
   await expect(
-    page.getByLabel('Story message 1 kind', { exact: true }).locator('option[value="ransom-note"]'),
+    page.getByLabel('Story message 1 type', { exact: true }).locator('option[value="ransom-note"]'),
   ).toHaveText('Ransom note');
   await expect(
     page
-      .getByLabel('business-leadership questions', { exact: true })
+      .getByLabel('Questions for Business leadership', { exact: true })
       .locator('option[value="preserve-evidence"]'),
-  ).toHaveText('Preserve evidence');
+  ).toHaveText('Keep records of what happened');
   await expect(
-    page.getByLabel('facilitatorNotes', { exact: true }).locator('option[value="simulation-only"]'),
+    page
+      .getByRole('listbox', { name: /^Facilitator notes\b/ })
+      .locator('option[value="simulation-only"]'),
   ).toHaveText('Exercise boundaries');
   // The facilitator sees the mapped pathway, with access links marked as hypotheses.
-  await step('Pathway');
-  const pathway = page.getByRole('region', { name: 'Threat pathway', exact: true });
-  await expect(pathway.getByRole('list', { name: 'Pathway route', exact: true })).toContainText(
-    'TargetTE-FS01',
-  );
-  await expect(pathway).toContainText('Target system: TE-FS01');
-  await expect(pathway).toContainText('Entry point not established.');
-  await pathway.getByText('TE-VPN01', { exact: false }).first().click();
-  await expect(pathway.getByText('Hypothesis', { exact: true })).toBeVisible();
-  await expect(pathway).toContainText('TE-VPN01 / access-to: TE-FS01');
-  // Open gaps are on screen once; the supporting claims open on request.
+  await step('Business impact');
+  const pathway = page.getByRole('region', { name: 'Business impact', exact: true });
   await expect(
-    pathway.getByText('TE-FS01 / restore-tested: no value recorded', { exact: false }).first(),
-  ).toBeVisible();
-  await expect(pathway).toContainText('Unknown TE-FS01 / restore-tested: no value recorded');
+    pathway.getByRole('list', { name: 'Possible business impact', exact: true }),
+  ).toContainText('System at riskTE-FS01');
+  await expect(pathway).toContainText('System at risk: TE-FS01');
+  await expect(pathway.getByText(/The starting point is unknown/)).toBeVisible();
+  await pathway.getByText('Original incident mapping note', { exact: true }).click();
+  await expect(pathway.getByText(/How this started is not known\./)).toBeVisible();
+  await pathway.getByText('TE-VPN01', { exact: false }).first().click();
+  await expect(pathway.getByText('Possible route', { exact: true })).toBeVisible();
+  const access = pathway
+    .getByRole('listitem')
+    .filter({ hasText: 'TE-VPN01 has access to TE-FS01.' })
+    .first();
+  await expect(access).toBeVisible();
+  await access.getByText('Profile record', { exact: true }).click();
+  await expect(access.locator('details p')).toContainText('TE-VPN01 has access to TE-FS01.');
+  await expect(access.locator('details code')).toHaveText('vpn-access');
+  // Open gaps are on screen once; the supporting claims open on request.
+  const restore = pathway
+    .getByRole('listitem')
+    .filter({ hasText: 'Restore test for TE-FS01' })
+    .first();
+  await expect(restore.getByText('Not known', { exact: true })).toBeVisible();
+  await restore.getByText('Profile record', { exact: true }).click();
+  await expect(restore.locator('details p')).toContainText(
+    'Not confirmed in the records: Restore test for TE-FS01.',
+  );
+  await expect(restore.locator('details code')).toHaveText('restore');
   await step('Scenario');
   // ADR-038: the model-written attacker and background are shown for review.
   // It appears in the scenario and again in position 1's facilitator notes.
@@ -101,23 +129,19 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await expect(
     page.getByRole('listitem').filter({ hasText: /^BACKGROUND_SHARED: a sector advisory/ }),
   ).toBeVisible();
-  const freeze = page.getByRole('button', { name: 'Approve and freeze package', exact: true });
+  const freeze = page.getByRole('button', { name: 'Approve and lock package', exact: true });
   await expect(freeze).toBeDisabled();
-  await step('Injects');
-  await page.getByRole('button', { name: 'Reject inject', exact: true }).click();
-  await expect(page.getByRole('tab', { name: /1. Shared engineering files/ })).toContainText(
-    'Rejected',
-  );
+  await step('Exercise updates');
+  await page.getByRole('button', { name: 'Reject update', exact: true }).click();
+  await expect(firstUpdate).toContainText('Rejected');
   await page
-    .getByLabel('business-leadership questions', { exact: true })
+    .getByLabel('Questions for Business leadership', { exact: true })
     .selectOption(['preserve-evidence']);
   await page
     .getByLabel('Story message 1 text', { exact: true })
     .fill('EDITED_STORY: the drawings folder will not open for anyone.');
   await page.getByRole('button', { name: 'Save edit', exact: true }).click();
-  await expect(page.getByRole('tab', { name: /1. Shared engineering files/ })).toContainText(
-    'Pending',
-  );
+  await expect(firstUpdate).toContainText('Pending');
   // Saved role messages use the participant rendering, one role at a time.
   const roleMessage = page.locator('.role-message');
   await expect(roleMessage.locator('.story-message')).toHaveCount(0);
@@ -129,11 +153,13 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await page.getByRole('tab', { name: 'Business leadership', exact: true }).click();
   await expect(
     page
-      .getByText('What evidence should be preserved before disruptive action?', { exact: false })
+      .getByText('What should we keep before anyone makes changes, and who will keep it?', {
+        exact: false,
+      })
       .first(),
   ).toBeVisible();
   // Dropping the containment decision's own criterion blocks freezing until it is restored.
-  const criteria = page.getByLabel('evaluationCriteria', { exact: true });
+  const criteria = page.getByRole('listbox', { name: /^What to assess in the response\b/ });
   const covered = [
     'record-owner-and-review-time',
     'establish-scope',
@@ -142,25 +168,25 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   ];
   await criteria.selectOption(covered.slice(0, 3));
   await page.getByRole('button', { name: 'Save edit', exact: true }).click();
-  await expect(page.getByLabel('business-leadership questions', { exact: true })).toHaveValues([
+  await expect(page.getByLabel('Questions for Business leadership', { exact: true })).toHaveValues([
     'preserve-evidence',
   ]);
   const coverage = page.getByRole('status', { name: 'Objective coverage', exact: true });
   await expect(coverage).toContainText(
-    'Inject 1 (containment decision) must evaluate obtain-isolation-authority.',
+    'Update 1 (limiting the disruption): check whether the team can get permission to disconnect equipment.',
   );
   await criteria.selectOption(covered);
   await page.getByRole('button', { name: 'Save edit', exact: true }).click();
   await expect(coverage).toHaveCount(0);
   for (let position = 0; position < 5; position++) {
     await page.getByRole('tab', { name: new RegExp(`^${position + 1}\\.`) }).click();
-    await page.getByRole('button', { name: 'Accept inject', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept update', exact: true }).click();
     await expect(page.getByRole('tab', { name: new RegExp(`^${position + 1}\\.`) })).toContainText(
       'Accepted',
     );
   }
   await expect(freeze).toBeEnabled();
-  await step('Preparation');
+  await step('Briefing');
   await page.getByLabel('Plan being exercised', { exact: true }).selectOption('test-plan');
   await page.getByLabel('Shared references', { exact: true }).selectOption('shared-route');
   await page.getByLabel('Internal IT briefing', { exact: true }).selectOption(['it', 'restore']);
@@ -170,19 +196,21 @@ test('generated package review edit reject freeze at desktop and mobile widths',
     .getByLabel('Background 1', { exact: true })
     .fill('EDITED_BACKGROUND: a client moved the review meeting forward.');
   await expect(freeze).toBeDisabled();
-  await expect(page.getByRole('tab', { name: /^Preparation/ })).toContainText('Unsaved');
-  await step('Injects');
-  await expect(page.getByRole('button', { name: 'Accept inject', exact: true })).toBeDisabled();
-  await step('Preparation');
-  await page.getByRole('button', { name: 'Save preparation', exact: true }).click();
+  await expect(page.getByRole('tab', { name: /^Briefing/ })).toContainText('Unsaved');
+  await step('Exercise updates');
+  await expect(page.getByRole('button', { name: 'Accept update', exact: true })).toBeDisabled();
+  await step('Briefing');
+  await page.getByRole('button', { name: 'Save briefing', exact: true }).click();
   await expect(
-    page.getByText('Facilitator review / 0 of 5 injects accepted', { exact: true }),
+    page.getByText('Facilitator review: 0 of 5 main updates accepted.', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/EXERCISE ASSUMPTION: Synthetic draft BCP/)).toBeVisible();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: /^Use Synthetic draft BCP/ }),
+  ).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Package generation', exact: true }).click();
+  await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
   // A draft already under review opens on its injects.
-  await expect(page.getByRole('tab', { name: /^Injects/ })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: /^Exercise updates/ })).toHaveAttribute(
     'aria-selected',
     'true',
   );
@@ -201,11 +229,11 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await expect(
     page.getByRole('listitem').filter({ hasText: /^EDITED_BACKGROUND: a client moved/ }),
   ).toBeVisible();
-  await expect(page.getByText(/^Represent: Imran\./)).toBeAttached();
-  await step('Injects');
+  await expect(page.getByText(/^You represent Imran\./)).toBeAttached();
+  await step('Exercise updates');
   for (let position = 0; position < 5; position++) {
     await page.getByRole('tab', { name: new RegExp(`^${position + 1}\\.`) }).click();
-    await page.getByRole('button', { name: 'Accept inject', exact: true }).click();
+    await page.getByRole('button', { name: 'Accept update', exact: true }).click();
     await expect(page.getByRole('tab', { name: new RegExp(`^${position + 1}\\.`) })).toContainText(
       'Accepted',
     );
@@ -220,14 +248,14 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   }
   await freeze.click();
   await expect(
-    page.getByText('Approved and frozen / 5 of 5 injects accepted', { exact: true }),
+    page.getByText('Approved and locked: 5 of 5 main updates accepted.', { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save edit', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
   await expect(
     page
       .getByRole('heading', {
-        name: 'Teralqen test context: shared engineering file disruption',
+        name: 'Teralqen test context: shared files unavailable',
         exact: true,
       })
       .first(),

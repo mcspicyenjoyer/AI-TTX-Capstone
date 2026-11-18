@@ -1,4 +1,5 @@
 import type { Claim, Entity, Evidence } from '../contracts/profile.js';
+import { claimTopics } from '../contracts/claim-wording.js';
 import type { IntakeSource, Proposal } from '../contracts/intake.js';
 
 export const relationPredicates = new Set([
@@ -38,17 +39,21 @@ export function validateEnvironment(entities: Entity[], claims: Claim[]): void {
         throw new Error('Unknown or conflicting claims cannot select a value or target.');
     } else if (relationPredicates.has(claim.predicate)) {
       if (claim.objectId === null || claim.value !== null)
-        throw new Error('A relationship needs an entity target, not a scalar value.');
+        throw new Error(
+          'Select a second item to show what this item is linked to. Do not enter a separate value.',
+        );
     } else {
       if (claim.objectId !== null || claim.value === null)
-        throw new Error('An attribute needs a scalar value, not an entity target.');
+        throw new Error('Enter a value for this detail instead of linking it to another item.');
       const expected = numeric.has(claim.predicate)
         ? 'number'
         : boolean.has(claim.predicate)
           ? 'boolean'
           : 'string';
       if (typeof claim.value !== expected)
-        throw new Error(`Invalid value type for ${claim.predicate}.`);
+        throw new Error(
+          `${claimTopics[claim.predicate]}: enter ${expected === 'number' ? 'a number' : expected === 'boolean' ? 'yes or no' : 'text'}.`,
+        );
       if (
         ['quantity', 'recovery-priority', 'backup-retention-days'].includes(claim.predicate) &&
         !Number.isInteger(claim.value)
@@ -91,16 +96,27 @@ export function scalarContradictions(entities: Entity[], claims: Claim[]): strin
     const values = [
       ...new Set(group.flatMap((claim) => (claim.value === null ? [] : [claim.value]))),
     ];
+    const topic = `${subject}: ${claimTopics[predicate]}.`;
+    const displayValue = (value: string | number | boolean) =>
+      typeof value === 'boolean'
+        ? value
+          ? 'yes'
+          : 'no'
+        : ['rto-hours', 'rpo-hours'].includes(predicate)
+          ? `${value} ${value === 1 ? 'hour' : 'hours'}`
+          : predicate === 'backup-retention-days'
+            ? `${value} ${value === 1 ? 'day' : 'days'}`
+            : String(value);
     if (values.length > 1)
       problems.push(
-        `${subject} ${predicate}: accepted values ${values.slice(0, 4).map(String).join(' and ')} disagree. Reject or correct one, or accept a conflict claim.`,
+        `${topic} The entries disagree: ${values.slice(0, 4).map(displayValue).join(' and ')}. Correct or reject an entry, or record the disagreement.`,
       );
     else if (
       group.some((claim) => claim.status === 'fact') &&
       group.some((claim) => claim.status === 'unknown')
     )
       problems.push(
-        `${subject} ${predicate}: accepted as both a fact and unknown. Reject one, or accept a conflict claim.`,
+        `${topic} One entry says this is known. Another says it is unknown. Reject an entry or record the disagreement.`,
       );
   }
   return problems;
@@ -127,12 +143,12 @@ export function validateProposal(proposal: Proposal, sources: IntakeSource[]): v
       (entity) => entity.review === 'accepted' && entity.kind === 'unclassified',
     )
   )
-    throw new Error('Classify an entity before accepting it.');
+    throw new Error('Choose what kind of item this is before accepting it.');
   for (const claim of proposal.claims.filter((item) => item.review === 'accepted')) {
     if (
       !acceptedIds.has(claim.subjectId) ||
       (claim.objectId !== null && !acceptedIds.has(claim.objectId))
     )
-      throw new Error('Accept the referenced entities before accepting their claims.');
+      throw new Error('Accept the items named in this statement before accepting the statement.');
   }
 }

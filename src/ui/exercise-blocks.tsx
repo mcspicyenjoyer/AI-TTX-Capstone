@@ -13,7 +13,7 @@ type Fact = Extract<ExerciseBlock, { kind: 'fact' }>;
 
 function FactList({ title, facts }: { title?: string; facts: Fact[] }) {
   return (
-    <section className="fact-section" aria-label={title ?? 'Profile facts'}>
+    <section className="fact-section" aria-label={title ?? 'Organisation records'}>
       {title && <h4>{title}</h4>}
       <ul className="fact-list">
         {facts.map((fact, index) => (
@@ -24,7 +24,7 @@ function FactList({ title, facts }: { title?: string; facts: Fact[] }) {
                 <p className="fact-subject">
                   <strong>{fact.subject}</strong>
                   {fact.field !== 'description' && (
-                    <span className="fact-field">{fact.field.replaceAll('-', ' ')}</span>
+                    <span className="fact-field">{optionLabel(fact.field)}</span>
                   )}
                 </p>
               )}
@@ -126,11 +126,12 @@ export function RoleMessages({
         {parsed.elapsedMinutes != null && (
           <p className="inject-meta">
             <span className="story-clock">
-              <Clock size={14} />+{parsed.elapsedMinutes} min
+              <Clock size={14} />
+              {parsed.elapsedMinutes} min into the exercise
             </span>
           </p>
         )}
-        <Blocks blocks={parsed.blocks} factTitle="What this role knows" />
+        <Blocks blocks={parsed.blocks} factTitle="Organisation records" />
       </div>
     </div>
   );

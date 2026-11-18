@@ -75,15 +75,15 @@ test('facilitator reviews evidence, filters, confirms, reloads and sees durable 
     await expect(register.getByRole('button', { name: new RegExp(`^${title}`) })).toBeVisible();
   }
   const organisationSource = register.getByRole('button', { name: /^Organisation brief/ });
-  await expect(organisationSource).toContainText('Document type: Guided context');
+  await expect(organisationSource).toContainText('Document type: Answers about the organisation');
   await expect(register.getByRole('button', { name: /^Network inventory/ })).toContainText(
     'Document type: Network diagram',
   );
   await expect(register.getByRole('button', { name: /^Continuity notes/ })).toContainText(
-    'Document type: BCP',
+    'Document type: Business continuity plan',
   );
   await expect(register.getByRole('button', { name: /^Recovery notes/ })).toContainText(
-    'Document type: DRP',
+    'Document type: Disaster recovery plan',
   );
   await organisationSource.click();
   await expect(organisationSource).toHaveAttribute('aria-pressed', 'true');
@@ -130,9 +130,9 @@ test('facilitator reviews evidence, filters, confirms, reloads and sees durable 
   const saved = (await savedResponse.json()) as ProfileView;
   expect(saved.profile).toEqual(original.profile);
   expect(saved.contentHash).toBe(original.contentHash);
-  await expect(page.getByRole('button', { name: /MSSP containment authority/ })).toContainText(
-    'Unknown',
-  );
+  await expect(
+    page.getByRole('button', { name: /What can the security provider disconnect/ }),
+  ).toContainText('Not known');
   await page.getByRole('tab', { name: /Activity/ }).click();
   await expect(page.locator('.activity-list li')).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -140,7 +140,7 @@ test('facilitator reviews evidence, filters, confirms, reloads and sees durable 
 
 test('participant cannot see facilitator context in UI or direct API', async ({ page }) => {
   await login(page, 'participant');
-  await expect(page.getByRole('heading', { name: 'Participant workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your exercise' })).toBeVisible();
   await expect(page.getByRole('banner')).toContainText('TTX Platform');
   await expect(page.getByText('Example SME 01', { exact: true })).toHaveCount(0);
   const response = await page.request.get('/api/profiles/example-sme-01/revisions/profile-r1');

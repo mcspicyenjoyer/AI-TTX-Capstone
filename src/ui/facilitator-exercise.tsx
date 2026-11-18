@@ -1,9 +1,17 @@
 import { Activity, Check, CheckCircle2, Pause, Play, Send, ShieldCheck } from 'lucide-react';
 import { RunSchema, ApprovalSchema, ReleaseSchema } from '../contracts/exercise.js';
 import type { ExerciseWorkspaceModel } from './use-exercise-workspace.js';
-import { date, labels, exerciseText, optionLabel, releaseTotal } from './exercise-format.js';
+import {
+  date,
+  demoName,
+  labels,
+  exerciseText,
+  optionLabel,
+  parseExerciseText,
+  releaseTotal,
+} from './exercise-format.js';
 import { EvidenceImages } from './artefact-images.js';
-import { RoleMessages } from './exercise-blocks.js';
+import { Blocks, RoleMessages } from './exercise-blocks.js';
 
 export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
   const {
@@ -25,31 +33,36 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
     <>
       {' '}
       <div className="section-heading run-heading">
-        <h2>{review.package.title}</h2>
+        <h2>{demoName(review.package.kind, review.package.title)}</h2>
         <span className={`badge ${review.run.state === 'active' ? 'confirmed' : 'pending'}`}>
-          {isSkeleton ? 'Development / Not playable' : optionLabel(review.run.state)}
+          {isSkeleton ? 'Preview only' : optionLabel(review.run.state)}
         </span>
       </div>
-      <p className="muted run-meta">
+      <details className="muted run-meta">
+        <summary>Exercise details</summary>
         <strong>Track:</strong> {review.run.track === 'technical' ? 'Technical' : 'Operational'}
         <span className="separator">/</span>
         {review.package.revisionId}
         <span className="separator">/</span>Exercise revision {review.run.revision}
         <span className="separator">/</span>
         {isSkeleton
-          ? 'Development skeleton'
+          ? 'Development preview'
           : review.package.kind === 'generated-five-inject'
-            ? 'Generated five-inject package'
-            : 'Engineering fixture'}
-      </p>
+            ? 'Five main exercise updates'
+            : 'Engineering demonstration'}
+      </details>
       <div className="run-columns">
         <div>
-          <section className="run-section" aria-label="Starting arrangements">
-            <h2>Starting arrangements</h2>
-            <p className="preserve-lines">{exerciseText(review.package.briefing.common)}</p>
+          <section className="run-section" aria-label="Exercise briefing">
+            <h2>Exercise briefing</h2>
+            <Blocks
+              blocks={parseExerciseText(exerciseText(review.package.briefing.common)).blocks}
+            />
             <ul className="run-references">
               {review.package.briefing.references.map((reference) => (
-                <li key={reference}>{exerciseText(reference)}</li>
+                <li key={reference}>
+                  <Blocks blocks={parseExerciseText(exerciseText(reference)).blocks} />
+                </li>
               ))}
             </ul>
             <h3>Assigned roles</h3>
@@ -68,25 +81,31 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                       <strong>
                         {member.kind === 'facilitator'
                           ? 'Facilitator'
-                          : review.package.roles.find((role) => role.id === member.roleId)?.name}
+                          : demoName(
+                              review.package.kind,
+                              review.package.roles.find((role) => role.id === member.roleId)
+                                ?.name ?? '',
+                            )}
                       </strong>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <h3>Preparation gaps</h3>
+            <h3>Assumptions and open questions</h3>
             {review.package.briefing.gaps.map((gap) => (
               <div className="run-gap" key={gap.id}>
                 <strong>{optionLabel(gap.disposition)}</strong>
-                <p>{gap.description}</p>
-                <p className="muted">{gap.rationale}</p>
+                <p>{exerciseText(gap.description)}</p>
+                <p className="muted">{exerciseText(gap.rationale)}</p>
               </div>
             ))}
             {!isSkeleton && !review.preparation && (
               <>
                 {!review.profileConfirmed && (
-                  <p className="run-notice">Bound profile revision awaiting confirmation.</p>
+                  <p className="run-notice">
+                    Confirm this version of the organisation profile before starting.
+                  </p>
                 )}
                 <label className="acknowledgement">
                   <input
@@ -96,8 +115,8 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                     onChange={(event) => setAcknowledged(event.target.checked)}
                   />
                   <span>
-                    I have briefed the assigned roles, reviewed the gap dispositions and confirmed
-                    the permitted actions and communication routes.
+                    I have briefed the team, reviewed what is assumed or still unknown, and agreed
+                    how we will communicate. This is an exercise: no real calls or system changes.
                   </span>
                 </label>
                 <button
@@ -131,9 +150,9 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
             )}
           </section>
           {!isSkeleton && (
-            <section className="run-section" aria-label="Inject review">
+            <section className="run-section" aria-label="Review the next update">
               <div className="section-heading">
-                <h2>Inject review</h2>
+                <h2>Review the next update</h2>
                 <span className="muted">
                   {review.releases.length} / {releaseTotal(review.package.injects)} released
                 </span>
@@ -198,7 +217,7 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                       }
                     >
                       <ShieldCheck size={17} />
-                      Approve inject
+                      Approve update
                     </button>
                     <button
                       className="primary"
@@ -213,34 +232,37 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                       }
                     >
                       <Send size={17} />
-                      Release to inbox
+                      Send to selected inboxes
                     </button>
                   </div>
                   {approvalMatches && (
                     <p className="run-notice" role="status">
                       <Check size={17} />
-                      Exact revision and recipients approved.
+                      This version is approved for the selected people. It has not been sent yet.
                     </p>
                   )}
                 </>
               ) : (
                 <p className="run-notice" role="status">
                   {review.followUpChoice
-                    ? 'Choose a follow-up for the closed inject before the next inject.'
+                    ? 'Choose which follow-up to send next.'
                     : review.releases.length === releaseTotal(review.package.injects)
-                      ? 'Prepared release sequence exhausted.'
-                      : 'Close the released inject before the next one.'}
+                      ? 'All planned updates have been sent.'
+                      : 'Close the current update before sending the next one.'}
                 </p>
               )}
             </section>
           )}
           {review.releases.length > 0 && (
             <section className="run-section">
-              <h2>Released injects</h2>
+              <h2>Updates sent</h2>
               {review.releases.map((release) => (
                 <div className="release-row" key={release.id}>
                   <strong>{release.title}</strong>
-                  <span>Available to {release.recipientIds.length} recipient(s)</span>
+                  <span>
+                    Sent to {release.recipientIds.length}{' '}
+                    {release.recipientIds.length === 1 ? 'person' : 'people'}
+                  </span>
                   <time dateTime={release.releasedAt}>{date(release.releasedAt)}</time>
                 </div>
               ))}

@@ -13,7 +13,7 @@ import {
 } from '../contracts/interpretation.js';
 import type { Store } from './storage.js';
 import { ExerciseService } from './exercise-service.js';
-import { expectedActionText } from './generation-content.js';
+import { expectedActionMatches } from './generation-content.js';
 import { AppError } from './errors.js';
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
@@ -65,7 +65,7 @@ export class InterpretationService {
     const input = readStored(InterpretationInputSchema, {
       releasedRoleBodies,
       expectedActions: inject.expectedActions.map((text) => {
-        const key = actionKinds.find((item) => expectedActionText[item] === text);
+        const key = actionKinds.find((item) => expectedActionMatches(item, text));
         if (!key) conflict('This expected action is not supported by the interpretation contract.');
         return { key, text };
       }),

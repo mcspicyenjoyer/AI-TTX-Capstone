@@ -6,7 +6,7 @@ import { Store } from '../../src/server/storage.js';
 import { InterpretationService } from '../../src/server/interpretation-service.js';
 import { prepareInterpretationRun, fakeInterpretation } from '../interpretation-fixture.js';
 import { generationProfile } from '../generation-fixture.js';
-import { evidenceText } from '../../src/server/generation-content.js';
+import { plainEvidenceText } from '../../src/server/generation-content.js';
 
 test.use({ subscriptionEnabled: false, generationEnabled: true });
 test('facilitator captures immutable cited reports after review; participant cannot read them', async ({
@@ -21,7 +21,7 @@ test('facilitator captures immutable cited reports after review; participant can
       interpreter = new InterpretationService(store);
     const release = store.exercises.releases(context.runId)[0]!;
     release.deliveries![0]!.body +=
-      '\n' + evidenceText({ claimId: 'reference' }, generationProfile);
+      '\n' + plainEvidenceText({ claimId: 'reference' }, generationProfile);
     const fixtureDb = new DatabaseSync(join(exerciseServer, 'ttx.sqlite'));
     try {
       fixtureDb
@@ -41,14 +41,18 @@ test('facilitator captures immutable cited reports after review; participant can
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     const assessment = page
-      .getByRole('region', { name: 'Response interpretation', exact: true })
+      .getByRole('region', { name: 'Assessment of the team response', exact: true })
       .first();
     await assessment
-      .getByLabel('Interpretation review rationale', { exact: true })
+      .getByLabel('Reason for the assessment decision', { exact: true })
       .fill('Unsaved review draft.');
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-    await expect(page.getByText('No record snapshot captured.', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Capture record snapshot', exact: true }).click();
+    await expect(
+      page.getByText('No exercise record has been saved yet.', { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Save a copy of the exercise record', exact: true })
+      .click();
     // Nothing was captured when the tab opened, so it starts on the debrief (ADR-045).
     await expect(page.getByRole('tab', { name: 'Debrief', exact: true })).toHaveAttribute(
       'aria-selected',
@@ -57,14 +61,12 @@ test('facilitator captures immutable cited reports after review; participant can
     await page.getByRole('tab', { name: 'Records', exact: true }).click();
     const report = page.getByRole('article', { name: 'Exercise record', exact: true });
     await expect(report).toBeVisible();
-    await expect(
-      report.getByText(/clarification answers are outside the app record/),
-    ).toBeVisible();
+    await expect(report.getByText(/No clarification answers were recorded/)).toBeVisible();
     await expect(report.locator('[data-record-id="' + draft.record.id + '"]')).toHaveCount(0);
-    const firstId = await page.getByLabel('Snapshot', { exact: true }).inputValue();
+    const firstId = await page.getByLabel('Saved exercise record', { exact: true }).inputValue();
     await page.getByRole('tab', { name: 'Exercise', exact: true }).click();
     await expect(
-      assessment.getByLabel('Interpretation review rationale', { exact: true }),
+      assessment.getByLabel('Reason for the assessment decision', { exact: true }),
     ).toHaveValue('Unsaved review draft.');
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
     interpreter.review(context.actor, context.runId, draft.record.id, {
@@ -75,10 +77,14 @@ test('facilitator captures immutable cited reports after review; participant can
       notes: '<script>window.reportInjected=true</script> Independent review.',
       output: fakeInterpretation(draft.record.input),
     });
-    await page.getByRole('button', { name: 'Capture record snapshot', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Save a copy of the exercise record', exact: true })
+      .click();
     const reviewed = report.locator('[data-record-id="' + draft.record.id + '"]');
     await expect(reviewed).toBeVisible();
-    await expect(reviewed.getByRole('heading', { name: /Reviewed interpretation/ })).toBeVisible();
+    await expect(
+      reviewed.getByRole('heading', { name: /Reviewed response analysis/ }),
+    ).toBeVisible();
     // A record is one line until opened; its identifiers sit behind their own toggle.
     await expect(reviewed).toHaveJSProperty('open', false);
     await expect(reviewed.getByText(/<script>window.reportInjected/)).toBeHidden();
@@ -102,11 +108,11 @@ test('facilitator captures immutable cited reports after review; participant can
         .locator('p, dt, h2, h3, h4')
         .evaluateAll((lines) => lines.every((line) => line.querySelector('.record-citation'))),
     ).toBe(true);
-    const secondId = await page.getByLabel('Snapshot', { exact: true }).inputValue();
+    const secondId = await page.getByLabel('Saved exercise record', { exact: true }).inputValue();
     expect(secondId).not.toBe(firstId);
-    await page.getByLabel('Snapshot', { exact: true }).selectOption(firstId);
+    await page.getByLabel('Saved exercise record', { exact: true }).selectOption(firstId);
     await expect(report.locator('[data-record-id="' + draft.record.id + '"]')).toHaveCount(0);
-    await page.getByLabel('Snapshot', { exact: true }).selectOption(secondId);
+    await page.getByLabel('Saved exercise record', { exact: true }).selectOption(secondId);
     await expect(reviewed).toBeVisible();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 960 });
@@ -116,14 +122,18 @@ test('facilitator captures immutable cited reports after review; participant can
     }
     await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
     const timeline = page.getByRole('region', { name: 'Record timeline', exact: true });
-    await expect(timeline.getByRole('heading', { name: /Reviewed interpretation/ })).toBeVisible();
+    await expect(
+      timeline.getByRole('heading', { name: /Reviewed response analysis/ }),
+    ).toBeVisible();
     const events = timeline.getByRole('region', { name: 'Exercise event records', exact: true });
     const analysis = timeline.getByRole('region', { name: 'Post-exercise analysis', exact: true });
     await expect(events.locator('.report-clock')).toHaveCount(20);
-    await expect(events.getByRole('heading', { name: /Reviewed interpretation/ })).toHaveCount(0);
+    await expect(events.getByRole('heading', { name: /Reviewed response analysis/ })).toHaveCount(
+      0,
+    );
     await expect(analysis.locator('.report-clock')).toHaveCount(0);
     await expect(analysis.locator('.report-analysis')).toContainText(
-      'Post-exercise analysis / Not an exercise event.',
+      'Post-exercise analysis. This is a review of the discussion, not an action taken during the exercise.',
     );
     const snapshot = store.recordReports.get(secondId)!.report;
     for (const record of snapshot.records.filter((r) =>
@@ -154,7 +164,7 @@ test('facilitator captures immutable cited reports after review; participant can
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-    await expect(page.getByLabel('Snapshot', { exact: true })).toHaveValue(secondId);
+    await expect(page.getByLabel('Saved exercise record', { exact: true })).toHaveValue(secondId);
     expect(context.outcomes.review(context.actor, 'technical', context.runId)).toEqual(before);
     expect(store.interpretations.list().filter((r) => r.startedAt)).toHaveLength(0);
     const other = await browser.newContext({ baseURL });
@@ -162,7 +172,7 @@ test('facilitator captures immutable cited reports after review; participant can
       const participant = await other.newPage();
       await login(participant, 'player-it');
       await expect(
-        participant.getByRole('heading', { name: 'Participant workspace', exact: true }),
+        participant.getByRole('heading', { name: 'Your exercise', exact: true }),
       ).toBeVisible();
       await expect(
         participant.getByRole('tab', { name: 'Exercise record', exact: true }),
@@ -188,7 +198,9 @@ test('facilitator records a debrief that only a later snapshot includes', async 
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-    await page.getByRole('button', { name: 'Capture record snapshot', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Save a copy of the exercise record', exact: true })
+      .click();
     const section = (name: string) => page.getByRole('tab', { name, exact: true }).click();
     await section('Records');
     const report = page.getByRole('article', { name: 'Exercise record', exact: true });
@@ -202,14 +214,16 @@ test('facilitator records a debrief that only a later snapshot includes', async 
     await feedback.fill('Players wanted supplier restore evidence before deciding.');
     await expect(record).toBeDisabled();
     await debrief.getByLabel('Internal IT', { exact: true }).check();
-    await debrief.getByLabel('Exercise design limitations', { exact: true }).fill(design);
+    await debrief.getByLabel('What the exercise could not test', { exact: true }).fill(design);
     await record.click();
     await expect(debrief.locator('.report-record')).toHaveCount(1);
     await expect(debrief.locator('.report-record')).toContainText('Participants: Internal IT');
     await expect(feedback).toHaveValue('');
     // The captured snapshot is fixed; the debrief appears only in a new capture.
     await expect(report.getByText(design)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Capture record snapshot', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Save a copy of the exercise record', exact: true })
+      .click();
     await section('Records');
     const recorded = report.getByRole('region', { name: 'Post-exercise debrief', exact: true });
     await expect(recorded).toContainText(design);
@@ -243,7 +257,9 @@ test('lost snapshot response retries the exact capture without creating a duplic
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
-    await expect(page.getByText('No record snapshot captured.', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('No exercise record has been saved yet.', { exact: true }),
+    ).toBeVisible();
     let first = true;
     const commands: string[] = [];
     await page.route('**/record-reports', async (route) => {
@@ -255,12 +271,14 @@ test('lost snapshot response retries the exact capture without creating a duplic
         await route.abort();
       } else await route.continue();
     });
-    await page.getByRole('button', { name: 'Capture record snapshot', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Save a copy of the exercise record', exact: true })
+      .click();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Capture record snapshot', exact: true }),
+      page.getByRole('button', { name: 'Save a copy of the exercise record', exact: true }),
     ).toBeDisabled();
-    await page.getByRole('button', { name: 'Retry snapshot request', exact: true }).click();
+    await page.getByRole('button', { name: 'Try saving the same copy again', exact: true }).click();
     await page.getByRole('tab', { name: 'Records', exact: true }).click();
     await expect(page.getByRole('article', { name: 'Exercise record', exact: true })).toBeVisible();
     expect(commands).toHaveLength(2);
@@ -292,10 +310,10 @@ test('a hidden record report still loading does not block leaving the exercise v
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     await reading;
-    await page.getByRole('button', { name: 'Package generation', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Package generation', exact: true })).toHaveClass(
-      /selected/,
-    );
+    await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Prepare the exercise', exact: true }),
+    ).toHaveClass(/selected/);
     await expect(
       page.getByText('Resolve the pending request before leaving this view.'),
     ).toHaveCount(0);

@@ -1,7 +1,10 @@
 import type { Profile } from '../contracts/profile.js';
+import { claimWording } from '../contracts/claim-wording.js';
+import { plainActions, plainNotes, plainObjectives } from './exercise-wording.js';
 import type { ExercisePackage } from '../contracts/exercise.js';
 import {
   GeneratedPlanSchema,
+  updateTitles,
   playerRoles,
   decisions,
   type actionKinds,
@@ -28,7 +31,7 @@ import {
 
 type ActionKind = (typeof actionKinds)[number];
 
-export const generationPromptVersion = 'five-position-8';
+export const generationPromptVersion = 'five-position-9';
 export const roleNames = {
   'business-leadership': 'Business leadership',
   'engineering-projects': 'Engineering/project operations',
@@ -358,8 +361,70 @@ export function evidenceText(
   return `${claim.status.toUpperCase()} / ${name(claim.subjectId)} / ${claim.predicate}: ${value === null ? claim.explanation : `${String(value)} ${claim.explanation}`}`;
 }
 
+export function plainEvidenceText(
+  selection: Pick<EvidenceSelection, 'claimId'>,
+  profile: Profile,
+): string {
+  const environment = profile.environment!;
+  const claim = environment.claims.find((item) => item.id === selection.claimId)!;
+  const name = (id: string) => environment.entities.find((item) => item.id === id)!.name;
+  return claimWording(claim, name(claim.subjectId), claim.objectId ? name(claim.objectId) : null);
+}
+
+export function expectedActionMatches(key: ActionKind, text: string): boolean {
+  return expectedActionText[key] === text || plainActions[key][1] === text;
+}
+
+type RoleMessage = GeneratedPlan['positions'][number]['messages'][number];
+
+function updateEvidence(draft: PackageDraft, plan: GeneratedPlan, message: RoleMessage) {
+  const preparation = draft.preparation;
+  if (!preparation) return message.evidence;
+  const known = [
+    ...preparation.sharedEvidence,
+    ...plan.roles.find((role) => role.roleId === message.roleId)!.briefingEvidence,
+  ];
+  return message.evidence.filter(
+    (item) => !known.some((baseline) => baseline.claimId === item.claimId),
+  );
+}
+
+// Do not parse labels in email or chat text. Work backwards from the exact *compiled* suffix
+// for this role. The caller checks the frozen binding and exact delivered body first.
+export function legacyReadingBody(
+  draft: PackageDraft,
+  profile: Profile,
+  positionNumber: number,
+  roleId: string,
+  body: string,
+): string | undefined {
+  if (draft.wordingVersion || draft.status !== 'frozen' || !draft.plan || !profile.environment)
+    return;
+  const plan = draft.plan;
+  const message = plan.positions
+    .find((item) => item.position === positionNumber)
+    ?.messages.find((item) => item.roleId === roleId);
+  if (!message || !plan.roles.some((item) => item.roleId === roleId)) return;
+  const selected = updateEvidence(draft, plan, message);
+  if (!selected.length) return;
+  const discussion =
+    '\n\nDiscussion:\n' + message.questions.map((key) => actions[key][0]).join('\n');
+  const oldEnd =
+    '\n\n' + selected.map((item) => evidenceText(item, profile)).join('\n\n') + discussion;
+  if (!body.endsWith(oldEnd)) return;
+  const readable =
+    body.slice(0, -oldEnd.length) +
+    "\n\nFrom the organisation's records:\n" +
+    selected.map((item) => plainEvidenceText(item, profile)).join('\n\n') +
+    '\n\nDiscussion:\n' +
+    message.questions.map((key) => plainActions[key][0]).join('\n');
+  return readable.length <= 9000 ? readable : undefined;
+}
+
 export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): ExercisePackage {
   const plan = validateGeneratedPlan(draft.plan, profile, draft.target);
+  const plain = draft.wordingVersion === 'plain-1';
+  const renderEvidence = plain ? plainEvidenceText : evidenceText;
   const imageKeys = new Set<string>();
   for (const attachment of draft.images ?? []) {
     const position = plan.positions[attachment.position - 1];
@@ -386,14 +451,18 @@ export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): 
       );
   }
   const assumption = exercisedPlan
-    ? `${exercisedPlan.title} (${exercisedPlan.version}) is the plan being exercised for this trial. Its provisions retain their PROPOSAL labels. This does not establish organisational approval, achievable recovery targets or successful restoration.`
+    ? plain
+      ? `Use ${exercisedPlan.title} (${exercisedPlan.version}) for this exercise. Its proposals are not approvals or proof that recovery targets can be met.`
+      : `${exercisedPlan.title} (${exercisedPlan.version}) is the plan being exercised for this trial. Its provisions retain their PROPOSAL labels. This does not establish organisational approval, achievable recovery targets or successful restoration.`
     : null;
   const name = (id: string) =>
     profile.environment!.entities.find((entity) => entity.id === id)!.name;
   const reference = profile.environment!.claims.find(
     (claim) => claim.id === plan.scenario.referenceClaimId,
   )!;
-  const baseScenario = `SIMULATED SCENARIO: suspected ransomware makes shared engineering files on ${name(plan.scenario.systemId)} unavailable, affecting ${name(plan.scenario.serviceId)}. Entry point, extent and cause remain unconfirmed. Exercise assumption: disruption/discovery starts at the fictional reference, not at plan activation. ${String(reference.value)} Record activation separately; it does not restart the elapsed recovery clock. Minimum service recovery requires validated engineering work and authorised restoration, not merely a running server.`;
+  const baseScenario = plain
+    ? `Staff cannot open shared files on ${name(plan.scenario.systemId)}. This affects ${name(plan.scenario.serviceId)}. Ransomware is suspected, but nobody has confirmed the cause or how far the problem has spread. Count time from the first report: ${String(reference.value)}. Starting the response plan does not restart that clock.`
+    : `SIMULATED SCENARIO: suspected ransomware makes shared engineering files on ${name(plan.scenario.systemId)} unavailable, affecting ${name(plan.scenario.serviceId)}. Entry point, extent and cause remain unconfirmed. Exercise assumption: disruption/discovery starts at the fictional reference, not at plan activation. ${String(reference.value)} Record activation separately; it does not restart the elapsed recovery clock. Minimum service recovery requires validated engineering work and authorised restoration, not merely a running server.`;
   // ADR-038: the attacker is facilitator context; the background is shared with players.
   // Packages generated before the storyline existed render exactly as they did.
   const { storyline } = plan;
@@ -407,6 +476,14 @@ export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): 
   const eventText = (kind: GeneratedPlan['positions'][number]['event']) => {
     const system = name(plan.scenario.systemId),
       service = name(plan.scenario.serviceId);
+    if (plain)
+      return {
+        'files-unavailable': `Staff say shared files on ${system} will not open. This affects ${service}. The cause is not yet known.`,
+        'scope-request': `The team needs to decide whether to disconnect anything connected to ${system}. How far the problem has spread is still unclear.`,
+        'continuity-request': `Access to ${system} is still uncertain. The team needs a way to keep essential work going for ${service}.`,
+        'recovery-evidence-request': `The suppliers want to know what checks you need before using a backup for ${system}. No restore result has been supplied.`,
+        'restoration-decision-request': `The team has been asked whether ${service} can restart. No one has confirmed that it is safe to do so.`,
+      }[kind];
     switch (kind) {
       case 'files-unavailable':
         return `A simulated user report says shared working files on ${system} cannot be opened. ${service} is affected. Ransomware is suspected, not established; no endpoint-agent alert is supplied.`;
@@ -426,22 +503,28 @@ export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): 
     track: 'technical',
     kind: 'generated-five-inject',
     synthetic: true,
-    title: `${profile.organisationName}: shared engineering file disruption`,
+    title: `${profile.organisationName}: ${plain ? 'shared files unavailable' : 'shared engineering file disruption'}`,
     profileId: draft.target.profileId,
     profileRevisionId: draft.target.profileRevisionId,
     profileHash: draft.target.profileHash,
     sourceReviewHash: draft.target.reviewHash,
-    objectives: plan.objectives.map((key) => objectives[key]),
+    objectives: plan.objectives.map((key) => (plain ? plainObjectives : objectives)[key]),
     scenario,
     facilitatorSupplierIds: plan.facilitatorSupplierIds,
     briefing: {
       revisionId: `briefing-${draft.revision}`,
       common,
       references: [
-        'Confirmed organisation profile: source-linked role evidence supplied below.',
-        'MSP and SOC contacts are simulated through the facilitator; no real calls or system changes.',
-        ...(preparation?.sharedEvidence.map((item) => evidenceText(item, profile)) ?? []),
-        ...(assumption ? [`EXERCISE ASSUMPTION: ${assumption}`] : []),
+        ...(plain
+          ? [
+              'Speak to the facilitator for supplier replies. Do not make real calls or change any systems.',
+            ]
+          : [
+              'Confirmed organisation profile: source-linked role evidence supplied below.',
+              'MSP and SOC contacts are simulated through the facilitator; no real calls or system changes.',
+            ]),
+        ...(preparation?.sharedEvidence.map((item) => renderEvidence(item, profile)) ?? []),
+        ...(assumption ? [plain ? assumption : `EXERCISE ASSUMPTION: ${assumption}`] : []),
       ],
       gaps: [
         ...(assumption
@@ -450,33 +533,38 @@ export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): 
                 id: 'plan-being-exercised',
                 description: assumption,
                 disposition: 'exercise-assumption' as const,
-                rationale:
-                  'Explicit facilitator preparation review; the confirmed profile is unchanged.',
+                rationale: plain
+                  ? 'The facilitator selected this plan for the exercise.'
+                  : 'Explicit facilitator preparation review; the confirmed profile is unchanged.',
               },
             ]
           : []),
         {
           id: 'retained-uncertainty',
-          description:
-            'Profile unknowns, conflicts and proposals remain in their original knowledge states.',
+          description: plain
+            ? 'Some details may be missing, disputed or only proposed.'
+            : 'Profile unknowns, conflicts and proposals remain in their original knowledge states.',
           disposition: 'retained-gap',
-          rationale:
-            'The exercise tests decisions under uncertainty; it does not repair the organisation or establish recovery capability.',
+          rationale: plain
+            ? 'Discuss what you would check. This exercise does not test whether systems can actually recover.'
+            : 'The exercise tests decisions under uncertainty; it does not repair the organisation or establish recovery capability.',
         },
       ],
     },
     roles: plan.roles.map((role) => ({
       id: role.roleId,
       name: roleNames[role.roleId],
-      briefing: `Represent: ${role.personIds.map(name).join('; ')}.\n${role.briefingEvidence.map((item) => evidenceText(item, profile)).join('\n\n')}`,
+      briefing: `${plain ? 'You represent' : 'Represent:'} ${role.personIds.map(name).join('; ')}.\n${role.briefingEvidence.map((item) => renderEvidence(item, profile)).join('\n\n')}`,
     })),
     injects: plan.positions.map((position) => ({
       id: `position-${position.position}`,
       revisionId: `inject-${draft.revision}-${position.position}`,
       position: position.position,
       decisionPoint: position.decision,
-      title: eventTitles[position.event],
-      body: 'SIMULATION. The released message is specific to your assigned role.',
+      title: (plain ? updateTitles : eventTitles)[position.event],
+      body: plain
+        ? 'Read the update for your role.'
+        : 'SIMULATION. The released message is specific to your assigned role.',
       recipientRoleIds: [...playerRoles],
       ...((draft.images ?? []).some((image) => image.position === position.position)
         ? {
@@ -491,29 +579,26 @@ export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): 
               })),
           }
         : {}),
-      roleBodies: position.messages.map((message) => ({
-        roleId: message.roleId,
-        body: `SIMULATION / +${position.elapsedMinutes} elapsed minutes\n${eventText(position.event)}${(
-          position.artefacts ?? []
-        )
+      roleBodies: position.messages.map((message) => {
+        const facts = updateEvidence(draft, plan, message)
+          .map((item) => renderEvidence(item, profile))
+          .join('\n\n');
+        const stories = (position.artefacts ?? [])
           .filter((artefact) => artefact.recipientRoleIds.includes(message.roleId))
           .map((artefact) => `\n\n${artefactText(artefact)}`)
-          .join('')}\n\n${message.evidence
-          .filter(
-            (item) =>
-              !preparation ||
-              ![
-                ...preparation.sharedEvidence,
-                ...plan.roles.find((role) => role.roleId === message.roleId)!.briefingEvidence,
-              ].some((baseline) => baseline.claimId === item.claimId),
-          )
-          .map((item) => evidenceText(item, profile))
-          .join(
-            '\n\n',
-          )}\n\nDiscussion:\n${message.questions.map((key) => actions[key][0]).join('\n')}`,
-      })),
-      expectedActions: position.expectedActions.map((key) => expectedActionText[key]),
-      evaluationCriteria: position.evaluationCriteria.map((key) => actions[key][1]),
+          .join('');
+        const heading = plain && facts ? "From the organisation's records:\n" : '';
+        return {
+          roleId: message.roleId,
+          body: `SIMULATION / +${position.elapsedMinutes} elapsed minutes\n${eventText(position.event)}${stories}\n\n${heading}${facts}\n\nDiscussion:\n${message.questions.map((key) => (plain ? plainActions : actions)[key][0]).join('\n')}`,
+        };
+      }),
+      expectedActions: position.expectedActions.map((key) =>
+        plain ? plainActions[key][1] : expectedActionText[key],
+      ),
+      evaluationCriteria: position.evaluationCriteria.map((key) =>
+        plain ? plainActions[key][2] : actions[key][1],
+      ),
       groundingClaimIds: [
         ...new Set(
           position.messages.flatMap((message) => message.evidence.map((item) => item.claimId)),
@@ -521,7 +606,7 @@ export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): 
       ],
       facilitatorNotes: [
         ...position.facilitatorNotes.map((key) =>
-          notes[key].replaceAll('{system}', name(plan.scenario.systemId)),
+          (plain ? plainNotes : notes)[key].replaceAll('{system}', name(plan.scenario.systemId)),
         ),
         ...(position.position === 1 && threatActor ? [threatActor] : []),
       ].join('\n'),
@@ -544,6 +629,7 @@ Bind exactly to target profileId/profileRevisionId/profileHash. Objectives are c
 Threat family (${threatLibraryVersion}, ${ransomwareFamily.id}): ${ransomwareFamily.summary} Choose scenario.systemId, scenario.serviceId and both facilitatorSupplierIds from one eligible target below, and referenceClaimId from the eligible reference claims; the application rejects other choices. The entry point stays unknown. The explicitly reviewable scenario assumption is disruption/discovery at that reference; activation does not reset time. First position elapsedMinutes=0, then strictly increasing through 240. Use exactly the three decision points once in that order; other two positions have null decision.
 Eligible choices computed by the application: ${JSON.stringify({ targets, referenceClaimIds })}
 Compose different evidence/questions for each role at all five positions. Select only existing claim IDs and copy their exact status. Keep briefings short (1-2 evidence claims), each role inject under 5000 rendered characters including its storyline messages (prefer 1-3 claims). Do not reveal all private technical weaknesses in every role's baseline brief. Ground the dependency/monitoring, backup coverage/unverified restore, recovery-target comparison, authority, contact, project deadline and reference-time discussion in the profile.
+Write for a busy small-business team. Choose one useful discussion question per role by default. Prefer one relevant piece of evidence rather than repeating the whole briefing. Use short, natural workplace English. Make each in-story message sound like its sender, usually 15-35 words. A customer asks for an update, not an incident-management checklist. Do not introduce an amount, budget, deadline, recovery estimate, control or named dependency absent from the confirmed profile.
 Storyline: the only text you write yourself. Make it realistic, specific and different from a generic template. Write everything in-world, as the real thing would read: no disclaimers, caveats or notes about what a message does or does not establish (never, for example, "this call supplies no result" or "this remains unverified"), and no mention of exercises, simulations, assumptions or reference times. The application states the exercise rules and start time separately.
 - storyline.threatActor: create a criminal ransomware group with a name that is not any real group's, and a short threat-intelligence style profile of its motive, usual approach and how it pressures victims. Only the facilitator sees this.
 - storyline.background: 2-4 short items describing events and conditions in the days or weeks before the selected disruption/discovery reference, shared with every player: for example sector news, an industry advisory, an odd but unexplained event, workload or deadline pressure. Derive any weekday or date from that selected reference; never assume a fixed weekday. Do not restate the start time or company facts the players already have.
@@ -554,7 +640,7 @@ Storyline: the only text you write yourself. Make it realistic, specific and dif
 - No web or email addresses, phone numbers or payment addresses; refer to them generically, such as "a link in the note".
 Outside the storyline, no free prose or invented names: select the supported event/question/action/note keys. They are rendered by the application with profile names and status-labelled evidence. No endpoint-agent alert for the target, corrupt-backup assertion, known entry point, observed isolation or completed restoration is supported; use the no-agent-alert note only when the target has no confirmed monitored-by claim. Criteria keys must be selected expectedActions. No branches, auto-approval, confidence scores or participant access permissions.
 Objective coverage, checked before freeze: each decision position's criteria include that objective's decision action; the positions after the previous decision up to that decision evaluate at least one of its supporting actions; every supporting action is evaluated somewhere. ${JSON.stringify(objectiveActions)}
-Question/criterion meanings: ${JSON.stringify(actions)}
-Facilitator note meanings: ${JSON.stringify(notes)}
+Question, expected action and criterion meanings: ${JSON.stringify(plainActions)}
+Facilitator note meanings: ${JSON.stringify(plainNotes)}
 CONFIRMED PROFILE PACKET: ${JSON.stringify(packet)}`;
 }

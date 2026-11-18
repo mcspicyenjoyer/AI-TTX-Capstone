@@ -5,12 +5,12 @@ import type { IntakeView } from '../../src/contracts/intake.js';
 
 async function createDraft(page: Page) {
   await login(page, 'facilitator');
-  await page.getByRole('button', { name: 'Source intake', exact: true }).click();
+  await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
   await page
     .getByLabel('Organisation name', { exact: true })
     .fill('Synthetic intake demonstration');
   await page
-    .getByLabel("This organisation meets the prototype's data requirements.", { exact: true })
+    .getByLabel('This is an exercise organisation, not a real company profile.', { exact: true })
     .check();
   await page.getByRole('button', { name: 'Create draft', exact: true }).click();
   await expect(page.getByText('Revision 1', { exact: true })).toBeVisible();
@@ -22,7 +22,10 @@ async function upload(page: Page, kind: string, name: string, buffer: Buffer) {
     .getByLabel('Source file', { exact: true })
     .setInputFiles({ name, buffer, mimeType: 'application/octet-stream' });
   await page
-    .getByLabel("This source meets the prototype's data requirements.", { exact: true })
+    .getByLabel(
+      'This source contains exercise material only, not real company or personal information.',
+      { exact: true },
+    )
     .check();
   const imported = page.waitForResponse(
     (response) => response.url().endsWith('/sources') && response.request().method() === 'POST',
@@ -42,24 +45,24 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
   await expect(page.getByLabel('Source type', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Document type', { exact: true }).locator('option')).toHaveText([
     'Network diagram',
-    'BCP',
-    'BIA',
-    'DRP',
-    'Guided context',
+    'Business continuity plan',
+    'Business impact analysis',
+    'Disaster recovery plan',
+    'Answers about the organisation',
   ]);
-  await page.getByRole('tab', { name: 'Guided evidence', exact: true }).click();
+  await page.getByRole('tab', { name: 'Written account', exact: true }).click();
   await expect(page.getByLabel('Document type', { exact: true })).toHaveValue('setup');
   await page.getByRole('tab', { name: 'Document', exact: true }).click();
   const imported = await upload(page, 'network', 'Network.drawio', Buffer.from(diagram));
   expect(imported.draft.entities).toHaveLength(2);
   expect(imported.draft.claims[0]!.status).toBe('proposal');
-  await expect(page.getByRole('button', { name: 'Extract candidates' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Suggest items with AI' })).toBeDisabled();
   await upload(page, 'bcp', 'BCP.docx', Buffer.from(docxBase64, 'base64'));
   await expect(
     page.locator('.intake-source-row').filter({ hasText: 'Network.drawio' }),
   ).toContainText('Document type: Network diagram');
   await expect(page.locator('.intake-source-row').filter({ hasText: 'BCP.docx' })).toContainText(
-    'Document type: BCP',
+    'Document type: Business continuity plan',
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await fits(page);
@@ -68,46 +71,57 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
     fullPage: true,
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole('tab', { name: 'Entities (2)', exact: true }).click();
+  await page.getByRole('tab', { name: 'People and resources (2)', exact: true }).click();
   for (let n = 1; n <= 2; n++) {
-    await page.getByLabel(`Entity kind ${n}`, { exact: true }).selectOption('system');
-    await page.getByLabel(`Entity decision ${n}`, { exact: true }).selectOption('accepted');
+    await page.getByLabel(`Item type ${n}`, { exact: true }).selectOption('system');
+    await page.getByLabel(`Item review decision ${n}`, { exact: true }).selectOption('accepted');
   }
   await page.getByLabel('Evidence source', { exact: true }).selectOption({ label: 'BCP.docx' });
   await expect(page.locator('.intake-source-pane pre')).toContainText(
     'Proposed engineering RTO: 4 hours.',
   );
-  await page.getByRole('button', { name: 'Add entity', exact: true }).click();
-  await page.getByLabel('Entity name 3', { exact: true }).fill('Engineering service');
-  await page.getByLabel('Entity kind 3', { exact: true }).selectOption('service');
-  await page.getByLabel('Entity decision 3', { exact: true }).selectOption('accepted');
+  await page.getByRole('button', { name: 'Add a person or resource', exact: true }).click();
+  await page.getByLabel('Item name 3', { exact: true }).fill('Engineering service');
+  await page.getByLabel('Item type 3', { exact: true }).selectOption('service');
+  await page.getByLabel('Item review decision 3', { exact: true }).selectOption('accepted');
   await fits(page);
   await page.screenshot({ path: info.outputPath('intake-entities-desktop.png'), fullPage: true });
-  await page.getByRole('tab', { name: 'Claims (1)', exact: true }).click();
+  await page.getByRole('tab', { name: 'Statements (1)', exact: true }).click();
   await page.locator('.intake-claim summary').first().click();
-  await page.getByLabel('Claim decision 1', { exact: true }).selectOption('accepted');
-  await page.getByRole('button', { name: 'Add claim', exact: true }).click();
+  await page.getByLabel('Statement review decision 1', { exact: true }).selectOption('accepted');
+  await page.getByRole('button', { name: 'Add a statement', exact: true }).click();
   await page.locator('.intake-claim summary').nth(1).click();
   await page
-    .getByLabel('Claim subject 2', { exact: true })
+    .getByLabel('Statement subject 2', { exact: true })
     .selectOption({ label: 'Engineering service' });
-  await page.getByLabel('Claim property 2', { exact: true }).selectOption('rto-hours');
-  await page.getByLabel('Claim status 2', { exact: true }).selectOption('proposal');
-  await page.getByLabel('Claim value 2', { exact: true }).fill('4');
+  await page.getByLabel('Statement topic 2', { exact: true }).selectOption('rto-hours');
+  await page.getByLabel('Statement evidence status 2', { exact: true }).selectOption('proposal');
+  await expect(page.getByLabel('Statement value 2', { exact: true })).toHaveValue('');
+  await page.getByLabel('Statement topic 2', { exact: true }).selectOption('restore-tested');
+  await page.getByLabel('Statement evidence status 2', { exact: true }).selectOption('fact');
+  await expect(page.getByLabel('Statement value 2', { exact: true })).toHaveValue('');
+  await page.getByLabel('Statement value 2', { exact: true }).selectOption('false');
+  await expect(page.getByLabel('Statement value 2', { exact: true })).toHaveValue('false');
+  await page.getByLabel('Statement topic 2', { exact: true }).selectOption('rto-hours');
+  await page.getByLabel('Statement evidence status 2', { exact: true }).selectOption('proposal');
+  await page.getByLabel('Statement value 2', { exact: true }).fill('4');
   await page
-    .getByLabel('Claim explanation 2', { exact: true })
+    .getByLabel('Statement explanation 2', { exact: true })
     .fill('Proposed target from BCP; recovery capability remains unverified.');
-  await page.getByLabel('Claim decision 2', { exact: true }).selectOption('accepted');
+  await page.getByLabel('Statement review decision 2', { exact: true }).selectOption('accepted');
   await page
-    .getByLabel('Review rationale', { exact: true })
+    .getByLabel('Reason for these changes', { exact: true })
     .fill('Compared sources; retained the connector and RTO as proposals.');
   await page.getByRole('button', { name: 'Save review', exact: true }).click();
   await expect(page.getByText('Unsaved review', { exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Review', exact: true }).click();
   await page
-    .getByLabel('I reviewed the source evidence, proposals, assumptions and remaining gaps.', {
-      exact: true,
-    })
+    .getByLabel(
+      'I checked the sources and the remaining assumptions and gaps. Confirming a profile does not turn an estimate into a fact.',
+      {
+        exact: true,
+      },
+    )
     .check();
   await page.getByRole('button', { name: 'Confirm profile', exact: true }).click();
   await expect(page.getByText('Confirmed profile', { exact: true })).toBeVisible();
@@ -129,8 +143,8 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
   await page.getByRole('button', { name: 'Export confirmed profile' }).click();
   expect((await download).suggestedFilename()).toBe(`${imported.draft.id}.json`);
   await page.reload();
-  await page.getByRole('button', { name: 'Source intake', exact: true }).click();
-  await page.getByLabel('Intake draft', { exact: true }).selectOption(imported.draft.id);
+  await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
+  await page.getByLabel('Source review draft', { exact: true }).selectOption(imported.draft.id);
   await expect(page.getByText('Confirmed profile', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Review', exact: true }).click();
   await fits(page);
@@ -138,8 +152,8 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
   await page.setViewportSize({ width: 390, height: 844 });
   await fits(page);
   await page.screenshot({ path: info.outputPath('intake-review-mobile.png'), fullPage: true });
-  await page.getByRole('tab', { name: 'Entities (3)', exact: true }).click();
-  await expect(page.getByLabel('Entity name 1', { exact: true })).toBeDisabled();
+  await page.getByRole('tab', { name: 'People and resources (3)', exact: true }).click();
+  await expect(page.getByLabel('Item name 1', { exact: true })).toBeDisabled();
   await fits(page);
   await page.screenshot({ path: info.outputPath('intake-entities-mobile.png'), fullPage: true });
 });
@@ -148,7 +162,7 @@ test('a committed-but-lost create response is retried exactly once without dupli
   page,
 }) => {
   await login(page, 'facilitator');
-  await page.getByRole('button', { name: 'Source intake', exact: true }).click();
+  await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
   const bodies: string[] = [];
   await page.route('**/api/intakes', async (route) => {
     if (route.request().method() !== 'POST') {
@@ -164,12 +178,14 @@ test('a committed-but-lost create response is retried exactly once without dupli
   });
   await page.getByLabel('Organisation name', { exact: true }).fill('Lost response test');
   await page
-    .getByLabel("This organisation meets the prototype's data requirements.", { exact: true })
+    .getByLabel('This is an exercise organisation, not a real company profile.', { exact: true })
     .check();
   await page.getByRole('button', { name: 'Create draft', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Retry same request' })).toBeVisible();
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Source intake', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Organisation sources', exact: true }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Retry same request' }).click();
   await expect(page.getByText('Revision 1', { exact: true })).toBeVisible();
   expect(bodies).toHaveLength(2);
@@ -187,20 +203,22 @@ test('unsaved edits need explicit discard and participants cannot see or fetch p
   await fits(page);
   await page.screenshot({ path: info.outputPath('intake-source-mobile.png'), fullPage: true });
   const imported = await upload(page, 'network', 'Network.drawio', Buffer.from(diagram));
-  await page.getByRole('tab', { name: 'Entities (2)' }).click();
-  await page.getByLabel('Entity name 1', { exact: true }).fill('Unsaved name');
+  await page.getByRole('tab', { name: 'People and resources (2)' }).click();
+  await page.getByLabel('Item name 1', { exact: true }).fill('Unsaved name');
   page.once('dialog', (dialog) => dialog.dismiss());
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  await expect(page.getByLabel('Entity name 1', { exact: true })).toHaveValue('Unsaved name');
+  await expect(page.getByLabel('Item name 1', { exact: true })).toHaveValue('Unsaved name');
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Source intake', exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Organisation sources', exact: true }),
+  ).toHaveCount(0);
   const context = await browser.newContext({ baseURL });
   const participant = await context.newPage();
   try {
     await login(participant, 'participant');
     await expect(
-      participant.getByRole('button', { name: 'Source intake', exact: true }),
+      participant.getByRole('button', { name: 'Organisation sources', exact: true }),
     ).toHaveCount(0);
     const response = await participant.request.get(`/api/intakes/${imported.draft.id}`);
     expect(response.status()).toBe(403);

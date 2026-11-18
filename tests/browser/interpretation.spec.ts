@@ -20,11 +20,11 @@ test('facilitator reviews interpretations on a completed run without changing it
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     const panel = page
-      .getByRole('region', { name: 'Response interpretation', exact: true })
+      .getByRole('region', { name: 'Assessment of the team response', exact: true })
       .first();
-    await panel.getByRole('button', { name: 'Interpret response', exact: true }).click();
+    await panel.getByRole('button', { name: 'Ask AI to assess the response', exact: true }).click();
     await expect(
-      panel.getByText('Queued for the local interpretation worker.', { exact: true }),
+      panel.getByText('Waiting for the AI assessment to start.', { exact: true }),
     ).toBeVisible();
     const job = service.claim()!;
     expect(
@@ -36,28 +36,32 @@ test('facilitator reviews interpretations on a completed run without changing it
         outputTokens: 50,
       }).saved,
     ).toBe(true);
-    await page.getByRole('button', { name: 'Refresh interpretations', exact: true }).click();
-    await expect(panel.getByLabel('record-owner-and-review-time coverage')).toHaveValue('partial');
-    await panel
-      .getByLabel('Interpretation review rationale', { exact: true })
-      .fill('Reviewed against the team statement, not verified execution.');
-    await panel.getByRole('button', { name: 'Accept interpretation', exact: true }).click();
-    await expect(panel.locator('.badge')).toHaveText('accept');
-    await panel.getByLabel('record-owner-and-review-time coverage').selectOption('present');
-    await panel
-      .getByLabel('Interpretation review rationale', { exact: true })
-      .fill('Facilitator edit for this software test.');
-    await panel.getByRole('button', { name: 'Save edited interpretation', exact: true }).click();
-    await expect(panel.locator('.badge')).toHaveText('edit');
+    await page.getByRole('button', { name: 'Refresh assessments', exact: true }).click();
     await expect(
-      panel.getByRole('button', { name: 'Accept interpretation', exact: true }),
+      panel.getByLabel('Record who is responsible and when to check again: coverage'),
+    ).toHaveValue('partial');
+    await panel
+      .getByLabel('Reason for the assessment decision', { exact: true })
+      .fill('Reviewed against the team statement, not verified execution.');
+    await panel.getByRole('button', { name: 'Accept assessment', exact: true }).click();
+    await expect(panel.locator('.badge')).toHaveText('Accepted');
+    await panel
+      .getByLabel('Record who is responsible and when to check again: coverage')
+      .selectOption('present');
+    await panel
+      .getByLabel('Reason for the assessment decision', { exact: true })
+      .fill('Facilitator edit for this software test.');
+    await panel.getByRole('button', { name: 'Save edited assessment', exact: true }).click();
+    await expect(panel.locator('.badge')).toHaveText('Edited and saved');
+    await expect(
+      panel.getByRole('button', { name: 'Accept assessment', exact: true }),
     ).toBeDisabled();
     await panel
-      .getByLabel('Interpretation review rationale', { exact: true })
+      .getByLabel('Reason for the assessment decision', { exact: true })
       .fill('Reject this test proposal.');
-    await panel.getByRole('button', { name: 'Reject interpretation', exact: true }).click();
-    await expect(panel.locator('.badge')).toHaveText('reject');
-    await panel.getByRole('button', { name: 'Interpret response', exact: true }).click();
+    await panel.getByRole('button', { name: 'Reject assessment', exact: true }).click();
+    await expect(panel.locator('.badge')).toHaveText('Rejected');
+    await panel.getByRole('button', { name: 'Ask AI to assess the response', exact: true }).click();
     const failed = service.claim()!;
     service.complete({
       id: failed.id,
@@ -66,14 +70,14 @@ test('facilitator reviews interpretations on a completed run without changing it
       inputTokens: -1,
       outputTokens: -1,
     });
-    await page.getByRole('button', { name: 'Refresh interpretations', exact: true }).click();
+    await page.getByRole('button', { name: 'Refresh assessments', exact: true }).click();
     await expect(panel.getByText(/Interpretation failed/)).toBeVisible();
-    await panel.getByRole('button', { name: 'New manual interpretation', exact: true }).click();
+    await panel.getByRole('button', { name: 'Assess the response myself', exact: true }).click();
     await panel
-      .getByLabel('Interpretation review rationale', { exact: true })
+      .getByLabel('Reason for the assessment decision', { exact: true })
       .fill('Manual continuation despite provider failure.');
-    await panel.getByRole('button', { name: 'Record manual override', exact: true }).click();
-    await expect(panel.locator('.badge')).toHaveText('override');
+    await panel.getByRole('button', { name: 'Save my own assessment', exact: true }).click();
+    await expect(panel.locator('.badge')).toHaveText('Assessed by the facilitator');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 960 });
       await panel.scrollIntoViewIfNeeded();
@@ -85,23 +89,23 @@ test('facilitator reviews interpretations on a completed run without changing it
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
     await expect(
       page
-        .getByRole('region', { name: 'Response interpretation', exact: true })
+        .getByRole('region', { name: 'Assessment of the team response', exact: true })
         .first()
         .locator('.badge'),
-    ).toHaveText('override');
+    ).toHaveText('Assessed by the facilitator');
     expect(context.outcomes.review(context.actor, 'technical', context.runId)).toEqual(before);
     const playerContext = await browser.newContext({ baseURL });
     try {
       const participant = await playerContext.newPage();
       await login(participant, 'player-it');
       await expect(
-        participant.getByRole('heading', { name: 'Participant workspace', exact: true }),
+        participant.getByRole('heading', { name: 'Your exercise', exact: true }),
       ).toBeVisible();
       await participant
         .getByLabel('Exercise', { exact: true })
         .selectOption('technical/' + context.runId);
       await expect(
-        participant.getByRole('region', { name: 'Response interpretation', exact: true }),
+        participant.getByRole('region', { name: 'Assessment of the team response', exact: true }),
       ).toHaveCount(0);
       expect(
         (
@@ -143,8 +147,13 @@ test('a revised response disables the old interpretation review', async ({
     await login(page, 'facilitator');
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
-    const panel = page.getByRole('region', { name: 'Response interpretation', exact: true });
-    await expect(panel.getByLabel('record-owner-and-review-time coverage')).toBeEnabled();
+    const panel = page.getByRole('region', {
+      name: 'Assessment of the team response',
+      exact: true,
+    });
+    await expect(
+      panel.getByLabel('Record who is responsible and when to check again: coverage'),
+    ).toBeEnabled();
     context.outcomes.respond(context.player, 'technical', context.runId, {
       ...context.state(),
       releaseId: context.release.id,
@@ -153,9 +162,11 @@ test('a revised response disables the old interpretation review', async ({
       rationale: 'New evidence needed.',
       informationRequests: '',
     });
-    await page.getByRole('button', { name: 'Refresh interpretations', exact: true }).click();
-    await expect(panel.locator('.badge')).toHaveText('Stale');
-    await expect(panel.getByLabel('record-owner-and-review-time coverage')).toBeDisabled();
+    await page.getByRole('button', { name: 'Refresh assessments', exact: true }).click();
+    await expect(panel.locator('.badge')).toHaveText('Earlier response');
+    await expect(
+      panel.getByLabel('Record who is responsible and when to check again: coverage'),
+    ).toBeDisabled();
     expect(service.get(context.actor, context.runId, view.record.id).stale).toBe(true);
   } finally {
     store.close();

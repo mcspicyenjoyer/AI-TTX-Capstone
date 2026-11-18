@@ -67,7 +67,7 @@ export function useOutcomes(
       setError(
         error instanceof Error
           ? error.message
-          : 'The request outcome is unconfirmed. Retry the original request.',
+          : 'We could not confirm whether it was saved. Retry the same request.',
       );
       if (error instanceof ApiError && error.status < 500) {
         setPending(null);

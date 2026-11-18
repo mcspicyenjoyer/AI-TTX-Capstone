@@ -21,6 +21,7 @@ import {
   validateGeneratedPlan,
   generationPrompt,
   compileGeneratedPackage,
+  legacyReadingBody,
   objectiveCoverageProblems,
 } from '../src/server/generation-content.js';
 import {
@@ -162,8 +163,11 @@ test('preparation review invalidates every acceptance persists and rejects stale
     profileBefore,
   );
   assert.equal(view.preview!.briefing.gaps[0]!.disposition, 'exercise-assumption');
-  assert.match(view.preview!.briefing.gaps[0]!.description, /Synthetic draft BCP.*PROPOSAL/);
-  assert.match(view.preview!.roles[2]!.briefing, /UNKNOWN.*restore-tested/);
+  assert.match(
+    view.preview!.briefing.gaps[0]!.description,
+    /Synthetic draft BCP.*proposals are not approvals/,
+  );
+  assert.match(view.preview!.roles[2]!.briefing, /Not confirmed in the records: Restore test/);
   assert.ok(!view.preview!.injects[0]!.roleBodies![2]!.body.includes('IT_ONLY'));
   assert.ok(view.preview!.injects[0]!.groundingClaimIds!.includes('it'));
   view = acceptAll(view);
@@ -218,8 +222,8 @@ test('preparation corrects person assignments, resets acceptance and rejects inv
     ],
   );
   const briefing = (id: string) => view.preview!.roles.find((role) => role.id === id)!.briefing;
-  assert.match(briefing('business-leadership'), /^Represent: Imran\./);
-  assert.match(briefing('internal-it'), /^Represent: Ethan\./);
+  assert.match(briefing('business-leadership'), /^You represent Imran\./);
+  assert.match(briefing('internal-it'), /^You represent Ethan\./);
   // Duplicated, non-person, unknown and empty assignments are refused without a new revision.
   for (const personIds of [['nadia'], ['fs'], ['missing'], []]) {
     const input = preparationCommand(view);
@@ -242,7 +246,10 @@ test('preparation shared references do not disclose other role knowledge or futu
     assert.equal(response.statusCode, 200);
     const briefing = response.json();
     assert.match(briefing.references.join(' '), /SHARED_ROUTE/);
-    assert.match(briefing.references.join(' '), /EXERCISE ASSUMPTION.*PROPOSAL/);
+    assert.match(
+      briefing.references.join(' '),
+      /Use Synthetic draft BCP.*proposals are not approvals/,
+    );
     assert.doesNotMatch(
       briefing.references.join(' ') + briefing.common,
       /IT_ONLY|ENGINEERING_ONLY|LEADERSHIP_ONLY|restore-tested/,
@@ -256,7 +263,8 @@ test('preparation shared references do not disclose other role knowledge or futu
     assert.ok(response.body.includes(markers[index]!));
     for (const other of markers.filter((_, i) => i !== index))
       assert.ok(!response.body.includes(other));
-    if (player.actorId === 'player-it') assert.match(response.body, /UNKNOWN.*restore-tested/);
+    if (player.actorId === 'player-it')
+      assert.match(response.body, /Not confirmed in the records: Restore test/);
     else assert.doesNotMatch(response.body, /restore-tested/);
   }
 });
@@ -285,14 +293,20 @@ test('generation requires the exact current confirmation', () => {
   database((db) =>
     db.prepare('DELETE FROM confirmations WHERE profile_id=?').run(generationTarget.profileId),
   );
-  assert.throws(() => service.generate(actor, binding()), /current and confirmed/);
+  assert.throws(
+    () => service.generate(actor, binding()),
+    /confirm that the selected profile is still the current version/,
+  );
   store.saveConfirmation(
     generationTarget.profileId,
     generationTarget.profileRevisionId,
     'a'.repeat(64),
     actor,
   );
-  assert.throws(() => service.generate(actor, binding()), /current and confirmed/);
+  assert.throws(
+    () => service.generate(actor, binding()),
+    /confirm that the selected profile is still the current version/,
+  );
   database((db) => {
     db.prepare('UPDATE confirmations SET content_hash=? WHERE profile_id=?').run(
       generationTarget.profileHash,
@@ -304,7 +318,10 @@ test('generation requires the exact current confirmation', () => {
       generationTarget.profileId,
     );
   });
-  assert.throws(() => service.generate(actor, binding()), /current and confirmed/);
+  assert.throws(
+    () => service.generate(actor, binding()),
+    /confirm that the selected profile is still the current version/,
+  );
 });
 test('generation provider binding cannot substitute a different profile', () => {
   const plan = generationPlan();
@@ -373,9 +390,11 @@ test('generation rejects unknown claims and knowledge-state promotion', () => {
     { claimId: 'target', status: 'proposal' },
   ];
   const view = proposed(plan);
-  assert.match(view.preview!.injects[0]!.roleBodies![0]!.body, /UNKNOWN.*restore-tested/);
-  assert.match(view.preview!.injects[0]!.roleBodies![0]!.body, /CONFLICT.*rto-hours/);
-  assert.match(view.preview!.injects[0]!.roleBodies![0]!.body, /PROPOSAL.*rto-hours/);
+  const text = view.preview!.injects[0]!.roleBodies![0]!.body;
+  assert.match(text, /Not confirmed in the records: Restore test for TE-FS01/);
+  assert.match(text, /The records disagree: Recovery time target for Engineering service/);
+  assert.match(text, /The plan proposes: Target time to resume Engineering service: 4 hours/);
+  assert.doesNotMatch(text, /UNKNOWN \/|CONFLICT \/|PROPOSAL \/|restore-tested|rto-hours/);
 });
 test('generation bounded schema rejects agent alerts corrupt backups arbitrary prose and branches', () => {
   for (const event of ['agent-alert', 'backups-corrupt', 'successful-restoration']) {
@@ -554,18 +573,18 @@ test('generation threat library assesses applicability and refuses an inapplicab
     unmet(
       (p) => (p.environment!.claims.find((c) => c.id === 'dependency')!.status = 'proposal'),
     )[0]!,
-    /No business service depends/,
+    /Confirm which business service relies on the affected system/,
   );
   assert.match(
     unmet(
       (p) => (p.environment!.claims = p.environment!.claims.filter((c) => c.id !== 'fs-support')),
     )[0]!,
-    /two third parties/,
+    /two suppliers/,
   );
   for (const value of ['Monday morning', '2026-04-31T09:00+08:00'])
     assert.match(
       unmet((p) => (p.environment!.claims.find((c) => c.id === 'reference')!.value = value))[0]!,
-      /reference-time claim/,
+      /starting date and time with its time zone/,
     );
   // Eligibility covers every pathway, so a qualifying one after 30 others still applies.
   const crowded = structuredClone(generationProfile);
@@ -609,7 +628,7 @@ test('generation threat library assesses applicability and refuses an inapplicab
   const before = store.generation.list().length;
   assert.throws(
     () => refusing.generate(actor, { ...target, commandId: randomUUID() }),
-    /No threat-library family applies to the confirmed profile. No business service depends/,
+    /Confirm which business service relies on the affected system/,
   );
   assert.equal(store.generation.list().length, before);
 });
@@ -648,7 +667,7 @@ test('generation maps a second synthetic profile without Teralqen names through 
   const expectations = frozen.injects
     .flatMap((inject) => [...(inject.expectedActions ?? []), ...(inject.evaluationCriteria ?? [])])
     .join('\n');
-  assert(expectations.includes('documented standing authority'));
+  assert(expectations.includes('actions staff can take now from actions that need approval'));
   for (const policy of ['laptop', 'server approval', 'server-containment', 'drawing-release'])
     assert(!expectations.includes(policy), policy);
   const view = run.generator.get(run.actor, run.draftId);
@@ -693,7 +712,7 @@ test('generation maps a second synthetic profile without Teralqen names through 
 test('generation disabled queue and claim preserve manual review', () => {
   const view = proposed();
   const disabled = new GenerationService(store, generationTarget);
-  assert.throws(() => disabled.generate(actor, binding()), /disabled/);
+  assert.throws(() => disabled.generate(actor, binding()), /AI drafting is off/);
   assert.equal(disabled.claim(), null);
   assert.equal(disabled.context(actor).ready, false);
   assert.equal(
@@ -969,6 +988,139 @@ test('generation frozen content hash rejects a rehashed storage edit', async () 
     409,
   );
 });
+test('legacy inbox derives a reading copy only for the exact released role without changing quoted stories or records', async () => {
+  const plan = generationPlan();
+  const first = plan.positions[0]!;
+  const story = [
+    'Can anyone open the shared drawing?',
+    'FACT / Quoted note / description: keep this exact.',
+    "From the organisation's records:",
+    'The records disagree: this is still part of the message.',
+    'Discussion:',
+    'Please phone me back.',
+  ].join('\n');
+  first.artefacts![0]!.body = story;
+  first.messages.find((message) => message.roleId === 'engineering-projects')!.questions = [
+    'establish-scope',
+  ];
+  first.messages
+    .find((m) => m.roleId === 'engineering-projects')!
+    .evidence.push(
+      { claimId: 'dependency', status: 'fact' },
+      { claimId: 'restore', status: 'unknown' },
+    );
+  let view = proposed(plan);
+  // Only the test draft predates the wording field. Preparation, review, freeze and delivery
+  // use the same validation and revision checks as any other package.
+  delete view.draft.wordingVersion;
+  view.draft.revision++;
+  store.transaction(() => store.generation.save(view.draft, 'test-legacy-draft-before-review'));
+  view = service.get(actor, view.draft.id);
+  view = service.reviewPreparation(actor, view.draft.id, preparationCommand(view));
+  view = acceptAll(view);
+  const frozen = service.freeze(actor, view.draft.id, command(view));
+  const run = '/api/tracks/technical/runs/' + frozen.draft.runId;
+  const review = async (): Promise<Review> => (await query(run + '/review')).json();
+  const write = async (action: string, fields: object) => {
+    const result = await query(run + '/' + action, {
+      expectedRunRevision: (await review()).run.revision,
+      idempotencyKey: randomUUID(),
+      ...fields,
+    });
+    assert.equal(result.statusCode, 200, result.body);
+    return result.json();
+  };
+  const inbox = async (username: string) => {
+    const res = await query(run + '/inbox', undefined, username);
+    assert.equal(res.statusCode, 200, res.body);
+    return res.json() as { body: string; readingBody?: string }[];
+  };
+  const initial = await review();
+  await write('start', {
+    packageHash: initial.packageHash,
+    assignmentHash: initial.assignmentHash,
+    acknowledgeBriefing: true,
+    acknowledgeGaps: true,
+    acknowledgeSimulation: true,
+  });
+  const active = await review(),
+    inject = active.package.injects[0]!;
+  const approval = await write('approvals', {
+    packageHash: active.packageHash,
+    injectId: inject.id,
+    injectRevisionId: inject.revisionId,
+    contentHash: active.nextInject!.contentHash,
+    recipientIds: packagePlayers.map((p) => p.actorId),
+  });
+  for (const { actorId } of packagePlayers) assert.deepEqual(await inbox(actorId), []);
+  assert.equal((await query(run + '/inbox', undefined, 'no-such-login')).statusCode, 401);
+  assert.equal((await query(run + '/inbox')).statusCode, 403);
+  const released = await write('releases', { approvalId: approval.id });
+  const engineering = inject.roleBodies!.find((m) => m.roleId === 'engineering-projects')!.body;
+  for (const player of packagePlayers) {
+    const items = await inbox(player.actorId);
+    assert.equal(items.length, 1);
+    const [item] = items;
+    assert.equal(item!.body, inject.roleBodies!.find((m) => m.roleId === player.roleId)!.body);
+    assert.doesNotMatch(
+      JSON.stringify(items),
+      /STORY_2|ACTOR_ONLY|groundingClaimIds|facilitatorNotes|IT_ONLY|LEADERSHIP_ONLY/,
+    );
+    if (player.roleId !== 'engineering-projects') {
+      assert.equal(Object.hasOwn(item!, 'readingBody'), false);
+      assert.doesNotMatch(item!.body, /keep this exact|depends-on|restore-tested/);
+      continue;
+    }
+    assert.ok(item!.body.includes(' / depends-on:'));
+    assert.ok(item!.body.includes('UNKNOWN / TE-FS01 / restore-tested:'));
+    const reading = item!.readingBody;
+    assert.ok(reading);
+    assert.ok(reading.includes(story));
+    assert.ok(reading.includes('Engineering service depends on TE-FS01.'));
+    assert.ok(
+      reading.endsWith('What stopped working? What still works? What would confirm the cause?'),
+    );
+    assert.ok(reading.includes('Not confirmed in the records: Restore test for TE-FS01.'));
+    assert.doesNotMatch(reading, / \/ depends-on:|UNKNOWN \/ TE-FS01/);
+  }
+  assert.equal(
+    store.exercises
+      .releases(frozen.draft.runId!)[0]!
+      .deliveries!.find((d) => d.actorId === 'player-engineering')!.body,
+    engineering,
+  );
+  assert.equal(
+    legacyReadingBody(
+      frozen.draft,
+      generationProfile,
+      1,
+      'engineering-projects',
+      engineering + ' ',
+    ),
+    undefined,
+  );
+  assert.equal(
+    legacyReadingBody(frozen.draft, generationProfile, 1, 'internal-it', engineering),
+    undefined,
+  );
+  // A matching suffix alone is insufficient if any other part of the issued copy differs.
+  const db = new DatabaseSync(join(directory, 'ttx.sqlite'));
+  try {
+    const saved = store.exercises.releases(frozen.draft.runId!)[0]!;
+    const delivery = saved.deliveries!.find((d) => d.actorId === 'player-engineering')!;
+    delivery.body = 'Different issued story.\n' + delivery.body;
+    db.prepare('UPDATE inject_releases SET payload=? WHERE id=?').run(
+      JSON.stringify(saved),
+      released.id,
+    );
+    const [item] = await inbox('player-engineering');
+    assert.equal(item!.body, delivery.body);
+    assert.equal(Object.hasOwn(item!, 'readingBody'), false);
+  } finally {
+    db.close();
+  }
+});
+
 test('generation five positions deliver only each role body and retain the existing response closure loop', async () => {
   const accepted = acceptAll(proposed());
   const frozen = service.freeze(actor, accepted.draft.id, command(accepted));
@@ -1115,7 +1267,7 @@ test('generation storyline gives the attacker to the facilitator, background to 
   )!.body;
   assert.match(
     engineering,
-    /no endpoint-agent alert is supplied\.\n\nChat message from Project team chat: Story update 1\nSTORY_1: test in-story message\.\n\n/,
+    /The cause is not yet known\.\n\nChat message from Project team chat: Story update 1\nSTORY_1: test in-story message\.\n\nFrom the organisation's records:/,
   );
 });
 test('generation renders packages made before the storyline exactly as before', () => {
@@ -1124,6 +1276,11 @@ test('generation renders packages made before the storyline exactly as before', 
   assert.ok(!legacy.briefing.common.includes('Background:'));
   assert.ok(!legacy.injects[0]!.facilitatorNotes.includes('Threat actor'));
   const current = compiled(generationPlan());
+  // Byte-for-byte fingerprint from the pre-plain-language compiler, including its story.
+  assert.equal(
+    contentHash(JSON.stringify(current)),
+    'a78cf5659d24ce56bbef5a8ddbb762c16898b42d2b40fcc4088d58c30408c7e7',
+  );
   assert.equal(current.scenario!.split('\n\nThreat actor:')[0], legacy.scenario);
   for (const [index, inject] of current.injects.entries())
     for (const [roleIndex, body] of inject.roleBodies!.entries())

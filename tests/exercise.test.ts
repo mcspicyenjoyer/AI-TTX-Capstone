@@ -969,5 +969,9 @@ test('next inject cannot be approved or released while the previous position is 
     recipientIds: ['demo-participant'],
   });
   assert.equal(early.statusCode, 409, `inject 2 approved before inject 1 closed: ${early.body}`);
+  assert.match(
+    early.json().error.message,
+    /Close the current update before you approve the next one/,
+  );
   assert.equal((await query(`${path}/inbox`, undefined, 'participant')).json().length, 1);
 });

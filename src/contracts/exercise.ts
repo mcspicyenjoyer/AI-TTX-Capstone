@@ -234,6 +234,8 @@ export const InboxSchema = Type.Array(
         'body',
         'releasedAt',
       ]).properties,
+      // Optional reading copy of this recipient's already-released update. Never evidence.
+      readingBody: Type.Optional(text(9000)),
       images: Type.Optional(Type.Array(DeliveredImageSchema, { maxItems: 2 })),
     },
     strict,

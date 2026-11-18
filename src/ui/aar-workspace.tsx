@@ -17,13 +17,15 @@ import { date } from './exercise-format.js';
 import { useCanLeave, useUnsavedGuard } from './unsaved-guard.js';
 import { Citation } from './record-citation.js';
 
+import { recordFieldLabel, recordTitles, draftStatus, reviewDecision } from './record-language.js';
+
 const categoryLabels: Record<AarFinding['category'], string> = {
   'team-decision': 'Team decisions',
   'facilitator-observation': 'Facilitator observations',
-  'reviewed-analysis': 'Reviewed post-exercise analysis',
-  'profile-gap': 'Pre-existing profile gaps',
-  'exercise-gap': 'Exercise-surfaced evidence gaps',
-  'origin-not-established': 'Gap origin not established',
+  'reviewed-analysis': 'Reviewed analysis of a team response',
+  'profile-gap': 'Questions already open in the organisation records',
+  'exercise-gap': 'Information missing from the exercise materials',
+  'origin-not-established': 'Not enough information to say why this was missing',
 };
 function Finding({
   value,
@@ -86,8 +88,8 @@ function Finding({
                   >
                     {snapshot.report.records.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.position ? `Inject ${r.position} / ` : ''}
-                        {r.kind} / {r.id}
+                        {r.position ? `Update ${r.position} / ` : ''}
+                        {recordTitles[r.kind]} / {r.id}
                       </option>
                     ))}
                   </select>
@@ -107,13 +109,13 @@ function Finding({
                   >
                     {record?.fields.map((f) => (
                       <option key={f.label} value={f.label}>
-                        {f.label}
+                        {recordFieldLabel(f.label)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <details>
-                  <summary>Captured field</summary>
+                  <summary>Original record text</summary>
                   <p className="aar-quote">
                     {record?.fields.find((f) => f.label === evidence.field)?.value}
                   </p>
@@ -150,7 +152,7 @@ function Finding({
               <>
                 <blockquote className="aar-quote">{evidence.quote}</blockquote>
                 <p className="muted">
-                  {evidence.field} <Citation id={evidence.recordId} />
+                  {recordFieldLabel(evidence.field)} <Citation id={evidence.recordId} />
                 </p>
               </>
             )}
@@ -237,7 +239,9 @@ function AarReview({
       <h3>After-action review</h3>
       <p>
         <strong>
-          {record.review ? 'Facilitator-reviewed: ' + record.review.decision : 'Unreviewed draft'}
+          {record.review
+            ? 'Facilitator review: ' + reviewDecision[record.review.decision]
+            : 'Unreviewed draft'}
         </strong>{' '}
         / Discussion only
       </p>
@@ -254,8 +258,8 @@ function AarReview({
       </p>
       {record.review && <p>Review note: {record.review.notes}</p>}
       <p>
-        Quoted team statements, facilitator observations and reviewed analysis are not evidence of
-        executed actions or successful recovery. <Citation id={snapshot.report.id} />
+        This review records what people discussed. It does not show that anyone took action or
+        restored a service. <Citation id={snapshot.report.id} />
       </p>
       <fieldset className="aar-editor" disabled={disabled}>
         <legend>Objective review</legend>
@@ -266,7 +270,10 @@ function AarReview({
           </button>
         </div>
         {output.objectives.map((objective, oi) => (
-          <section key={objective.objectiveId} aria-label={'AAR ' + objective.objectiveId}>
+          <section
+            key={objective.objectiveId}
+            aria-label={'Review: ' + snapshot.report.objectives[oi]!.text}
+          >
             <h3>
               {snapshot.report.objectives[oi]!.text} <Citation id={snapshot.report.packageId} />
             </h3>
@@ -378,7 +385,7 @@ function AarReview({
                     </td>
                     <td>
                       {editing
-                        ? findings.map((f) => (
+                        ? findings.map((f, fi) => (
                             <label key={f.id}>
                               <input
                                 type="checkbox"
@@ -399,7 +406,7 @@ function AarReview({
                                   })
                                 }
                               />
-                              {f.id}
+                              Finding {fi + 1}: {f.evidence[0]?.quote}
                             </label>
                           ))
                         : [
@@ -518,10 +525,16 @@ function AarReview({
             </button>
           )}
         </section>
+        {!record.proposal && (
+          <p>
+            Submitting this manual review records your decision as facilitator. It is not a
+            draft-only save.
+          </p>
+        )}
         <label>
-          Review rationale
+          Reason for your decision
           <textarea
-            aria-label="AAR review rationale"
+            aria-label="Reason for your report decision"
             rows={2}
             maxLength={1500}
             value={notes}
@@ -535,18 +548,18 @@ function AarReview({
             onClick={() => review('accept')}
           >
             <Check size={16} />
-            Accept AAR
+            Accept report
           </button>
           <button
             disabled={!notes.trim() || missingDueDate || (!changed && !!record.proposal)}
             onClick={() => review(record.proposal ? 'edit' : 'override')}
           >
             <Save size={16} />
-            {record.proposal ? 'Save AAR edits' : 'Save manual AAR'}
+            {record.proposal ? 'Submit edited review' : 'Submit facilitator review'}
           </button>
           <button disabled={!notes.trim()} onClick={() => review('reject')}>
             <X size={16} />
-            Reject AAR
+            Reject report
           </button>
         </div>
       </fieldset>
@@ -589,7 +602,7 @@ export function AarWorkspace({
         setList(null);
         if (cause.status === 401) onSessionExpired();
       }
-      setError(cause instanceof Error ? cause.message : 'AAR unavailable.');
+      setError(cause instanceof Error ? cause.message : 'The report could not be loaded.');
     }
   }
   async function perform(command: NonNullable<typeof pending>) {
@@ -606,7 +619,11 @@ export function AarWorkspace({
         if (cause.status === 401) onSessionExpired();
         if (cause.status < 500) setPending(null);
       }
-      setError(cause instanceof Error ? cause.message : 'Request outcome unconfirmed.');
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'We could not confirm whether your request was saved.',
+      );
     } finally {
       setBusy(false);
     }
@@ -630,14 +647,17 @@ export function AarWorkspace({
   const records = list?.records.filter((v) => v.record.snapshotId === snapshot.report.id) ?? [];
   const view = records.find((v) => v.record.id === selected) ?? records.at(-1);
   return (
-    <section className="aar-workspace" aria-label="AAR workspace">
+    <section className="aar-workspace" aria-label="After-action review workspace">
       <h2>After-action review</h2>
-      <p className="report-hash">
-        Snapshot {snapshot.report.id} / SHA-256 {snapshot.hash}
-      </p>
+      <details>
+        <summary>Saved record details</summary>
+        <p className="report-hash">
+          Record: {snapshot.report.id} / SHA-256: {snapshot.hash}
+        </p>
+      </details>
       <p>
-        {list?.remainingCalls ?? 'Unknown'} of 3 AI attempts remaining. AI drafts leave owners
-        blank; assign owners and due dates when you review.
+        AI drafts remaining: {list?.remainingCalls ?? 'unknown'} of 3. The facilitator can assign
+        actions and due dates during review.
       </p>
       <div className="run-actions">
         <button
@@ -648,7 +668,7 @@ export function AarWorkspace({
           }
         >
           <Sparkles size={17} />
-          Draft AAR
+          Draft report with AI
         </button>
         <button
           disabled={locked}
@@ -661,11 +681,11 @@ export function AarWorkspace({
           }
         >
           <Plus size={17} />
-          New manual AAR
+          Write report yourself
         </button>
         <button
           className="icon-button"
-          title="Refresh AAR"
+          title="Refresh reports"
           disabled={locked}
           onClick={() => {
             if (canLeave()) void reload();
@@ -676,7 +696,7 @@ export function AarWorkspace({
         {pending && (
           <button disabled={disabled || busy} onClick={() => void perform(pending)}>
             <RefreshCw size={17} />
-            Retry same AAR request
+            Retry the same report request
           </button>
         )}
       </div>
@@ -687,9 +707,9 @@ export function AarWorkspace({
       )}
       {!!records.length && (
         <label>
-          AAR draft
+          Report draft
           <select
-            aria-label="AAR draft"
+            aria-label="Report draft"
             value={view?.record.id ?? ''}
             disabled={locked}
             onChange={(e) => {
@@ -698,7 +718,7 @@ export function AarWorkspace({
           >
             {records.map((v, i) => (
               <option key={v.record.id} value={v.record.id}>
-                {i + 1}. {v.record.status} / {date(v.record.createdAt)}
+                {i + 1}. {draftStatus[v.record.status]} / {date(v.record.createdAt)}
               </option>
             ))}
           </select>
@@ -706,10 +726,16 @@ export function AarWorkspace({
       )}
       {view && (
         <>
-          <p>
-            Status: {view.record.status} / Input tokens: {view.record.inputTokens ?? 'unknown'} /
-            Output tokens: {view.record.outputTokens ?? 'unknown'}
-          </p>
+          <p>Status: {draftStatus[view.record.status]}</p>
+          {(view.record.inputTokens !== null || view.record.outputTokens !== null) && (
+            <details>
+              <summary>AI usage details</summary>
+              <p>
+                Input tokens: {view.record.inputTokens ?? 'unknown'} / Output tokens:{' '}
+                {view.record.outputTokens ?? 'unknown'}
+              </p>
+            </details>
+          )}
           {view.record.error && <p role="status">{view.record.error}</p>}
           {!['queued', 'running'].includes(view.record.status) && (
             <AarReview

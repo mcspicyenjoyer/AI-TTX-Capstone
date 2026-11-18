@@ -12,7 +12,9 @@ FormatRegistry.Set(
 export function readResponse<T extends TSchema>(schema: T, value: unknown): Static<T> {
   // Interpreted validation preserves strict CSP without runtime code generation.
   if (!Value.Check(schema, value))
-    throw new Error('The server returned an unexpected response. Nothing has been assumed saved.');
+    throw new Error(
+      'The app could not read the reply from the server. Reload to check whether your change was saved.',
+    );
   return value;
 }
 

@@ -17,6 +17,13 @@ export const eventKinds = [
   'recovery-evidence-request',
   'restoration-decision-request',
 ] as const;
+export const updateTitles = {
+  'files-unavailable': 'Shared files will not open',
+  'scope-request': 'What needs to be disconnected?',
+  'continuity-request': 'What work can continue?',
+  'recovery-evidence-request': 'Can we trust the backup?',
+  'restoration-decision-request': 'Is it time to restart?',
+} satisfies Record<(typeof eventKinds)[number], string>;
 export const actionKinds = [
   'establish-scope',
   'preserve-evidence',
@@ -202,6 +209,8 @@ export const GeneratedPlanOutputSchema = Type.Object(
 export const PackageDraftSchema = Type.Object(
   {
     id: IdSchema,
+    // Absent on older drafts: their exact approved wording must not change on upgrade.
+    wordingVersion: Type.Optional(Type.Literal('plain-1')),
     ownerId: IdSchema,
     revision: Type.Integer({ minimum: 1 }),
     target: PackageTargetSchema,

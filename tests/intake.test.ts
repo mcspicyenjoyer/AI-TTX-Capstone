@@ -346,11 +346,11 @@ test('confirmation refuses contradictory accepted values unless a conflict claim
   view = service.review(actor, view.draft.id, base);
   assert.match(
     view.questions[0]!,
-    /^Engineering service rto-hours: accepted values 4 and 8 disagree/,
+    /^Engineering service: Recovery time target\. The entries disagree: 4 hours and 8 hours/,
   );
   const confirm = () =>
     service.confirm(actor, view.draft.id, { ...command(view), acknowledgeUncertainties: true });
-  assert.throws(confirm, /accepted values 4 and 8 disagree/);
+  assert.throws(confirm, /entries disagree: 4 hours and 8 hours/);
   const tested = claim('tested', server.id, 'restore-tested', 'fact', true);
   const untested = claim('untested', server.id, 'restore-tested', 'unknown', null);
   view = service.review(actor, view.draft.id, {
@@ -364,7 +364,10 @@ test('confirmation refuses contradictory accepted values unless a conflict claim
       untested,
     ],
   });
-  assert.throws(confirm, /File server restore-tested: accepted as both a fact and unknown/);
+  assert.throws(
+    confirm,
+    /File server: Restore test\. One entry says this is known\. Another says it is unknown/,
+  );
   view = service.review(actor, view.draft.id, {
     ...base,
     ...command(view),

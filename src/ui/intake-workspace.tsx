@@ -65,6 +65,30 @@ const numeric = new Set([
 const booleans = new Set(['mfa', 'backup-isolation', 'restore-tested']);
 const predicates = ClaimSchema.properties.predicate.anyOf.map((item) => item.const);
 
+function reviewQuestion(question: string): string {
+  if (
+    question ===
+    'What are the proposed service RTO/RPO targets, and what evidence supports feasibility?'
+  )
+    return 'How quickly should work restart, how much recent work could be lost, and what suggests these targets are achievable?';
+  if (
+    question === 'Which business services must continue, and what is each minimum service outcome?'
+  )
+    return 'Which activities must continue, and what is the minimum the team needs to be able to do?';
+  if (
+    question ===
+    'Which third parties support the services, and what authority or service limits apply?'
+  )
+    return 'Which outside providers help, and what can they do without asking for approval?';
+  const matched =
+    /^(.*): what evidence establishes (rto-hours|rpo-hours|recovery-priority|depends-on), or why should it remain unresolved\?$/.exec(
+      question,
+    );
+  if (matched)
+    return `${matched[1]}: what do the sources say about ${optionLabel(matched[2]!).toLowerCase()}? Leave this open if they do not say.`;
+  return question;
+}
+
 export function IntakeWorkspace({
   onSessionExpired,
   onGuardChange,
@@ -166,7 +190,7 @@ export function IntakeWorkspace({
   }
   async function load(id: string) {
     if (pending || busy || reading) return;
-    if (dirty && !window.confirm('Discard unsaved intake changes?')) return;
+    if (dirty && !window.confirm('Discard your unsaved changes to the source review?')) return;
     setBusy(true);
     setError('');
     setPublished(null);
@@ -198,8 +222,8 @@ export function IntakeWorkspace({
         accept(result);
         setNotice(
           result.extractionJob?.status === 'queued'
-            ? 'Extraction queued. Nothing is accepted automatically.'
-            : 'Intake draft saved.',
+            ? 'AI suggestions requested. You decide what to keep.'
+            : 'Source review draft saved.',
         );
       }
       setPending(null);
@@ -363,7 +387,7 @@ export function IntakeWorkspace({
       <div className="page-heading">
         <div>
           <p className="eyebrow">PREPARATION</p>
-          <h1>Source intake</h1>
+          <h1>Organisation sources</h1>
         </div>
       </div>
       {error && (
@@ -389,9 +413,9 @@ export function IntakeWorkspace({
       )}
       <div className="intake-picker">
         <label>
-          Intake draft
+          Source review draft
           <select
-            aria-label="Intake draft"
+            aria-label="Source review draft"
             value={view?.draft.id ?? ''}
             disabled={busy || !!pending}
             onChange={(event) => void load(event.target.value)}
@@ -409,8 +433,8 @@ export function IntakeWorkspace({
         </label>
         <button
           className="icon-button"
-          title="Refresh intake draft"
-          aria-label="Refresh intake draft"
+          title="Refresh source review draft"
+          aria-label="Refresh source review draft"
           disabled={!view || busy || !!pending}
           onClick={() => void load(view!.draft.id)}
         >
@@ -418,7 +442,7 @@ export function IntakeWorkspace({
         </button>
       </div>
       <details className="intake-create" open={!view}>
-        <summary>New intake draft</summary>
+        <summary>New source review draft</summary>
         <form
           className="intake-create-form"
           onSubmit={(event) => {
@@ -441,7 +465,7 @@ export function IntakeWorkspace({
           </label>
           <label className="acknowledgement">
             <input type="checkbox" required />
-            This organisation meets the prototype's data requirements.
+            This is an exercise organisation, not a real company profile.
           </label>
           <button className="secondary" disabled={busy || reading || dirty || !!pending}>
             <Plus size={16} />
@@ -458,7 +482,7 @@ export function IntakeWorkspace({
             </span>
             {dirty && <span className="badge pending">Unsaved review</span>}
           </div>
-          <div className="page-tabs" role="tablist" aria-label="Intake views">
+          <div className="page-tabs" role="tablist" aria-label="Source review views">
             {(['sources', 'entities', 'claims', 'review'] as const).map((name) => (
               <button
                 key={name}
@@ -470,9 +494,9 @@ export function IntakeWorkspace({
                 {name === 'sources'
                   ? `Sources (${edit.sources.length})`
                   : name === 'entities'
-                    ? `Entities (${edit.entities.length})`
+                    ? `People and resources (${edit.entities.length})`
                     : name === 'claims'
-                      ? `Claims (${edit.claims.length})`
+                      ? `Statements (${edit.claims.length})`
                       : 'Review'}
               </button>
             ))}
@@ -507,7 +531,7 @@ export function IntakeWorkspace({
                             setSourceKind('setup');
                           }}
                         >
-                          Guided evidence
+                          Written account
                         </button>
                       </div>
                       <label>
@@ -549,13 +573,14 @@ export function IntakeWorkspace({
                         </label>
                       ) : (
                         <label>
-                          Attributed source statement
+                          What was reported, and by whom?
                           <textarea name="guided" required maxLength={20000} rows={6} />
                         </label>
                       )}
                       <label className="acknowledgement">
                         <input type="checkbox" required />
-                        This source meets the prototype's data requirements.
+                        This source contains exercise material only, not real company or personal
+                        information.
                       </label>
                       <button className="primary" type="submit">
                         {busy ? (
@@ -572,9 +597,16 @@ export function IntakeWorkspace({
                       <strong>{sourceTitle(item.title)}</strong>
                       <span>Document type: {documentTypeLabel(item.kind)}</span>
                       <span>
-                        {item.version} / {item.format} / {item.units.length} passages
+                        Version {item.version} / {item.units.length} source passages
                       </span>
-                      <code title={item.contentHash}>{item.contentHash.slice(0, 16)}</code>
+                      <details>
+                        <summary>File details</summary>
+                        <p>Format: {item.format}</p>
+                        <p>
+                          Digital fingerprint of this file:{' '}
+                          <code style={{ overflowWrap: 'anywhere' }}>{item.contentHash}</code>
+                        </p>
+                      </details>
                     </div>
                   ))}
                   <div className="run-actions">
@@ -589,25 +621,25 @@ export function IntakeWorkspace({
                       }
                       title={
                         view.extractionAvailable
-                          ? 'Request candidate extraction'
-                          : 'No live extraction provider connected'
+                          ? 'Ask AI to suggest items from the sources'
+                          : 'AI is offline. You can still review the sources yourself.'
                       }
                       onClick={() => {
                         if (
                           window.confirm(
-                            `Send all ${edit.sources.length} sources to Codex using your ChatGPT subscription allowance? AI candidates require human review.`,
+                            `Send all ${edit.sources.length} sources to Codex using your ChatGPT subscription allowance? You must check each suggestion before it can be used.`,
                           )
                         )
                           void send(command('extract'));
                       }}
                     >
                       <Sparkles size={16} />
-                      Extract candidates
+                      Suggest items with AI
                     </button>
                     <span className="muted">
                       {view.extractionAvailable
-                        ? 'ChatGPT subscription worker connected'
-                        : 'AI unavailable / manual review active'}
+                        ? 'AI available through your ChatGPT subscription'
+                        : 'AI is offline. Manual review is still available.'}
                     </span>
                   </div>
                   {view.extractionJob && (
@@ -616,14 +648,15 @@ export function IntakeWorkspace({
                         {['queued', 'running'].includes(view.extractionJob.status) && (
                           <LoaderCircle size={16} />
                         )}{' '}
-                        Extraction {view.extractionJob.status}
+                        AI suggestions: {optionLabel(view.extractionJob.status)}
                       </strong>
                       <span>{view.extractionJob.message}</span>
-                      <span className="muted">
+                      <details className="muted">
+                        <summary>AI request details</summary>
                         Source revision {view.extractionJob.requestedRevision} /{' '}
                         {view.extractionJob.inputTokens ?? 'unavailable'} input tokens /{' '}
                         {view.extractionJob.outputTokens ?? 'unavailable'} output tokens
-                      </span>
+                      </details>
                     </div>
                   )}
                 </>
@@ -647,15 +680,15 @@ export function IntakeWorkspace({
                       }
                     >
                       <Plus size={16} />
-                      Add entity
+                      Add a person or resource
                     </button>
                   </div>
                   {edit.entities.map((entity, index) => (
                     <div className="intake-entity" key={entity.id}>
                       <label>
-                        Entity name
+                        Item name
                         <input
-                          aria-label={`Entity name ${index + 1}`}
+                          aria-label={`Item name ${index + 1}`}
                           maxLength={160}
                           value={entity.name}
                           disabled={locked}
@@ -667,9 +700,9 @@ export function IntakeWorkspace({
                         />
                       </label>
                       <label>
-                        Kind
+                        Type of item
                         <select
-                          aria-label={`Entity kind ${index + 1}`}
+                          aria-label={`Item type ${index + 1}`}
                           value={entity.kind}
                           disabled={locked}
                           onChange={(event) =>
@@ -689,7 +722,7 @@ export function IntakeWorkspace({
                       <label>
                         Decision
                         <select
-                          aria-label={`Entity decision ${index + 1}`}
+                          aria-label={`Item review decision ${index + 1}`}
                           value={entity.review}
                           disabled={locked}
                           onChange={(event) =>
@@ -710,7 +743,7 @@ export function IntakeWorkspace({
                       <button
                         className="icon-button"
                         title="Add selected evidence"
-                        aria-label={`Add evidence to entity ${index + 1}`}
+                        aria-label={`Add evidence to item ${index + 1}`}
                         disabled={locked || !unit || entity.evidence.length >= 10}
                         onClick={() =>
                           update((draft) => {
@@ -747,21 +780,21 @@ export function IntakeWorkspace({
                       }
                     >
                       <Plus size={16} />
-                      Add claim
+                      Add a statement
                     </button>
                   </div>
                   {edit.claims.map((claim, index) => (
                     <details className="intake-claim" key={claim.id}>
                       <summary>
                         {edit.entities.find((item) => item.id === claim.subjectId)?.name} /{' '}
-                        {claim.predicate}
+                        {optionLabel(claim.predicate)}
                         <span className="badge pending">{labels[claim.review]}</span>
                       </summary>
                       <fieldset className="intake-form" disabled={locked}>
                         <label>
-                          Subject
+                          Who or what is this about?
                           <select
-                            aria-label={`Claim subject ${index + 1}`}
+                            aria-label={`Statement subject ${index + 1}`}
                             value={claim.subjectId}
                             onChange={(event) =>
                               update((draft) => {
@@ -777,9 +810,9 @@ export function IntakeWorkspace({
                           </select>
                         </label>
                         <label>
-                          Property
+                          What does this describe?
                           <select
-                            aria-label={`Claim property ${index + 1}`}
+                            aria-label={`Statement topic ${index + 1}`}
                             value={claim.predicate}
                             onChange={(event) =>
                               update((draft) => {
@@ -799,24 +832,16 @@ export function IntakeWorkspace({
                           </select>
                         </label>
                         <label>
-                          Knowledge status
+                          What do the sources support?
                           <select
-                            aria-label={`Claim status ${index + 1}`}
+                            aria-label={`Statement evidence status ${index + 1}`}
                             value={claim.status}
                             onChange={(event) =>
                               update((draft) => {
                                 const c = draft.claims[index]!;
                                 c.status = event.target.value as typeof c.status;
                                 c.objectId = null;
-                                c.value =
-                                  ['unknown', 'conflict'].includes(c.status) ||
-                                  relations.has(c.predicate)
-                                    ? null
-                                    : numeric.has(c.predicate)
-                                      ? 0
-                                      : booleans.has(c.predicate)
-                                        ? false
-                                        : '';
+                                c.value = null;
                               })
                             }
                           >
@@ -830,9 +855,9 @@ export function IntakeWorkspace({
                         {!['unknown', 'conflict'].includes(claim.status) &&
                           (relations.has(claim.predicate) ? (
                             <label>
-                              Related entity
+                              Related person or resource
                               <select
-                                aria-label={`Claim target ${index + 1}`}
+                                aria-label={`Statement related item ${index + 1}`}
                                 value={claim.objectId ?? ''}
                                 onChange={(event) =>
                                   update((draft) => {
@@ -840,7 +865,7 @@ export function IntakeWorkspace({
                                   })
                                 }
                               >
-                                <option value="">Choose entity</option>
+                                <option value="">Choose a person or resource</option>
                                 {edit.entities.map((entity) => (
                                   <option key={entity.id} value={entity.id}>
                                     {entity.name}
@@ -849,24 +874,29 @@ export function IntakeWorkspace({
                               </select>
                             </label>
                           ) : booleans.has(claim.predicate) ? (
-                            <label className="acknowledgement">
-                              <input
-                                type="checkbox"
-                                aria-label={`Claim value ${index + 1}`}
-                                checked={claim.value === true}
+                            <label>
+                              Answer recorded in the statement
+                              <select
+                                aria-label={`Statement value ${index + 1}`}
+                                value={typeof claim.value === 'boolean' ? String(claim.value) : ''}
                                 onChange={(event) =>
                                   update((draft) => {
-                                    draft.claims[index]!.value = event.target.checked;
+                                    const answer = event.target.value;
+                                    draft.claims[index]!.value =
+                                      answer === '' ? null : answer === 'true';
                                   })
                                 }
-                              />
-                              Established in source
+                              >
+                                <option value="">Choose an answer</option>
+                                <option value="true">Yes</option>
+                                <option value="false">No</option>
+                              </select>
                             </label>
                           ) : (
                             <label>
                               Value
                               <input
-                                aria-label={`Claim value ${index + 1}`}
+                                aria-label={`Statement value ${index + 1}`}
                                 type={numeric.has(claim.predicate) ? 'number' : 'text'}
                                 min={0}
                                 max={1000000}
@@ -888,7 +918,7 @@ export function IntakeWorkspace({
                         <label>
                           Explanation
                           <textarea
-                            aria-label={`Claim explanation ${index + 1}`}
+                            aria-label={`Statement explanation ${index + 1}`}
                             maxLength={1000}
                             value={claim.explanation}
                             onChange={(event) =>
@@ -901,7 +931,7 @@ export function IntakeWorkspace({
                         <label>
                           Decision
                           <select
-                            aria-label={`Claim decision ${index + 1}`}
+                            aria-label={`Statement review decision ${index + 1}`}
                             value={claim.review}
                             onChange={(event) =>
                               update((draft) => {
@@ -939,7 +969,7 @@ export function IntakeWorkspace({
                             <button
                               className="icon-button"
                               title="Remove evidence reference"
-                              aria-label={`Remove evidence ${n + 1} from claim ${index + 1}`}
+                              aria-label={`Remove evidence ${n + 1} from statement ${index + 1}`}
                               disabled={locked}
                               onClick={() =>
                                 update((draft) => {
@@ -958,7 +988,7 @@ export function IntakeWorkspace({
               )}
               {tab === 'review' && (
                 <>
-                  <h3>Outstanding context</h3>
+                  <h3>Questions still to resolve</h3>
                   <label>
                     Organisation name
                     <input
@@ -974,13 +1004,14 @@ export function IntakeWorkspace({
                   </label>
                   <ul className="run-references">
                     {view.questions.map((question) => (
-                      <li key={question}>{question}</li>
+                      <li key={question}>{reviewQuestion(question)}</li>
                     ))}
                   </ul>
                   <p>
-                    {edit.entities.filter((item) => item.review === 'accepted').length} accepted
-                    entities / {edit.claims.filter((item) => item.review === 'accepted').length}{' '}
-                    accepted claims /{' '}
+                    {edit.entities.filter((item) => item.review === 'accepted').length} people or
+                    resources kept /{' '}
+                    {edit.claims.filter((item) => item.review === 'accepted').length} statements
+                    kept /{' '}
                     {
                       [...edit.entities, ...edit.claims].filter((item) => item.review === 'pending')
                         .length
@@ -996,7 +1027,8 @@ export function IntakeWorkspace({
                           disabled={locked || dirty}
                           onChange={(event) => setAcknowledged(event.target.checked)}
                         />
-                        I reviewed the source evidence, proposals, assumptions and remaining gaps.
+                        I checked the sources and the remaining assumptions and gaps. Confirming a
+                        profile does not turn an estimate into a fact.
                       </label>
                       <div className="run-actions">
                         <button
@@ -1026,12 +1058,12 @@ export function IntakeWorkspace({
                       </button>
                     </div>
                   )}
-                  <h3>Intake history</h3>
+                  <h3>Source review history</h3>
                   <ol className="intake-history">
                     {view.events.map((event) => (
                       <li key={event.revision}>
                         <strong>
-                          Revision {event.revision} / {event.action}
+                          Revision {event.revision} / {optionLabel(event.action)}
                         </strong>
                         <span>
                           {event.actorName} / {new Date(event.at).toLocaleString('en-SG')}
@@ -1058,7 +1090,7 @@ export function IntakeWorkspace({
                   }}
                 >
                   <label>
-                    Review rationale
+                    Reason for these changes
                     <textarea
                       required
                       maxLength={1000}

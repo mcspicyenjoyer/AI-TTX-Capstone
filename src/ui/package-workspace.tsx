@@ -6,6 +6,7 @@ import {
   actionKinds,
   artefactKinds,
   eventKinds,
+  updateTitles,
   decisions,
   noteKinds,
   playerRoles,
@@ -17,11 +18,13 @@ import {
   type StorylineArtefact,
 } from '../contracts/generation.js';
 import { ApiError, request } from './api.js';
+import { claimWording } from '../contracts/claim-wording.js';
 import { FamilyAssessmentView, ThreatPathwayView } from './threat-pathway.js';
 import { ArtefactImageEditor, EvidenceImages } from './artefact-images.js';
 import { RoleMessages } from './exercise-blocks.js';
 import {
   coverageText,
+  date,
   exerciseText,
   optionLabel as label,
   sourceTitle,
@@ -74,7 +77,7 @@ export function PackageWorkspace({
   current.current = { dirty: dirty || preparationDirty, busy, pending, selected };
   function failure(error: unknown) {
     if (error instanceof ApiError && error.status === 401) onSessionExpired();
-    else setError(error instanceof Error ? error.message : 'The package operation failed.');
+    else setError(error instanceof Error ? error.message : 'The request could not be completed.');
   }
   function adopt(value: PackageDraftView) {
     setSelected(value.draft.id);
@@ -190,32 +193,46 @@ export function PackageWorkspace({
   const claims = context?.profile?.environment?.claims ?? [];
   const entities = context?.profile?.environment?.entities ?? [];
   const people = entities.filter((entity) => entity.kind === 'role');
+  const roleName = (id: string) => view?.preview?.roles.find((role) => role.id === id)?.name ?? id;
+  const claimDescription = (id: string) => {
+    const claim = claims.find((item) => item.id === id);
+    if (!claim) return undefined;
+    const subject = entities.find((item) => item.id === claim.subjectId)?.name ?? claim.subjectId;
+    const object = entities.find((item) => item.id === claim.objectId)?.name ?? claim.objectId;
+    return claimWording(claim, subject, object);
+  };
   const claimLabel = (id: string) => {
     const claim = claims.find((item) => item.id === id);
-    return claim
-      ? `${label(claim.status)} / ${entities.find((item) => item.id === claim.subjectId)?.name} / ${label(claim.predicate)} / ${claim.value ?? claim.explanation}`
-      : id;
+    return claim ? `${label(claim.status)}: ${claimDescription(id)}` : id;
   };
   const steps: { id: Step; name: string; note: string }[] = [
     { id: 'profile', name: 'Profile', note: '' },
     { id: 'scenario', name: 'Scenario', note: '' },
   ];
   if (view?.pathway)
-    steps.push({ id: 'pathway', name: 'Pathway', note: `${view.pathway.gaps.length} gaps` });
+    steps.push({
+      id: 'pathway',
+      name: 'Business impact',
+      note: `${view.pathway.gaps.length} unconfirmed`,
+    });
   if (preparation)
-    steps.push({ id: 'preparation', name: 'Preparation', note: preparationDirty ? 'Unsaved' : '' });
+    steps.push({ id: 'preparation', name: 'Briefing', note: preparationDirty ? 'Unsaved' : '' });
   const accepted = view?.draft.reviews.filter((item) => item === 'accepted').length ?? 0;
-  steps.push({ id: 'injects', name: 'Injects', note: dirty ? 'Unsaved' : `${accepted}/5` });
+  steps.push({
+    id: 'injects',
+    name: 'Exercise updates',
+    note: dirty ? 'Unsaved' : `${accepted}/5`,
+  });
   // An older draft may lack a step the last one had.
   const shown = steps.some((item) => item.id === step) ? step : 'profile';
   return (
     <>
       <div className="page-heading">
         <div>
-          <h1>Package generation</h1>
+          <h1>Prepare the exercise</h1>
           <p className="muted">
-            {context?.profile?.organisationName ?? 'Confirmed profile'} / Five injects / Three
-            participant roles
+            {context?.profile?.organisationName ?? 'Organisation profile'}: five main updates for
+            three participant roles.
           </p>
         </div>
         <button
@@ -235,10 +252,10 @@ export function PackageWorkspace({
       )}
       {pending && (
         <div className="run-notice" role="status">
-          <span>Save outcome not yet resolved.</span>
+          <span>We don't yet know whether the request was saved.</span>
           <button className="secondary" disabled={busy} onClick={() => void send(pending)}>
             <RotateCcw size={16} />
-            Retry same request
+            Retry the same request
           </button>
         </div>
       )}
@@ -256,7 +273,9 @@ export function PackageWorkspace({
           >
             {context.drafts.map((item) => (
               <option key={item.draft.id} value={item.draft.id}>
-                {item.draft.createdAt} / {label(item.draft.status)} / Revision {item.draft.revision}
+                {date(item.draft.createdAt)} /{' '}
+                {item.draft.status === 'frozen' ? 'Approved and locked' : label(item.draft.status)}{' '}
+                / Version {item.draft.revision}
               </option>
             ))}
           </select>
@@ -265,12 +284,12 @@ export function PackageWorkspace({
       {view && (
         <p className="run-notice" role="status">
           {view.draft.status === 'queued'
-            ? 'Queued for the local package worker.'
+            ? 'Waiting for the exercise draft to start.'
             : view.draft.status === 'running'
-              ? 'Generating a proposal. No participant delivery.'
+              ? 'Writing a draft for review. Nothing has been sent to participants.'
               : view.draft.status === 'failed'
                 ? view.draft.error
-                : `${view.draft.status === 'frozen' ? 'Approved and frozen' : 'Facilitator review'} / ${view.draft.reviews.filter((item) => item === 'accepted').length} of 5 injects accepted`}
+                : `${view.draft.status === 'frozen' ? 'Approved and locked' : 'Facilitator review'}: ${accepted} of 5 main updates accepted.`}
         </p>
       )}
       {view?.preview && (
@@ -301,34 +320,48 @@ export function PackageWorkspace({
         hidden={!!view?.preview && shown !== 'profile'}
       >
         <section className="run-section package-binding">
-          <h2>Confirmed profile binding</h2>
-          {context?.target && !context.ready && <p className="muted">{context.reason}</p>}
+          <h2>Organisation profile used for this exercise</h2>
+          {context?.target && !context.ready && (
+            <p className="muted">
+              {context.reason ===
+              'Subscription generation is disabled; saved packages remain available for manual review.'
+                ? 'AI drafting is turned off. You can still review saved packages.'
+                : context.reason}
+            </p>
+          )}
           {context?.target ? (
             <>
               <p>
-                {context.profile?.organisationName} / Reviewed content revision{' '}
+                {context.profile?.organisationName}, confirmed version{' '}
                 {context.target.reviewRevision}
               </p>
-              <dl>
-                <dt>Profile</dt>
-                <dd>
-                  <code>{context.target.profileId}</code>
-                </dd>
-                <dt>Immutable revision</dt>
-                <dd>
-                  <code>{context.target.profileRevisionId}</code>
-                </dd>
-                <dt>SHA-256</dt>
-                <dd>
-                  <code>{context.target.profileHash}</code>
-                </dd>
-              </dl>
+              <details>
+                <summary>Profile version and verification details</summary>
+                <dl>
+                  <dt>Profile ID</dt>
+                  <dd>
+                    <code>{context.target.profileId}</code>
+                  </dd>
+                  <dt>Saved version ID</dt>
+                  <dd>
+                    <code>{context.target.profileRevisionId}</code>
+                  </dd>
+                  <dt>Content fingerprint (SHA-256)</dt>
+                  <dd>
+                    <code>{context.target.profileHash}</code>
+                  </dd>
+                </dl>
+              </details>
               {context.families.map((family) => (
                 <FamilyAssessmentView key={family.familyId} family={family} />
               ))}
             </>
           ) : (
-            <p className="muted">{context?.reason ?? 'Loading confirmed profile...'}</p>
+            <p className="muted">
+              {context?.reason === 'No confirmed generation target is configured.'
+                ? 'No confirmed profile has been selected for exercise drafting.'
+                : (context?.reason ?? 'Loading the organisation profile...')}
+            </p>
           )}
           <button
             className="primary"
@@ -343,7 +376,7 @@ export function PackageWorkspace({
               if (
                 !context?.target ||
                 !window.confirm(
-                  'Generate one package using the pinned confirmed profile and your local ChatGPT subscription? No full source documents will be sent.',
+                  'Use this confirmed profile version and your local ChatGPT subscription to draft one exercise? The full source documents will not be sent.',
                 )
               )
                 return;
@@ -395,7 +428,7 @@ export function PackageWorkspace({
               </details>
             ))}
             <p>
-              <strong>Facilitator:</strong>{' '}
+              <strong>Suppliers represented by the facilitator:</strong>{' '}
               {view.preview
                 .facilitatorSupplierIds!.map(
                   (id) => entities.find((entity) => entity.id === id)?.name,
@@ -410,7 +443,17 @@ export function PackageWorkspace({
               aria-labelledby="package-step-pathway"
               hidden={shown !== 'pathway'}
             >
-              <ThreatPathwayView pathway={view.pathway} />
+              <ThreatPathwayView
+                pathway={view.pathway}
+                describeClaim={
+                  context?.target &&
+                  view.draft.target.profileId === context.target.profileId &&
+                  view.draft.target.profileRevisionId === context.target.profileRevisionId &&
+                  view.draft.target.profileHash === context.target.profileHash
+                    ? claimDescription
+                    : undefined
+                }
+              />
             </div>
           )}
           {preparation && (
@@ -421,9 +464,9 @@ export function PackageWorkspace({
               aria-labelledby="package-step-preparation"
               hidden={shown !== 'preparation'}
             >
-              <h2>Preparation</h2>
+              <h2>Briefing for participants</h2>
               <fieldset disabled={!editable || disabled || dirty}>
-                <legend>Baseline references and role knowledge</legend>
+                <legend>What each role should know before play</legend>
                 <label>
                   Plan being exercised
                   <select
@@ -540,9 +583,9 @@ export function PackageWorkspace({
                 {preparation.storyline && (
                   <>
                     <label>
-                      Threat actor
+                      Attacker in the story
                       <input
-                        aria-label="Threat actor"
+                        aria-label="Attacker in the story"
                         maxLength={80}
                         value={preparation.storyline.threatActor.name}
                         onChange={(event) =>
@@ -556,9 +599,9 @@ export function PackageWorkspace({
                       />
                     </label>
                     <label>
-                      Threat actor profile (facilitator only)
+                      Attacker background (facilitator only)
                       <textarea
-                        aria-label="Threat actor profile"
+                        aria-label="Attacker background"
                         rows={3}
                         maxLength={500}
                         value={preparation.storyline.threatActor.profile}
@@ -617,13 +660,13 @@ export function PackageWorkspace({
                     }
                   >
                     <Save size={17} />
-                    Save preparation
+                    Save briefing
                   </button>
                   {preparationDirty && (
                     <button
                       className="icon-button"
-                      title="Discard preparation edits"
-                      aria-label="Discard preparation edits"
+                      title="Discard briefing edits"
+                      aria-label="Discard briefing edits"
                       disabled={disabled}
                       onClick={() => {
                         setPreparation(preparationEdit(view));
@@ -635,13 +678,13 @@ export function PackageWorkspace({
                   )}
                 </div>
               )}
-              <h3>Saved shared references</h3>
+              <h3>References shared with everyone</h3>
               <ul>
                 {view.preview.briefing.references.map((reference) => (
                   <li key={reference}>{exerciseText(reference)}</li>
                 ))}
               </ul>
-              <h3>Preparation gaps</h3>
+              <h3>What is missing or uncertain</h3>
               <ul>
                 {view.preview.briefing.gaps.map((gap) => (
                   <li key={gap.id}>
@@ -657,7 +700,11 @@ export function PackageWorkspace({
             aria-labelledby="package-step-injects"
             hidden={shown !== 'injects'}
           >
-            <div className="package-position-tabs" role="tablist" aria-label="Injects in order">
+            <div
+              className="package-position-tabs"
+              role="tablist"
+              aria-label="Main updates in order"
+            >
               {view.preview.injects.map((item, index) => (
                 <button
                   role="tab"
@@ -666,7 +713,10 @@ export function PackageWorkspace({
                   disabled={disabled || unsaved}
                   onClick={() => setPositionIndex(index)}
                 >
-                  {index + 1}. {item.title}
+                  {index + 1}.{' '}
+                  {view.draft.plan?.positions[index]
+                    ? updateTitles[view.draft.plan.positions[index]!.event]
+                    : item.title}
                   <span>{label(view.draft.reviews[index] ?? '')}</span>
                 </button>
               ))}
@@ -676,11 +726,11 @@ export function PackageWorkspace({
                 <h2>{inject.title}</h2>
                 <div className="package-editor-grid">
                   <fieldset disabled={!editable || disabled || preparationDirty}>
-                    <legend>Inject specification</legend>
+                    <legend>Details of this exercise update</legend>
                     <label>
-                      Elapsed minutes
+                      Minutes from the start of the story
                       <input
-                        aria-label="Elapsed minutes"
+                        aria-label="Minutes from the start of the story"
                         type="number"
                         min="0"
                         max="240"
@@ -689,9 +739,9 @@ export function PackageWorkspace({
                       />
                     </label>
                     <label>
-                      Scenario event
+                      What happens
                       <select
-                        aria-label="Scenario event"
+                        aria-label="What happens"
                         value={edit.event}
                         onChange={(event) =>
                           change({ event: event.target.value as GeneratedPosition['event'] })
@@ -705,9 +755,9 @@ export function PackageWorkspace({
                       </select>
                     </label>
                     <label>
-                      Decision point
+                      Decision the team needs to make
                       <select
-                        aria-label="Decision point"
+                        aria-label="Decision the team needs to make"
                         value={edit.decision ?? ''}
                         onChange={(event) =>
                           change({
@@ -727,15 +777,13 @@ export function PackageWorkspace({
                     </label>
                     {edit.messages.map((message, index) => (
                       <div className="package-role-edit" key={message.roleId}>
-                        <h3>
-                          {view.preview!.roles.find((role) => role.id === message.roleId)!.name}
-                        </h3>
+                        <h3>{roleName(message.roleId)}</h3>
                         <label>
-                          Profile evidence
+                          Evidence from the organisation profile
                           <select
                             multiple
                             size={5}
-                            aria-label={`${message.roleId} evidence`}
+                            aria-label={`Evidence for ${roleName(message.roleId)}`}
                             value={message.evidence.map((item) => item.claimId)}
                             onChange={(event) => {
                               const ids = Array.from(
@@ -770,7 +818,7 @@ export function PackageWorkspace({
                           <select
                             multiple
                             size={4}
-                            aria-label={`${message.roleId} questions`}
+                            aria-label={`Questions for ${roleName(message.roleId)}`}
                             value={message.questions}
                             onChange={(event) =>
                               change({
@@ -812,9 +860,9 @@ export function PackageWorkspace({
                           />
                         )}
                         <label>
-                          Kind
+                          Message type
                           <select
-                            aria-label={`Story message ${index + 1} kind`}
+                            aria-label={`Story message ${index + 1} type`}
                             value={artefact.kind}
                             onChange={(event) =>
                               changeArtefact(index, {
@@ -900,14 +948,13 @@ export function PackageWorkspace({
                       (field) => (
                         <label key={field}>
                           {field === 'expectedActions'
-                            ? 'Expected actions'
+                            ? 'Actions to look for'
                             : field === 'evaluationCriteria'
-                              ? 'Evaluation criteria'
+                              ? 'What to assess in the response'
                               : 'Facilitator notes'}
                           <select
                             multiple
                             size={5}
-                            aria-label={field}
                             value={edit[field]}
                             onChange={(event) =>
                               change({
@@ -929,16 +976,16 @@ export function PackageWorkspace({
                     )}
                   </fieldset>
                   <div>
-                    <h3>Saved role-specific messages</h3>
+                    <h3>What each role will see</h3>
                     <EvidenceImages images={inject.images} />
                     <RoleMessages roles={view.preview.roles} bodies={inject.roleBodies!} />
-                    <h3>Expected actions</h3>
+                    <h3>Actions to look for</h3>
                     <ul>
                       {inject.expectedActions!.map((item) => (
                         <li key={item}>{exerciseText(item)}</li>
                       ))}
                     </ul>
-                    <h3>Evaluation criteria</h3>
+                    <h3>What to assess in the response</h3>
                     <ul>
                       {inject.evaluationCriteria!.map((item) => (
                         <li key={item}>{exerciseText(item)}</li>
@@ -964,7 +1011,7 @@ export function PackageWorkspace({
                       onClick={() => review('accepted')}
                     >
                       <Check size={17} />
-                      Accept inject
+                      Accept update
                     </button>
                     <button
                       className="secondary"
@@ -972,13 +1019,13 @@ export function PackageWorkspace({
                       onClick={() => review('rejected')}
                     >
                       <X size={17} />
-                      Reject inject
+                      Reject update
                     </button>
                     {dirty && (
                       <button
                         className="icon-button"
-                        aria-label="Discard inject edits"
-                        title="Discard inject edits"
+                        aria-label="Discard update edits"
+                        title="Discard update edits"
                         disabled={disabled}
                         onClick={() => {
                           setEdit(structuredClone(view.draft.plan!.positions[positionIndex]!));
@@ -997,14 +1044,14 @@ export function PackageWorkspace({
             <h2>Package approval</h2>
             {view.draft.status === 'frozen' ? (
               <p>
-                Frozen run: <code>{view.draft.runId}</code>. Awaiting briefing and release in
-                Exercises.
+                This version is locked. Open Exercises to brief the team and release updates.
+                Exercise ID: <code>{view.draft.runId}</code>.
               </p>
             ) : (
               <>
                 {view.coverage.length > 0 && (
                   <div className="run-notice" role="status" aria-label="Objective coverage">
-                    <strong>Objective coverage must be resolved before freezing</strong>
+                    <strong>Some exercise objectives still need a response check.</strong>
                     <ul>
                       {view.coverage.map((problem) => (
                         <li key={problem}>{coverageText(problem)}</li>
@@ -1023,7 +1070,7 @@ export function PackageWorkspace({
                   onClick={() => {
                     if (
                       window.confirm(
-                        'Approve and freeze this exact package? Further edits will not be permitted. Participants still require the briefing and explicit per-inject release.',
+                        'Approve and lock this version? It cannot be edited after approval. The team still needs its briefing, and each update must be released separately.',
                       )
                     )
                       void send({
@@ -1037,7 +1084,7 @@ export function PackageWorkspace({
                   }}
                 >
                   <LockKeyhole size={17} />
-                  Approve and freeze package
+                  Approve and lock package
                 </button>
               </>
             )}

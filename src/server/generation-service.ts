@@ -49,7 +49,7 @@ export class GenerationService {
   requireTarget(actor: Actor, binding: GeneratePackage | PackageTarget): Profile {
     this.facilitator(actor);
     if (!this.target || !sameBinding(binding, this.target))
-      conflict('Only the operator-pinned confirmed profile may be used.');
+      conflict('Use the confirmed organisation profile selected for this exercise.');
     if (!this.store.mayReview(actor.id, this.target.profileId))
       throw new AppError(403, 'FORBIDDEN', 'This account cannot use that confirmed profile.');
     const snapshot = this.store.profile(this.target.profileId, this.target.profileRevisionId);
@@ -65,7 +65,7 @@ export class GenerationService {
       confirmation.contentHash !== this.target.profileHash
     )
       conflict(
-        'The exact pinned profile must be current and confirmed before generation or approval.',
+        'Before creating or approving an exercise, confirm that the selected profile is still the current version.',
       );
     return snapshot.profile;
   }
@@ -78,7 +78,8 @@ export class GenerationService {
         profile: null,
         families: [],
         ready: false,
-        reason: 'No confirmed generation target is configured.',
+        reason:
+          'No organisation profile has been selected. Ask the operator to select a confirmed profile.',
         drafts: [],
       };
     const profile = this.requireTarget(actor, this.target);
@@ -94,7 +95,7 @@ export class GenerationService {
       ready: this.enabled,
       reason: this.enabled
         ? ''
-        : 'Subscription generation is disabled; saved packages remain available for manual review.',
+        : 'AI drafting is off. You can still review saved exercise materials.',
       drafts: this.store.generation.list(actor.id).map((draft) => this.get(actor, draft.id)),
     };
   }
@@ -146,24 +147,22 @@ export class GenerationService {
       const hash = fingerprint({ action: 'generate', input });
       const replay = this.replay(actor, input.commandId, hash);
       if (replay) return replay;
-      if (!this.enabled) conflict('Subscription generation is disabled.');
+      if (!this.enabled) conflict('AI drafting is off.');
       const family = assessFamily(profile);
       if (!family.applicable)
         conflict(
-          ('No threat-library family applies to the confirmed profile. ' + family.unmet[0]).slice(
-            0,
-            300,
-          ),
+          ('No available scenario fits the confirmed profile. ' + family.unmet[0]).slice(0, 300),
         );
       this.expire();
       const all = this.store.generation.list();
       if (all.some((draft) => ['queued', 'running'].includes(draft.status)))
         conflict('A generation request is already pending.');
       if (all.filter((draft) => draft.ownerId === actor.id).length >= 10)
-        conflict('The bounded ten-draft generation limit has been reached.');
+        conflict('You have reached the limit of ten exercise drafts.');
       const at = new Date().toISOString();
       const draft: PackageDraft = {
         id: `package-${randomUUID()}`,
+        wordingVersion: 'plain-1',
         ownerId: actor.id,
         revision: 1,
         target: this.target!,
@@ -371,7 +370,7 @@ export class GenerationService {
       if (replay) return replay;
       const { draft } = this.editable(actor, id, input);
       if (draft.reviews.length !== 5 || draft.reviews.some((decision) => decision !== 'accepted'))
-        conflict('Review and accept all five exact injects before freezing the package.');
+        conflict('Review and accept all five updates in this version before you lock the package.');
       const coverage = objectiveCoverageProblems(draft.plan!);
       if (coverage.length)
         conflict(('Resolve objective coverage before freezing. ' + coverage[0]).slice(0, 300));
@@ -393,7 +392,9 @@ export class GenerationService {
           job.sourceHash !== attachment.sourceHash ||
           fingerprint(job.image) !== fingerprint(attachment.image)
         )
-          conflict('An attached image is no longer available for exact approval.');
+          conflict(
+            'An image attached to this update is no longer available. Review the attachment before you approve the update.',
+          );
         this.store.artefactImages.bytes(job.id);
       }
       next.frozenPackageHash = contentHash(JSON.stringify(definition));
@@ -407,7 +408,9 @@ export class GenerationService {
         ...packagePlayers.map(({ actorId, roleId }) => {
           const player = this.store.actor(actorId);
           if (!player || player.role !== 'participant')
-            conflict('The three local player identities are not configured.');
+            conflict(
+              'The three participant accounts are not set up. Ask the operator to check them.',
+            );
           return { actorId, roleId, displayName: player.displayName, kind: 'participant' as const };
         }),
       ];

@@ -392,7 +392,7 @@ test('the facilitator chooses one approved follow-up after closure; the other is
       recipientIds: ['demo-participant'],
     });
     assert.equal(refused.statusCode, 409);
-    assert.match(refused.json().error.message, /Choose the follow-up/);
+    assert.match(refused.json().error.message, /Choose a follow-up for the update you closed/);
   }
   assert.equal((await post('complete', { rationale: 'Too early.' })).statusCode, 409);
   const outcomes = async () =>

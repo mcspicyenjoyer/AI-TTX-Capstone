@@ -14,11 +14,11 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
   await page.getByRole('button', { name: 'Confirm profile', exact: true }).click();
   await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Exercise briefing', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve update', exact: true })).toBeDisabled();
   await expect(
-    page.getByRole('heading', { name: 'Starting arrangements', exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve inject', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Release to inbox', exact: true })).toBeDisabled();
+    page.getByRole('button', { name: 'Send to selected inboxes', exact: true }),
+  ).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Confirm briefing and start' })).toBeDisabled();
   await expect(page.locator('.run-meta')).toContainText('Exercise revision 1');
   await fits(page);
@@ -34,20 +34,21 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
     const participant = await participantContext.newPage();
     await login(participant, 'participant');
     await expect(
-      participant.getByText('No injects released to you.', { exact: true }),
+      participant.getByText('No updates sent to you yet.', { exact: true }),
     ).toBeVisible();
+    await expect(
+      participant.getByText('For the facilitator only: this check tests', { exact: false }),
+    ).toHaveCount(0);
     await expect(participant.getByText('PRIVATE CONTROL NOTE', { exact: false })).toHaveCount(0);
     // The acknowledgement survives a polling interval; starting still needs it ticked.
-    await page.getByLabel('I have briefed the assigned roles', { exact: false }).check();
+    await page.getByLabel('I have briefed the team', { exact: false }).check();
     await page.waitForTimeout(5500);
-    await expect(
-      page.getByLabel('I have briefed the assigned roles', { exact: false }),
-    ).toBeChecked();
+    await expect(page.getByLabel('I have briefed the team', { exact: false })).toBeChecked();
     await page.getByRole('button', { name: 'Confirm briefing and start' }).click();
     await expect(
       page.getByText('Briefing confirmed and exercise started', { exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve inject', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Approve update', exact: true })).toBeEnabled();
     const recipient = page
       .getByRole('group', { name: 'Recipients', exact: true })
       .getByRole('checkbox');
@@ -61,9 +62,12 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
     await polled;
     await expect(recipient).not.toBeChecked();
     await recipient.check();
-    await page.getByRole('button', { name: 'Approve inject', exact: true }).click();
+    await page.getByRole('button', { name: 'Approve update', exact: true }).click();
     await expect(
-      page.getByText('Exact revision and recipients approved.', { exact: true }),
+      page.getByText(
+        'This version is approved for the selected people. It has not been sent yet.',
+        { exact: true },
+      ),
     ).toBeVisible();
     const current = await (
       await page.request.get('/api/tracks/technical/runs/technical-check-01/review')
@@ -78,14 +82,16 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
       timeout: 12000,
     });
     await expect(
-      page.getByRole('button', { name: 'Release to inbox', exact: true }),
+      page.getByRole('button', { name: 'Send to selected inboxes', exact: true }),
     ).toBeDisabled();
     await page.getByRole('button', { name: 'Resume exercise', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: 'Release to inbox', exact: true }),
+      page.getByRole('button', { name: 'Send to selected inboxes', exact: true }),
     ).toBeDisabled();
-    await page.getByRole('button', { name: 'Approve inject', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Release to inbox', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Approve update', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Send to selected inboxes', exact: true }),
+    ).toBeEnabled();
     await fits(page);
     await page.screenshot({
       path: testInfo.outputPath('release-review-desktop.png'),
@@ -105,9 +111,9 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
       expect(committed.status()).toBe(200);
       await route.abort('failed');
     });
-    await page.getByRole('button', { name: 'Release to inbox', exact: true }).click();
+    await page.getByRole('button', { name: 'Send to selected inboxes', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: 'Retry same request', exact: true }),
+      page.getByRole('button', { name: 'Retry the last action', exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Refresh exercises', exact: true }),
@@ -115,15 +121,15 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
     await page.waitForTimeout(5500);
     expect(releaseRequests).toBe(1);
     await expect(
-      page.getByRole('button', { name: 'Retry same request', exact: true }),
+      page.getByRole('button', { name: 'Retry the last action', exact: true }),
     ).toBeVisible();
     await page.unroute('**/releases');
-    await page.getByRole('button', { name: 'Retry same request', exact: true }).click();
+    await page.getByRole('button', { name: 'Retry the last action', exact: true }).click();
     await expect(
-      page.getByText('Prepared release sequence exhausted.', { exact: true }),
+      page.getByText('All planned updates have been sent.', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText('Inject available in recipient inbox', { exact: true }),
+      page.getByText('Update sent to the selected inboxes', { exact: true }),
     ).toHaveCount(1);
 
     await expect(
@@ -149,7 +155,7 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
 
     const observer = await observerContext.newPage();
     await login(observer, 'observer');
-    await expect(observer.getByText('No injects released to you.', { exact: true })).toBeVisible();
+    await expect(observer.getByText('No updates sent to you yet.', { exact: true })).toBeVisible();
     await expect(observer.getByText('File access report', { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
@@ -173,11 +179,17 @@ test('operational workspace loads its own fixture, recovers from errors and expo
   await page.unroute('**/operational-dev-01/review');
   await page.getByRole('button', { name: 'Refresh exercises', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'Operational development workspace', exact: true }),
+    page.getByRole('heading', { name: 'Operational exercise preview', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('Development / Not playable', { exact: true })).toBeVisible();
+  await expect(page.getByText('Preview only', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(
+      'This is a preview. No incident or exercise has been approved for participants.',
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Confirm briefing and start' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Approve inject', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Approve update', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Organisation profile', exact: true })).toHaveCount(
     0,
   );

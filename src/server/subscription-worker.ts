@@ -29,7 +29,7 @@ import {
 import { interpretationPrompt, interpretationPromptVersionFor } from './interpretation-content.js';
 import { fingerprint } from './integrity.js';
 import { AarJobSchema, AarOutputSchema } from '../contracts/aar.js';
-import { aarPrompt, aarPromptVersion } from './aar-content.js';
+import { aarPrompt, aarPromptVersion, legacyAarPromptVersion } from './aar-content.js';
 import { ImageJobSchema } from '../contracts/artefact-images.js';
 import { runCodexImage } from './codex-images.js';
 import { imagePromptVersion } from '../contracts/artefact-images.js';
@@ -172,7 +172,8 @@ try {
       const exe = codex();
       audited = await auditCodexBoundary(exe, directory);
       if ('snapshot' in job) {
-        if (job.promptVersion !== aarPromptVersion) throw new Error('AAR prompt version mismatch.');
+        if (![aarPromptVersion, legacyAarPromptVersion].includes(job.promptVersion))
+          throw new Error('AAR prompt version mismatch.');
         await prepareCodex(
           exe,
           directory,
@@ -201,7 +202,12 @@ try {
         );
       result = {
         ...('snapshot' in job
-          ? await runCodexStructured(exe, directory, aarPrompt(job.snapshot), controller.signal)
+          ? await runCodexStructured(
+              exe,
+              directory,
+              aarPrompt(job.snapshot, job.promptVersion),
+              controller.signal,
+            )
           : 'input' in job
             ? await runCodexStructured(
                 exe,

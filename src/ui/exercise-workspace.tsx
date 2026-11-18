@@ -7,6 +7,7 @@ import { ParticipantExercise, ParticipantTechnicalExercise } from './participant
 import { OutcomeWorkspace } from './outcome-workspace.js';
 import { RecordReportWorkspace } from './record-report-workspace.js';
 import { ClarificationWorkspace } from './clarification-workspace.js';
+import { demoName } from './exercise-format.js';
 import { useCanLeave } from './unsaved-guard.js';
 
 export function ExerciseWorkspace({
@@ -36,8 +37,7 @@ export function ExerciseWorkspace({
     <section className="exercise-workspace">
       <div className="page-heading">
         <div>
-          <h1>{actor.role === 'participant' ? 'Participant workspace' : 'Exercises'}</h1>
-          <p className="muted">Local workspace</p>
+          <h1>{actor.role === 'participant' ? 'Your exercise' : 'Exercises'}</h1>
         </div>
         <button
           className="icon-button"
@@ -64,7 +64,7 @@ export function ExerciseWorkspace({
       {pending && !busy && (
         <button className="secondary" onClick={() => void perform(pending)}>
           <RefreshCw size={16} />
-          Retry same request
+          Retry the last action
         </button>
       )}
       {runs.length > 0 && (
@@ -82,7 +82,8 @@ export function ExerciseWorkspace({
           >
             {runs.map((run) => (
               <option key={run.id} value={`${run.track}/${run.id}`}>
-                {run.track === 'technical' ? 'Technical' : 'Operational'}: {run.title}
+                {run.track === 'technical' ? 'Technical' : 'Operational'}:{' '}
+                {demoName(run.kind, run.title)}
               </option>
             ))}
           </select>
@@ -96,7 +97,7 @@ export function ExerciseWorkspace({
       ) : runs.length === 0 && !error ? (
         <div className="empty-inline">
           <Inbox size={26} />
-          <p>No exercises assigned.</p>
+          <p>No exercises have been assigned to you.</p>
         </div>
       ) : null}
       {!loading &&

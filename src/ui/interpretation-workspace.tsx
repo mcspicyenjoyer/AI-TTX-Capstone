@@ -9,7 +9,7 @@ import {
   type ActionAssessment,
 } from '../contracts/interpretation.js';
 import { ApiError, request } from './api.js';
-import { date } from './exercise-format.js';
+import { date, optionLabel } from './exercise-format.js';
 import { useUnsavedGuard } from './unsaved-guard.js';
 
 type Pending = { path: string; body: Record<string, unknown> };
@@ -34,7 +34,9 @@ export function useInterpretations(enabled: boolean, root: string, onSessionExpi
       if (current !== generation.current) return;
       if (cause instanceof ApiError && cause.status === 401) onSessionExpired();
       if (cause instanceof ApiError && [401, 403, 404].includes(cause.status)) setView(null);
-      setError(cause instanceof Error ? cause.message : 'Interpretations unavailable.');
+      setError(
+        cause instanceof Error ? cause.message : 'The response assessments could not be loaded.',
+      );
     } finally {
       polling.current = false;
     }
@@ -53,7 +55,11 @@ export function useInterpretations(enabled: boolean, root: string, onSessionExpi
       if (current !== generation.current) return;
       if (cause instanceof ApiError && cause.status === 401) onSessionExpired();
       if (cause instanceof ApiError && cause.status < 500) setPending(null);
-      setError(cause instanceof Error ? cause.message : 'Request outcome unconfirmed.');
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'We could not confirm whether your request was saved.',
+      );
     } finally {
       setBusy(false);
     }
@@ -80,6 +86,21 @@ export function useInterpretations(enabled: boolean, root: string, onSessionExpi
   return { view, error, busy, pending, submit, reload, perform };
 }
 type Model = ReturnType<typeof useInterpretations>;
+const reviewWords: Record<string, string> = {
+  accept: 'Accepted',
+  edit: 'Edited and saved',
+  reject: 'Rejected',
+  override: 'Assessed by the facilitator',
+  ready: 'Ready for review',
+  manual: 'Manual assessment',
+  failed: 'AI assessment unavailable',
+  queued: 'Waiting to start',
+  running: 'In progress',
+  present: 'Covered',
+  partial: 'Partly covered',
+  missing: 'Not covered',
+  unclear: 'Unclear',
+};
 type Evidence = ActionAssessment['evidence'];
 
 function EvidenceEditor({
@@ -99,7 +120,7 @@ function EvidenceEditor({
   return (
     <div className="interpretation-evidence">
       <span className="field-label">{label}</span>
-      {!quotes.length && <p className="muted">No supporting text</p>}
+      {!quotes.length && <p className="muted">No quote from the response</p>}
       {quotes.map((quote, index) => (
         <div className="interpretation-quote" key={index}>
           <select
@@ -114,8 +135,8 @@ function EvidenceEditor({
             }
           >
             <option value="actions">Actions</option>
-            <option value="rationale">Rationale</option>
-            <option value="informationRequests">Information requests</option>
+            <option value="rationale">Reason for the decision</option>
+            <option value="informationRequests">Questions from the team</option>
           </select>
           <textarea
             aria-label={label + ' quote ' + (index + 1)}
@@ -196,13 +217,13 @@ function AssessmentReview({
     });
   return (
     <fieldset className="interpretation-editor" disabled={disabled || view.stale}>
-      <legend>Interpretation review</legend>
+      <legend>Review the assessment</legend>
       {output.actions.map((action, index) => (
         <div className="interpretation-action" key={action.actionKey}>
           <label>
             {record.input.expectedActions.find((item) => item.key === action.actionKey)?.text}
             <select
-              aria-label={action.actionKey + ' coverage'}
+              aria-label={optionLabel(action.actionKey) + ': coverage'}
               value={action.label}
               onChange={(event) =>
                 setOutput({
@@ -217,13 +238,13 @@ function AssessmentReview({
             >
               {['present', 'partial', 'missing', 'unclear'].map((label) => (
                 <option key={label} value={label}>
-                  {label}
+                  {reviewWords[label]}
                 </option>
               ))}
             </select>
           </label>
           <EvidenceEditor
-            label={action.actionKey}
+            label={optionLabel(action.actionKey)}
             value={action.evidence}
             onChange={(evidence) =>
               setOutput({
@@ -237,10 +258,12 @@ function AssessmentReview({
         </div>
       ))}
       <details>
-        <summary>Team statements and flagged claims</summary>
-        <p className="muted">Attributed team statements / execution not verified</p>
+        <summary>What the team said and what needs checking</summary>
+        <p className="muted">
+          These quotes show what the team said. They do not show that an action took place.
+        </p>
         <EvidenceEditor
-          label="Decision statement"
+          label="Quote about the decision"
           value={output.summary.decision}
           maximum={2}
           length={500}
@@ -249,7 +272,7 @@ function AssessmentReview({
           }
         />
         <EvidenceEditor
-          label="Rationale statement"
+          label="Quote about the reason"
           value={output.summary.rationale}
           maximum={2}
           length={500}
@@ -276,7 +299,7 @@ function AssessmentReview({
               >
                 <option value="unverified-team-claim">Unverified team claim</option>
                 <option value="unresolved-disagreement">Unresolved disagreement</option>
-                <option value="ai-directed-instruction">AI-directed instruction</option>
+                <option value="ai-directed-instruction">Text telling the AI what to do</option>
               </select>
             </label>
             <EvidenceEditor
@@ -324,9 +347,9 @@ function AssessmentReview({
         </button>
       </details>
       <label>
-        Review rationale
+        Why are you accepting or changing this assessment?
         <textarea
-          aria-label="Interpretation review rationale"
+          aria-label="Reason for the assessment decision"
           value={notes}
           maxLength={1500}
           rows={2}
@@ -340,7 +363,7 @@ function AssessmentReview({
           onClick={() => finish('accept')}
         >
           <Check size={16} />
-          Accept interpretation
+          Accept assessment
         </button>
         <button
           className="secondary"
@@ -348,15 +371,15 @@ function AssessmentReview({
           onClick={() => finish('edit')}
         >
           <Save size={16} />
-          Save edited interpretation
+          Save edited assessment
         </button>
         <button className="secondary" disabled={!notes.trim()} onClick={() => finish('reject')}>
           <X size={16} />
-          Reject interpretation
+          Reject assessment
         </button>
         <button className="secondary" disabled={!notes.trim()} onClick={() => finish('override')}>
           <Pencil size={16} />
-          Record manual override
+          Save my own assessment
         </button>
       </div>
     </fieldset>
@@ -369,15 +392,15 @@ export function InterpretationStatus({ model }: { model: Model }) {
     <div className="interpretation-status">
       <button
         className="icon-button"
-        title="Refresh interpretations"
-        aria-label="Refresh interpretations"
+        title="Refresh assessments"
+        aria-label="Refresh assessments"
         disabled={model.busy || !!model.pending}
         onClick={() => void model.reload()}
       >
         <RefreshCw size={16} />
       </button>
       {model.view?.supported && (
-        <span className="muted">Interpretation calls remaining: {model.view.remainingCalls}</span>
+        <span className="muted">AI assessments remaining: {model.view.remainingCalls}</span>
       )}
       {model.error && (
         <p className="error" role="alert">
@@ -387,7 +410,7 @@ export function InterpretationStatus({ model }: { model: Model }) {
       {model.pending && !model.busy && (
         <button className="secondary" onClick={() => void model.perform(model.pending!)}>
           <RefreshCw size={16} />
-          Retry interpretation request
+          Retry assessment request
         </button>
       )}
     </div>
@@ -410,14 +433,14 @@ export function InterpretationPanel({
   const waiting = records.some((item) => ['queued', 'running'].includes(item.record.status));
   const disabled = blocked || model.busy || !!model.pending;
   return (
-    <section className="interpretation-panel" aria-label="Response interpretation">
+    <section className="interpretation-panel" aria-label="Assessment of the team response">
       <div className="section-heading">
-        <h3>Response interpretation</h3>
+        <h3>Assessment of the team response</h3>
         {current && (
           <span className="badge">
             {current.stale || current.record.responseId !== responseId
-              ? 'Stale'
-              : (current.record.review?.decision ?? current.record.status)}
+              ? 'Earlier response'
+              : reviewWords[current.record.review?.decision ?? current.record.status]}
           </span>
         )}
       </div>
@@ -428,7 +451,7 @@ export function InterpretationPanel({
           onClick={() => model.submit('', { releaseId, responseId, mode: 'ai' })}
         >
           <Sparkles size={16} />
-          Interpret response
+          Ask AI to assess the response
         </button>
         <button
           className="secondary"
@@ -436,26 +459,24 @@ export function InterpretationPanel({
           onClick={() => model.submit('', { releaseId, responseId, mode: 'manual' })}
         >
           <Pencil size={16} />
-          New manual interpretation
+          Assess the response myself
         </button>
       </div>
       {current && (
         <>
-          <p className="muted">
-            Response {current.record.responseId} / {date(current.record.updatedAt)}
-          </p>
+          <p className="muted">Last updated: {date(current.record.updatedAt)}</p>
           {current.record.error && <p className="error">{current.record.error}</p>}
           {current.record.review && (
             <p className="run-notice">
-              {current.record.review.decision} / {current.record.review.actorId}:{' '}
+              {reviewWords[current.record.review.decision]} by the facilitator:
               {current.record.review.notes}
             </p>
           )}
           {['queued', 'running'].includes(current.record.status) ? (
             <p role="status">
               {current.record.status === 'queued'
-                ? 'Queued for the local interpretation worker.'
-                : 'Interpretation in progress.'}
+                ? 'Waiting for the AI assessment to start.'
+                : 'AI assessment in progress.'}
             </p>
           ) : (
             <AssessmentReview
@@ -466,11 +487,13 @@ export function InterpretationPanel({
             />
           )}
           <details>
-            <summary>Interpretation history ({records.length})</summary>
+            <summary>Assessment history ({records.length})</summary>
             {records.map((item) => (
               <p key={item.record.id}>
-                {item.record.status} / {item.record.review?.decision ?? 'unreviewed'} /{' '}
-                {item.stale ? 'stale' : 'current response'} / {date(item.record.createdAt)}
+                {reviewWords[item.record.status]} /{' '}
+                {item.record.review ? reviewWords[item.record.review.decision] : 'not yet reviewed'}{' '}
+                / {item.stale ? 'earlier response' : 'current response'} /{' '}
+                {date(item.record.createdAt)}
               </p>
             ))}
           </details>

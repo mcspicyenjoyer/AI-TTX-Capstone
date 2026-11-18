@@ -55,9 +55,9 @@ export class OutcomeService {
 
   private context(actor: Actor, track: Track, runId: string, facilitator: boolean): Context {
     const context = this.exercises.context(actor, track, runId, facilitator);
-    if (track !== 'technical') conflict('The response workflow is not enabled for this track.');
+    if (track !== 'technical') conflict('You cannot record team responses in this exercise track.');
     if (context.definition.kind === 'development-skeleton')
-      conflict('This fixture is not playable.');
+      conflict('This example is not open for play.');
     return context;
   }
 
@@ -165,8 +165,8 @@ export class OutcomeService {
       .releases(context.run.id)
       .find((item) => item.id === releaseId);
     if (!release)
-      throw new AppError(404, 'NOT_FOUND', 'That released position is unavailable in this run.');
-    if (this.store.outcomes.closure(releaseId)) conflict('This position is already closed.');
+      throw new AppError(404, 'NOT_FOUND', 'That update is not available in this exercise.');
+    if (this.store.outcomes.closure(releaseId)) conflict('This update is already closed.');
     return this.informationOnly(context, release.injectId);
   }
 
@@ -232,9 +232,9 @@ export class OutcomeService {
           conflict('Acknowledge an information-only follow-up; it has no response to review.');
         const response = this.store.outcomes.responses(input.releaseId).at(-1);
         if ((response?.id ?? null) !== input.responseId)
-          conflict('Review the current response revision.');
+          conflict('Review the latest saved team response.');
         if (!response && !input.unresolvedGaps.trim())
-          conflict('Record the unanswered position as an unresolved gap.');
+          conflict('If the team did not answer, record what remains open.');
         const value: Disposition = {
           ...this.stamp(context, actor, 'disposition'),
           releaseId: input.releaseId,
@@ -268,7 +268,7 @@ export class OutcomeService {
         disposition.decision !== 'reviewed'
       )
         conflict(
-          'Closure requires the latest reviewed disposition of the current response or unanswered gap.',
+          'Before you close this update, mark the latest team response as reviewed. If the team did not answer, review what remains open.',
         );
       const value: Closure = {
         ...this.stamp(context, actor, 'closure'),
@@ -346,7 +346,7 @@ export class OutcomeService {
           !this.exercises.sequence(context).exhausted ||
           positions.some((p) => !p.closure)
         )
-          conflict('Release and explicitly close every position before completing the run.');
+          conflict('Send and close each required update before you finish the exercise.');
         const run = this.store.exercises.updateRun(context.run, 'completed');
         const value: Completion = {
           id: `completion-${randomUUID()}`,

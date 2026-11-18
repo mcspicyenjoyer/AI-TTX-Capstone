@@ -1,4 +1,5 @@
 import type { Claim, Entity, Profile } from '../contracts/profile.js';
+import { claimWording } from '../contracts/claim-wording.js';
 import type { GeneratedPlan } from '../contracts/generation.js';
 import type { FamilyAssessment, PathwayClaim, ThreatPathway } from '../contracts/threat.js';
 
@@ -10,19 +11,19 @@ export const ransomwareFamily = {
   id: 'suspected-ransomware-file-unavailability',
   title: 'Suspected ransomware: shared files unavailable',
   summary:
-    'Files on a system that a business service depends on become unavailable. Ransomware is suspected, not established; the entry point and extent stay unknown. Players decide containment, minimum continuity and authorised restoration under uncertainty.',
+    'Staff cannot open files they need for work. Ransomware is suspected, but the cause is not known. The team decides what to disconnect, what work can continue and when it is safe to restart.',
   references: [
     'MITRE ATT&CK T1486, Data Encrypted for Impact (technique name only; no procedures).',
     'ENISA Threat Landscape: ransomware as a prime threat (narrative context, not a likelihood).',
     'NIST CSF 2.0 Respond (RS.MA) and Recover (RC.RP) outcomes, adapted for discussion.',
   ],
   rules: [
-    'A business service depends on the target system through a confirmed fact.',
-    'A confirmed reference-time claim contains a valid calendar ISO-8601 time with a UTC offset.',
-    'Each of the two facilitator-played third parties has a confirmed support, monitoring or access link to the mapped pathway.',
-    'Three different people are available for the three player functions.',
-    'The no-endpoint-alert note is used only when the target has no confirmed monitoring.',
-    'Entry points stay unknown to players; confirmed access links are facilitator-only hypotheses.',
+    'The records must show which part of the business relies on the affected system.',
+    'The records must give a starting date and time, including the time zone.',
+    'Two suppliers must be named in the records as supporting, monitoring or having access to the systems involved.',
+    'Assign three different people to cover the three team roles.',
+    'Only use the note about a missing security alert where monitoring of that system is not confirmed.',
+    'Knowing who has access does not tell us how the incident started. Possible explanations stay with the facilitator.',
   ],
 } as const;
 
@@ -130,7 +131,7 @@ export function assessFamily(profile: Profile): FamilyAssessment {
       return {
         systemId,
         serviceId: claim.subjectId,
-        name: `${known.get(systemId)!.name} -> ${known.get(claim.subjectId)!.name}`,
+        name: `${known.get(claim.subjectId)!.name} relies on ${known.get(systemId)!.name}`,
         supplierIds: suppliers
           .filter((supplier) => supplierLinks(profile, supplier.id, nodes).length)
           .map((supplier) => supplier.id)
@@ -145,16 +146,16 @@ export function assessFamily(profile: Profile): FamilyAssessment {
     .slice(0, 20);
   const people = [...known.values()].filter((entity) => entity.kind === 'role').length;
   const unmet: string[] = [];
-  if (!pathways.length)
-    unmet.push('No business service depends on a system through a confirmed fact.');
+  if (!pathways.length) unmet.push('Confirm which business service relies on the affected system.');
   else if (!targets.length)
     unmet.push(
-      'No service-to-system pathway has two third parties with confirmed support, monitoring or access links.',
+      'Identify two suppliers that support, monitor or can access the systems involved, and confirm this in the records.',
     );
   if (!referenceClaimIds.length)
-    unmet.push('No confirmed reference-time claim contains an ISO-8601 time with a UTC offset.');
-  if (people < 3)
-    unmet.push('Fewer than three people are recorded for the three player functions.');
+    unmet.push(
+      'Record a confirmed starting date and time with its time zone (for example, 09:00 +08:00).',
+    );
+  if (people < 3) unmet.push('Identify three different people for the three team roles.');
   return {
     libraryVersion: threatLibraryVersion,
     familyId: ransomwareFamily.id,
@@ -176,15 +177,14 @@ export function mapPathway(profile: Profile, plan: GeneratedPlan): ThreatPathway
   const claims = profile.environment?.claims ?? [];
   const name = (id: string) => known.get(id)?.name ?? id;
   const line = (claim: Claim): PathwayClaim => {
-    const value = claim.objectId
-      ? name(claim.objectId)
-      : claim.value === null
-        ? 'no value recorded'
-        : String(claim.value);
     return {
       claimId: claim.id,
       status: claim.status,
-      text: `${name(claim.subjectId)} / ${claim.predicate}: ${value}`.slice(0, 400),
+      text: claimWording(
+        claim,
+        name(claim.subjectId),
+        claim.objectId ? name(claim.objectId) : null,
+      ).slice(0, 400),
     };
   };
   const about = (subjectId: string, predicates: readonly Claim['predicate'][]) =>
@@ -286,7 +286,7 @@ export function mapPathway(profile: Profile, plan: GeneratedPlan): ThreatPathway
     familyId: plan.scenario.family,
     title: ransomwareFamily.title,
     entryStatement:
-      'Entry point not established. Hypotheses come from confirmed access links; they are facilitator planning aids, not rendered into the package or shown to players.',
+      'How this started is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.',
     entryHypotheses,
     target,
     services,

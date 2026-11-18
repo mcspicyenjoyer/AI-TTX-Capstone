@@ -10,7 +10,6 @@ import {
   CircleHelp,
   FileText,
   FileUp,
-  Fingerprint,
   Inbox,
   ListFilter,
   LoaderCircle,
@@ -43,11 +42,11 @@ import { GuardProvider, useGuardRegistry, type GuardState } from './unsaved-guar
 
 type Status = ProfileView['profile']['statements'][number]['status'];
 const statusLabels: Record<Status, string> = {
-  fact: 'Fact',
-  assumption: 'Assumption',
-  proposal: 'Proposal',
-  unknown: 'Unknown',
-  conflict: 'Conflict',
+  fact: optionLabel('fact'),
+  assumption: optionLabel('assumption'),
+  proposal: optionLabel('proposal'),
+  unknown: optionLabel('unknown'),
+  conflict: optionLabel('conflict'),
 };
 const statusIcons = {
   fact: CheckCircle2,
@@ -214,6 +213,32 @@ function App() {
   }
 
   const profile = view?.profile;
+  const isExample = profile?.profileId === 'example-sme-01' && profile.revisionId === 'profile-r1';
+  const typed = new Map(profile?.environment?.claims.map((claim) => [claim.id, claim]));
+  const peopleAndResources = new Map(
+    profile?.environment?.entities.map((item) => [item.id, item.name]),
+  );
+  function heading(statement: ProfileView['profile']['statements'][number]) {
+    const claim = typed.get(statement.id);
+    if (!claim) {
+      if (isExample && statement.id === 'soc' && statement.label === 'SOC operating model')
+        return 'Who watches for security problems?';
+      if (
+        isExample &&
+        statement.id === 'mssp-authority' &&
+        statement.label === 'MSSP containment authority'
+      )
+        return 'What can the security provider disconnect?';
+      if (isExample && statement.id === 'backup' && statement.label === 'Backup isolation')
+        return 'Are backup accounts kept separate?';
+      return statement.label;
+    }
+    const name = peopleAndResources.get(claim.subjectId);
+    // Only translate the intake-generated heading. Keep an author's own wording intact.
+    return name && statement.label === `${name}: ${claim.predicate}`.slice(0, 120)
+      ? `${name}: ${optionLabel(claim.predicate)}`
+      : statement.label;
+  }
   const counts = Object.fromEntries(
     Object.keys(statusLabels).map((key) => [
       key,
@@ -226,7 +251,7 @@ function App() {
         (status === 'all' || statement.status === status) &&
         (category === 'all' || statement.category === category) &&
         (source === 'all' || statement.evidence.some((item) => item.sourceId === source)) &&
-        `${statement.label} ${statement.value ?? ''} ${statement.explanation}`
+        `${heading(statement)} ${statement.label} ${statement.value ?? ''} ${statement.explanation}`
           .toLowerCase()
           .includes(search.toLowerCase()),
     ) ?? [];
@@ -267,7 +292,7 @@ function App() {
             </div>
             <p className="eyebrow">EXERCISE WORKSPACE</p>
             <h1>Workspace sign-in</h1>
-            <p className="muted">Local access</p>
+            <p className="muted">Discussion exercise for business teams</p>
             {error && (
               <div className="error" role="alert">
                 <TriangleAlert size={18} />
@@ -308,7 +333,7 @@ function App() {
                 onClick={() => navigate('intake')}
               >
                 <FileUp size={18} />
-                Source intake
+                Organisation sources
               </button>
             )}
             {actor.role === 'facilitator' && view ? (
@@ -335,7 +360,7 @@ function App() {
                 onClick={() => navigate('packages')}
               >
                 <ShieldCheck size={18} />
-                Package generation
+                Prepare the exercise
               </button>
             )}
             <button
@@ -446,9 +471,11 @@ function App() {
                             <CheckCircle2 size={20} />
                             <div>
                               <strong>Profile confirmed</strong>
-                              <p>
-                                {event.actorName} confirmed {event.revisionId}.
-                              </p>
+                              <p>{event.actorName} confirmed this profile version.</p>
+                              <details>
+                                <summary>Version reference</summary>
+                                <code>{event.revisionId}</code>
+                              </details>
                               <time dateTime={event.occurredAt}>{date(event.occurredAt)}</time>
                             </div>
                             <span className="sequence">#{event.sequence}</span>
@@ -480,7 +507,7 @@ function App() {
                         })}
                       </div>
                       <div className="section-heading">
-                        <h2>Organisation context</h2>
+                        <h2>What we know about the organisation</h2>
                         <span className="muted">
                           {filtered.length} of {profile.statements.length} entries
                         </span>
@@ -544,7 +571,7 @@ function App() {
                         <div className="entry-header">
                           <span>Profile entry</span>
                           <span>Recorded value</span>
-                          <span>Knowledge status</span>
+                          <span>What the sources support</span>
                           <span />
                         </div>
                         {filtered.length === 0 ? (
@@ -583,16 +610,25 @@ function App() {
                                   }
                                 >
                                   <span className="entry-label">
-                                    <strong>{statement.label}</strong>
+                                    <strong>{heading(statement)}</strong>
                                     <span className="category-name">
                                       {optionLabel(statement.category)}
                                     </span>
                                   </span>
                                   <span className={statement.value === null ? 'no-value' : ''}>
-                                    {statement.value ??
-                                      (statement.status === 'conflict'
-                                        ? 'Conflicting source values'
-                                        : 'Not supplied')}
+                                    {isExample &&
+                                    statement.id === 'soc' &&
+                                    statement.value ===
+                                      'MSSP monitoring; internal IT coordinates response'
+                                      ? 'The security provider watches for alerts. The internal IT team coordinates the response.'
+                                      : typeof typed.get(statement.id)?.value === 'boolean'
+                                        ? typed.get(statement.id)!.value
+                                          ? 'Yes'
+                                          : 'No'
+                                        : (statement.value ??
+                                          (statement.status === 'conflict'
+                                            ? 'Conflicting source values'
+                                            : 'Not supplied'))}
                                   </span>
                                   <span className={`evidence-status ${statement.status}`}>
                                     <Icon size={15} />
@@ -606,6 +642,12 @@ function App() {
                                 {open && (
                                   <div className="entry-evidence" id={`evidence-${statement.id}`}>
                                     <p>{statement.explanation}</p>
+                                    {heading(statement) !== statement.label && (
+                                      <p className="muted">
+                                        Recorded wording: {statement.label}
+                                        {statement.value === null ? '' : ` / ${statement.value}`}
+                                      </p>
+                                    )}
                                     {statement.evidence.map((item, index) => (
                                       <div className="source-excerpt" key={index}>
                                         <div>
@@ -638,11 +680,11 @@ function App() {
                         </div>
                         <dl className="revision-details">
                           <div>
-                            <dt>Revision</dt>
-                            <dd>{profile.revisionId}</dd>
+                            <dt>Profile version</dt>
+                            <dd>{profile.revisionNumber}</dd>
                           </div>
                           <div>
-                            <dt>Open uncertainties</dt>
+                            <dt>Items still uncertain</dt>
                             <dd>
                               {(counts.assumption ?? 0) +
                                 (counts.unknown ?? 0) +
@@ -687,14 +729,25 @@ function App() {
                             </button>
                           </>
                         )}
-                        <div className="revision-hash">
-                          <Fingerprint size={15} />
-                          <span title={view.contentHash}>{view.contentHash.slice(0, 16)}</span>
-                        </div>
+                        <details>
+                          <summary>Version reference and digital fingerprint</summary>
+                          <p className="muted">
+                            These identify the exact profile that was reviewed. Confirmation does
+                            not settle any remaining unknowns.
+                          </p>
+                          <p>
+                            Version:{' '}
+                            <code style={{ overflowWrap: 'anywhere' }}>{profile.revisionId}</code>
+                          </p>
+                          <p>
+                            Digital fingerprint:{' '}
+                            <code style={{ overflowWrap: 'anywhere' }}>{view.contentHash}</code>
+                          </p>
+                        </details>
                       </section>
                       <section className="sources-section">
                         <h2>
-                          Source register <span className="muted">{profile.sources.length}</span>
+                          Source documents <span className="muted">{profile.sources.length}</span>
                         </h2>
                         <ul>
                           {profile.sources.map((item) => (

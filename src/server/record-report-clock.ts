@@ -1,6 +1,6 @@
 import type { Release } from '../contracts/exercise.js';
 import type { Profile } from '../contracts/profile.js';
-import { evidenceText } from './generation-content.js';
+import { evidenceText, plainEvidenceText } from './generation-content.js';
 import { isReferenceTime, parseReferenceTime, type ReferenceTime } from './threat-library.js';
 
 type ReleasedText = Pick<Release, 'id' | 'body' | 'deliveries'>;
@@ -10,11 +10,15 @@ const bodies = (release: ReleasedText) =>
 
 // The frozen plan names its reference claim. The clock needs that confirmed claim's exact
 // rendered evidence line in a release; its time comes from the claim value, never other text.
-export function planClockReference(profile: Profile, claimId: string): ClockReference | null {
+export function planClockReference(
+  profile: Profile,
+  claimId: string,
+  plain = false,
+): ClockReference | null {
   const claim = profile.environment?.claims.find((item) => item.id === claimId);
   if (!claim || !isReferenceTime(claim)) return null;
   const time = parseReferenceTime(String(claim.value));
-  return time && { text: evidenceText({ claimId }, profile), time };
+  return time && { text: (plain ? plainEvidenceText : evidenceText)({ claimId }, profile), time };
 }
 
 // The frozen releases predate structured clock fields. Read only their simulation header and
