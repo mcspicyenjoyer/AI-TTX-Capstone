@@ -1,30 +1,100 @@
 import type { Claim, Entity, Profile } from '../contracts/profile.js';
 import { claimWording } from '../contracts/claim-wording.js';
-import type { GeneratedPlan } from '../contracts/generation.js';
+import type { GeneratedPlan, ThreatFamilyId } from '../contracts/generation.js';
 import type { FamilyAssessment, PathwayClaim, ThreatPathway } from '../contracts/threat.js';
 
-// Controlled threat library (ADR-037). Rules use claim predicates and knowledge states, never
-// organisation names, so any confirmed profile with the same structure can be mapped.
-export const threatLibraryVersion = 'threat-library-1' as const;
+// Controlled threat library (ADR-037, ADR-054). Rules use claim predicates and knowledge states,
+// never organisation names, so any confirmed profile with the same structure can be mapped.
+export const threatLibraryVersion = 'threat-library-2' as const;
 
+const csa = 'CSA, Singapore Cyber Landscape 2025/2026';
+const shared = {
+  start: 'The records must give a starting date and time, including the time zone.',
+  suppliers:
+    'Two suppliers must be named in the records as supporting, monitoring or having access to the systems involved.',
+  people: 'Assign three different people to cover the three team roles.',
+};
+// `reviewed` is false until the user has reviewed a family's wording (ADR-054). The app shows an
+// unreviewed family to the facilitator but does not generate from it.
+export const threatFamilies = {
+  'suspected-ransomware-file-unavailability': {
+    title: 'Suspected ransomware: shared files unavailable',
+    summary:
+      'Staff cannot open files they need for work. Ransomware is suspected, but the cause is not known. The team decides what to disconnect, what work can continue and when it is safe to restart.',
+    references: [
+      'MITRE ATT&CK T1486, Data Encrypted for Impact (technique name only; no procedures).',
+      'ENISA Threat Landscape: ransomware as a prime threat (narrative context, not a likelihood).',
+      'NIST CSF 2.0 Respond (RS.MA) and Recover (RC.RP) outcomes, adapted for discussion.',
+      `${csa}, pp. 29-30: 165 ransomware cases reported in 2025; SMEs were the most affected.`,
+    ],
+    rules: [
+      'The records must show which part of the business relies on the affected system.',
+      shared.start,
+      shared.suppliers,
+      shared.people,
+      'Only use the note about a missing security alert where monitoring of that system is not confirmed.',
+      'Knowing who has access does not tell us how the incident started. Possible explanations stay with the facilitator.',
+    ],
+    entry:
+      'How this started is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.',
+    reviewed: true,
+  },
+  'payment-request-fraud': {
+    title: 'Fake payment request',
+    summary:
+      "A request to pay money or change a supplier's bank details arrives by email. It may come from a misused account. The team decides whether to hold the payment, how to secure the account and who to tell.",
+    references: [
+      `${csa}, pp. 26-27: phishing email remains the main way in, with AI-written lures.`,
+      `${csa}, p. 99: deepfake "boss scams" ask finance staff for urgent transfers.`,
+      'NIST CSF 2.0 Respond (RS.MA) and Recover (RC.RP) outcomes, adapted for discussion.',
+    ],
+    rules: [
+      'The records must show which part of the business relies on the affected email or finance system.',
+      'The records must say whether sign-in checks (MFA) are used on that system, even if this is not known.',
+      'The records must name someone who can approve payments or account changes.',
+      shared.start,
+      shared.suppliers,
+      shared.people,
+    ],
+    entry:
+      'Whether an account was taken over is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.',
+    reviewed: false,
+  },
+  'supplier-access-data-theft': {
+    title: "Data copied through a supplier's access",
+    summary:
+      "Someone may have copied data through a supplier's remote access and threatens to publish it. Nothing is locked. The team decides how to limit the supplier's access, what data may be affected and who must be told.",
+    references: [
+      `${csa}, p. 100: many attacks now steal data instead of locking it, and one compromised IT supplier can reach many firms; SMEs should limit supplier access.`,
+      'NIST CSF 2.0 Respond (RS.MA) and Recover (RC.RP) outcomes, adapted for discussion.',
+    ],
+    rules: [
+      'A supplier must have confirmed access to the affected system in the records.',
+      'The records must say what data the affected system holds.',
+      'The records must show which part of the business relies on that system.',
+      'One of the two suppliers played by the facilitator must be the one with access.',
+      shared.start,
+      shared.people,
+    ],
+    entry:
+      "How the supplier's access was used, and what was taken, is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.",
+    reviewed: false,
+  },
+} as const satisfies Record<
+  ThreatFamilyId,
+  {
+    title: string;
+    summary: string;
+    references: readonly string[];
+    rules: readonly string[];
+    entry: string;
+    reviewed: boolean;
+  }
+>;
+// Kept for callers written before ADR-054.
 export const ransomwareFamily = {
   id: 'suspected-ransomware-file-unavailability',
-  title: 'Suspected ransomware: shared files unavailable',
-  summary:
-    'Staff cannot open files they need for work. Ransomware is suspected, but the cause is not known. The team decides what to disconnect, what work can continue and when it is safe to restart.',
-  references: [
-    'MITRE ATT&CK T1486, Data Encrypted for Impact (technique name only; no procedures).',
-    'ENISA Threat Landscape: ransomware as a prime threat (narrative context, not a likelihood).',
-    'NIST CSF 2.0 Respond (RS.MA) and Recover (RC.RP) outcomes, adapted for discussion.',
-  ],
-  rules: [
-    'The records must show which part of the business relies on the affected system.',
-    'The records must give a starting date and time, including the time zone.',
-    'Two suppliers must be named in the records as supporting, monitoring or having access to the systems involved.',
-    'Assign three different people to cover the three team roles.',
-    'Only use the note about a missing security alert where monitoring of that system is not confirmed.',
-    'Knowing who has access does not tell us how the incident started. Possible explanations stay with the facilitator.',
-  ],
+  ...threatFamilies['suspected-ransomware-file-unavailability'],
 } as const;
 
 const isoTime = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?(Z|[+-]\d{2}:\d{2})/;
@@ -112,7 +182,74 @@ export function monitoringFacts(profile: Profile, systemId: string): Claim[] {
   );
 }
 
-export function assessFamily(profile: Profile): FamilyAssessment {
+// Suppliers with confirmed access to the system (ADR-054, data theft through a supplier).
+export function supplierAccess(profile: Profile, systemId: string): string[] {
+  const known = entities(profile);
+  return facts(profile)
+    .filter(
+      (claim) =>
+        claim.predicate === 'access-to' &&
+        claim.objectId === systemId &&
+        known.get(claim.subjectId)?.kind === 'third-party',
+    )
+    .map((claim) => claim.subjectId);
+}
+
+// What a family needs of the target system beyond the shared pathway rules, in order. Empty
+// when every need is met.
+export function familyTargetProblems(
+  profile: Profile,
+  familyId: ThreatFamilyId,
+  systemId: string,
+): string[] {
+  const known = entities(profile);
+  const claims = profile.environment?.claims ?? [];
+  const problems: string[] = [];
+  if (familyId === 'payment-request-fraud') {
+    if (!claims.some((claim) => claim.predicate === 'mfa' && claim.subjectId === systemId))
+      problems.push(
+        'Record whether sign-in checks (MFA) are used on the affected system, even as not known.',
+      );
+    if (
+      !facts(profile).some(
+        (claim) => claim.predicate === 'authority' && known.get(claim.subjectId)?.kind === 'role',
+      )
+    )
+      problems.push('Confirm in the records who can approve payments or account changes.');
+  }
+  if (familyId === 'supplier-access-data-theft') {
+    if (!supplierAccess(profile, systemId).length)
+      problems.push('Confirm in the records a supplier with access to the affected system.');
+    if (
+      !facts(profile).some(
+        (claim) =>
+          claim.predicate === 'uses-data' &&
+          claim.subjectId === systemId &&
+          !!claim.objectId &&
+          known.get(claim.objectId)?.kind === 'data',
+      )
+    )
+      problems.push('Confirm in the records what data the affected system holds.');
+  }
+  return problems;
+}
+export function familyTargetProblem(
+  profile: Profile,
+  familyId: ThreatFamilyId,
+  systemId: string,
+): string | null {
+  return familyTargetProblems(profile, familyId, systemId)[0] ?? null;
+}
+
+export function assessFamilies(profile: Profile): FamilyAssessment[] {
+  return (Object.keys(threatFamilies) as ThreatFamilyId[]).map((id) => assessFamily(profile, id));
+}
+
+export function assessFamily(
+  profile: Profile,
+  familyId: ThreatFamilyId = 'suspected-ransomware-file-unavailability',
+): FamilyAssessment {
+  const family = threatFamilies[familyId];
   const known = entities(profile);
   const kind = (id: string | null, expected: Entity['kind']) =>
     !!id && known.get(id)?.kind === expected;
@@ -139,6 +276,12 @@ export function assessFamily(profile: Profile): FamilyAssessment {
       };
     })
     .filter((target) => target.supplierIds.length >= 2)
+    .filter((target) => !familyTargetProblem(profile, familyId, target.systemId))
+    .filter(
+      (target) =>
+        familyId !== 'supplier-access-data-theft' ||
+        supplierAccess(profile, target.systemId).some((id) => target.supplierIds.includes(id)),
+    )
     .slice(0, 30);
   const referenceClaimIds = (profile.environment?.claims ?? [])
     .filter(isReferenceTime)
@@ -146,11 +289,32 @@ export function assessFamily(profile: Profile): FamilyAssessment {
     .slice(0, 20);
   const people = [...known.values()].filter((entity) => entity.kind === 'role').length;
   const unmet: string[] = [];
+  const linked = pathways.filter(
+    (claim) =>
+      suppliers.filter(
+        (supplier) =>
+          supplierLinks(
+            profile,
+            supplier.id,
+            pathwayNodes(profile, claim.objectId!, claim.subjectId),
+          ).length,
+      ).length >= 2,
+  );
   if (!pathways.length) unmet.push('Confirm which business service relies on the affected system.');
-  else if (!targets.length)
+  else if (!linked.length)
     unmet.push(
       'Identify two suppliers that support, monitor or can access the systems involved, and confirm this in the records.',
     );
+  else if (!targets.length) {
+    // Report what is missing on the pathway that comes closest to fitting.
+    const closest = linked
+      .map((claim) => familyTargetProblems(profile, familyId, claim.objectId!))
+      .sort((a, b) => a.length - b.length)[0]!;
+    unmet.push(
+      closest[0] ??
+        'One of the two suppliers linked to the affected system must be the one with access.',
+    );
+  }
   if (!referenceClaimIds.length)
     unmet.push(
       'Record a confirmed starting date and time with its time zone (for example, 09:00 +08:00).',
@@ -158,11 +322,12 @@ export function assessFamily(profile: Profile): FamilyAssessment {
   if (people < 3) unmet.push('Identify three different people for the three team roles.');
   return {
     libraryVersion: threatLibraryVersion,
-    familyId: ransomwareFamily.id,
-    title: ransomwareFamily.title,
-    summary: ransomwareFamily.summary,
-    references: [...ransomwareFamily.references],
-    rules: [...ransomwareFamily.rules],
+    familyId,
+    title: family.title,
+    summary: family.summary,
+    references: [...family.references],
+    rules: [...family.rules],
+    reviewed: family.reviewed,
     applicable: !unmet.length,
     unmet,
     targets,
@@ -284,9 +449,8 @@ export function mapPathway(profile: Profile, plan: GeneratedPlan): ThreatPathway
   return {
     libraryVersion: threatLibraryVersion,
     familyId: plan.scenario.family,
-    title: ransomwareFamily.title,
-    entryStatement:
-      'How this started is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.',
+    title: threatFamilies[plan.scenario.family].title,
+    entryStatement: threatFamilies[plan.scenario.family].entry,
     entryHypotheses,
     target,
     services,

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Check, RotateCcw, Save, X } from 'lucide-react';
 import {
-  actionKinds,
   artefactKinds,
+  familyContent,
   followUpTitles,
   followUpTriggers,
-  noteKinds,
   playerRoles,
   type GeneratedFollowUp,
   type PackageDraftView,
@@ -42,6 +41,8 @@ export function FollowUpReview({
   onDirty: (dirty: boolean) => void;
 }) {
   const followUps = view.draft.plan?.followUps ?? [];
+  const family =
+    familyContent[view.draft.plan?.scenario.family ?? 'suspected-ransomware-file-unavailability'];
   const indexes = followUps.flatMap((item, index) => (item.parent === parent ? [index] : []));
   const [open, setOpen] = useState<number | null>(null);
   const [edit, setEdit] = useState<GeneratedFollowUp | null>(null);
@@ -222,14 +223,14 @@ export function FollowUpReview({
                                   ...m,
                                   questions: Array.from(
                                     event.target.selectedOptions,
-                                    (option) => option.value as (typeof actionKinds)[number],
+                                    (option) => option.value as (typeof family.actions)[number],
                                   ),
                                 },
                           ),
                         })
                       }
                     >
-                      {actionKinds.map((key) => (
+                      {family.actions.map((key) => (
                         <option key={key} value={key}>
                           {label(key)}
                         </option>
@@ -334,7 +335,7 @@ export function FollowUpReview({
                     })
                   }
                 >
-                  {(field === 'facilitatorNotes' ? noteKinds : actionKinds).map((key) => (
+                  {(field === 'facilitatorNotes' ? family.notes : family.actions).map((key) => (
                     <option key={key} value={key}>
                       {key === 'simulation-only' ? 'Exercise boundaries' : label(key)}
                     </option>

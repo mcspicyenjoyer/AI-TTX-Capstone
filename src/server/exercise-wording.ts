@@ -1,4 +1,4 @@
-import type { actionKinds, decisions, noteKinds } from '../contracts/generation.js';
+import type { actionKinds, decisionKinds, noteKinds } from '../contracts/generation.js';
 
 export const plainObjectives = {
   containment:
@@ -6,7 +6,21 @@ export const plainObjectives = {
   'minimum-continuity': 'Decide which work can safely continue and what the team needs to do it.',
   'authorised-restoration':
     'Check the recovered work and get approval before restarting the service.',
-} satisfies Record<(typeof decisions)[number], string>;
+  // Fake payment request (ADR-054; wording pending the user's review).
+  'payment-hold':
+    'Check the request through a trusted route before any money moves, and agree who can stop a payment.',
+  'account-containment':
+    'Decide how to secure the account that may be misused, who approves it and what evidence to keep.',
+  'notify-and-recover':
+    'Decide who must be told and how to ask the bank about the payment, without promising an outcome.',
+  // Data copied through a supplier's access (ADR-054; wording pending the user's review).
+  'supplier-access':
+    "Limit the supplier's access to what the business needs, with the right approval, while keeping evidence.",
+  'data-exposure':
+    "Work out what data may be affected, keeping the attacker's claims separate from what the records show.",
+  disclosure:
+    'Decide who checks whether this must be reported, who decides on the demand and who tells whom.',
+} satisfies Record<(typeof decisionKinds)[number], string>;
 
 // Each row is a participant question, the action to look for, and what would count as evidence.
 export const plainActions = {
@@ -70,6 +84,57 @@ export const plainActions = {
     'Record the decision, who approved it, the work owner, any limits and the next check.',
     'Records an owner, remaining restrictions and a time to check again.',
   ],
+  // ADR-054 families; wording pending the user's review.
+  'hold-payment-until-verified': [
+    'Should this payment go ahead, wait or be stopped? Who can decide?',
+    'Hold the payment until the request is checked, and name who can stop or release it.',
+    'Holds or stops the payment until it is checked; does not treat the message itself as proof.',
+  ],
+  'check-other-payments': [
+    'Have any other payments or bank-detail changes come from the same request or account?',
+    'Check recent payments and bank-detail changes linked to the same sender or account.',
+    'Asks for the check; does not assume other payments are safe or lost.',
+  ],
+  'secure-account-with-approval': [
+    'What will we do about the account, and who must approve it?',
+    'Decide how to secure the account, such as a password reset or signing out other sessions, and who approves it.',
+    'Names the steps and who approves them; a planned reset is not a completed one.',
+  ],
+  'contact-bank': [
+    'What will we ask the bank, and how will we reach them?',
+    'Contact the bank through its known route to ask whether the payment can be stopped or recalled.',
+    'Asks the bank without promising that the money can be recovered.',
+  ],
+  'decide-who-to-tell': [
+    'Who needs to hear about this, and who will tell them?',
+    'Decide which suppliers, customers and staff to tell, and who sends each message.',
+    'Names who will be told and by whom; does not claim anyone has been told yet.',
+  ],
+  'check-personal-data': [
+    'Could personal data be involved? Who decides whether this must be reported?',
+    'Ask whether personal data is involved and pass that question to the person responsible for data protection.',
+    'Raises the question with the right person; does not decide the legal outcome itself.',
+  ],
+  'limit-supplier-access': [
+    "Should we suspend or limit the supplier's access now? Who must approve it?",
+    "Decide whether to suspend or limit the supplier's access, who approves it, and what work still needs the supplier.",
+    'Names the change and who approves it; considers the work that depends on the supplier.',
+  ],
+  'assess-affected-data': [
+    'What data could have been reached, and how sensitive is it?',
+    'List the data that could have been reached through that access, and how sensitive it is.',
+    "Works from the company's own records; does not treat the attacker's list as proof.",
+  ],
+  'separate-claims-from-evidence': [
+    'What has the attacker claimed, and what do our own records show?',
+    "Keep the attacker's claims separate from what the company can confirm.",
+    'Neither accepts nor dismisses the claim without evidence.',
+  ],
+  'decide-response-to-demand': [
+    'Who decides how to respond to the demand, and who should advise them?',
+    'Name who decides on the demand and who advises them, such as the police or legal advisers.',
+    'Names the decision maker and advisers; does not commit to paying or promise the data stays private.',
+  ],
 } satisfies Record<(typeof actionKinds)[number], [string, string, string]>;
 
 export const plainNotes = {
@@ -90,4 +155,13 @@ export const plainNotes = {
     'Keeping the service on hold is a valid decision. Record what is missing, who will check it and when.',
   'grounded-clarifications-only':
     'Answer from the reviewed material. If it does not say, record the question instead of inventing an answer.',
+  // ADR-054 families; wording pending the user's review.
+  'payment-outcome-unknown':
+    "Do not say whether money has left, arrived or been recovered. The bank's answer is not known.",
+  'takeover-not-confirmed':
+    'Nobody has confirmed whether the account was taken over or the message was faked.',
+  'attacker-claims-unverified':
+    "The attacker's claims about the data are not confirmed. Do not confirm or deny them for the team.",
+  'supplier-fault-unknown':
+    'Nobody has established whether the supplier was at fault. Do not say the supplier was hacked or careless.',
 } satisfies Record<(typeof noteKinds)[number], string>;

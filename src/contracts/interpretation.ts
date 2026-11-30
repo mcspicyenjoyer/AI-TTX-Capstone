@@ -1,5 +1,5 @@
 import { Type, type Static } from '@sinclair/typebox';
-import { actionKinds } from './generation.js';
+import { actionKinds, legacyActionKinds } from './generation.js';
 import { TeamResponseSchema } from './outcomes.js';
 import { IdSchema } from './profile.js';
 
@@ -19,21 +19,25 @@ export const ResponseQuoteSchema = Type.Object(
   },
   strict,
 );
-export const ActionAssessmentSchema = Type.Object(
-  {
-    actionKey: choice(actionKinds),
-    label: choice(['present', 'partial', 'missing', 'unclear'] as const),
-    evidence: Type.Union([
-      Type.Array(ResponseQuoteSchema, { minItems: 1, maxItems: 3, uniqueItems: true }),
-      Type.Literal('no supporting text'),
-    ]),
-  },
-  strict,
-);
-export const ActionAssessmentsSchema = Type.Array(ActionAssessmentSchema, {
-  minItems: 1,
-  maxItems: 6,
-});
+// One assessed action. The provider schemas evaluated in October list exactly the original
+// twelve keys (ADR-051 pins them); stored records and later families use every key (ADR-054).
+function actionAssessment<T extends string>(keys: readonly T[]) {
+  return Type.Object(
+    {
+      actionKey: choice(keys),
+      label: choice(['present', 'partial', 'missing', 'unclear'] as const),
+      evidence: Type.Union([
+        Type.Array(ResponseQuoteSchema, { minItems: 1, maxItems: 3, uniqueItems: true }),
+        Type.Literal('no supporting text'),
+      ]),
+    },
+    strict,
+  );
+}
+export const ActionAssessmentSchema = actionAssessment(actionKinds);
+const actionAssessments = <T extends string>(keys: readonly T[]) =>
+  Type.Array(actionAssessment(keys), { minItems: 1, maxItems: 6 });
+export const ActionAssessmentsSchema = actionAssessments(actionKinds);
 export const ResponseEvidenceSchema = ActionAssessmentSchema.properties.evidence;
 export const EvaluationCaseIdSchema = Type.String({ pattern: '^[A-Za-z0-9][A-Za-z0-9-]{0,63}$' });
 const summaryEvidence = Type.Union([
@@ -49,8 +53,8 @@ const summaryEvidence = Type.Union([
   ),
   Type.Literal('no supporting text'),
 ]);
-const assessment = {
-  actions: ActionAssessmentsSchema,
+const assessmentFor = <T extends string>(keys: readonly T[]) => ({
+  actions: actionAssessments(keys),
   summary: Type.Object({ decision: summaryEvidence, rationale: summaryEvidence }, strict),
   risks: Type.Array(
     Type.Object(
@@ -70,27 +74,32 @@ const assessment = {
     ),
     { maxItems: 6 },
   ),
-};
+});
+const plainOutput = <T extends string>(keys: readonly T[]) =>
+  Type.Object({ ...assessmentFor(keys), recommendedFollowUpId: Type.Null() }, strict);
+const followUpOutput = <T extends string>(keys: readonly T[]) =>
+  Type.Object(
+    {
+      ...assessmentFor(keys),
+      recommendedFollowUpId: Type.Union([IdSchema, Type.Null()]),
+      followUpEvidence: summaryEvidence,
+    },
+    strict,
+  );
 // What the provider returns for an inject without follow-ups. Unchanged from
 // response-interpretation-1, whose evaluation used exactly this schema.
-export const InterpretationPlainOutputSchema = Type.Object(
-  { ...assessment, recommendedFollowUpId: Type.Null() },
-  strict,
-);
+export const InterpretationPlainOutputSchema = plainOutput(legacyActionKinds);
 // What the provider returns when the inject has two approved follow-ups (ADR-051): one of
 // their ids or null to abstain, with response evidence or "no supporting text".
-export const InterpretationFollowUpOutputSchema = Type.Object(
-  {
-    ...assessment,
-    recommendedFollowUpId: Type.Union([IdSchema, Type.Null()]),
-    followUpEvidence: summaryEvidence,
-  },
-  strict,
-);
+export const InterpretationFollowUpOutputSchema = followUpOutput(legacyActionKinds);
+// The same two shapes listing every library family's actions (ADR-054), for injects whose
+// expected actions are not all among the original twelve.
+export const InterpretationFamilyPlainOutputSchema = plainOutput(actionKinds);
+export const InterpretationFamilyFollowUpOutputSchema = followUpOutput(actionKinds);
 // The stored form covers both; earlier records have no follow-up evidence.
 export const InterpretationOutputSchema = Type.Object(
   {
-    ...assessment,
+    ...assessmentFor(actionKinds),
     recommendedFollowUpId: Type.Union([IdSchema, Type.Null()]),
     followUpEvidence: Type.Optional(summaryEvidence),
   },

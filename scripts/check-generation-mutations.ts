@@ -61,6 +61,9 @@ const privateReview = 'generation proposals stay private';
 // ADR-055 follow-up generation, review, play and record.
 const followUpTests = 'tests/follow-up-generation.test.ts';
 const followUpRules = 'follow-up rules';
+// ADR-054 library families.
+const familyTests = 'tests/threat-families.test.ts';
+const familyRules = 'a plan may use only its own family';
 const mutations: Mutation[] = [
   {
     name: 'preparation plan source exists and is a plan',
@@ -250,10 +253,17 @@ const mutations: Mutation[] = [
     name: 'family eligibility decided before the 30-pathway cap',
     file: 'src/server/threat-library.ts',
     test: library,
-    edit: replaceOnce(
-      '    .filter((target) => target.supplierIds.length >= 2)\n    .slice(0, 30);',
-      '    .slice(0, 30)\n    .filter((target) => target.supplierIds.length >= 2);',
-    ),
+    // Move the cap ahead of every eligibility filter (ADR-054 added the family filters).
+    edit: (source) =>
+      replaceOnce(
+        '    )\n    .slice(0, 30);\n  const referenceClaimIds',
+        '    );\n  const referenceClaimIds',
+      )(
+        replaceOnce(
+          '    .filter((target) => target.supplierIds.length >= 2)\n',
+          '    .slice(0, 30)\n    .filter((target) => target.supplierIds.length >= 2)\n',
+        )(source),
+      ),
   },
   {
     name: 'report clock uses the plan reference claim',
@@ -481,6 +491,73 @@ const mutations: Mutation[] = [
     testFile: followUpTests,
     edit: replaceOnce("'[no response required]'", "'[unanswered]'"),
   },
+
+  {
+    name: 'unreviewed family cannot be requested',
+    file: service,
+    test: 'a family that has not been reviewed',
+    testFile: familyTests,
+    edit: removeRule('waiting for its wording to be reviewed'),
+  },
+  {
+    name: 'proposal family matches the request',
+    file: service,
+    test: 'a family that has not been reviewed',
+    testFile: familyTests,
+    edit: removeRule('The proposal is for another scenario'),
+  },
+  {
+    name: 'family objectives',
+    file: content,
+    test: familyRules,
+    testFile: familyTests,
+    edit: removeRule("The objectives must be the selected family's three decisions."),
+  },
+  {
+    name: 'family updates',
+    file: content,
+    test: familyRules,
+    testFile: familyTests,
+    edit: removeRule("Use only the selected family's updates."),
+  },
+  {
+    name: 'family questions and actions',
+    file: content,
+    test: familyRules,
+    testFile: familyTests,
+    edit: removeRule("Use only the selected family's questions and actions."),
+  },
+  {
+    name: 'family facilitator notes',
+    file: content,
+    test: familyRules,
+    testFile: familyTests,
+    edit: removeRule("Use only the selected family's facilitator notes."),
+  },
+  {
+    name: 'data family plays the supplier with access',
+    file: content,
+    test: familyRules,
+    testFile: familyTests,
+    edit: removeRule('One facilitator-played supplier must be the supplier with access.'),
+  },
+  {
+    name: 'family target structure',
+    file: content,
+    test: familyRules,
+    testFile: familyTests,
+    edit: replaceOnce('if (targetProblem) throw new Error(targetProblem);', ''),
+  },
+  {
+    name: 'new families only in current wording',
+    file: content,
+    test: 'new families compile with their own wording',
+    testFile: familyTests,
+    edit: replaceOnce(
+      "if (familyId !== 'suspected-ransomware-file-unavailability' && !plain)",
+      'if (false)',
+    ),
+  },
 ];
 const results: { rule: string; test: string; detected: boolean }[] = [];
 try {
@@ -496,6 +573,7 @@ try {
       'tests/generation.test.ts',
       'tests/exercise.test.ts',
       followUpTests,
+      familyTests,
     ],
     { cwd: temporary, encoding: 'utf8', timeout: 90_000 },
   );

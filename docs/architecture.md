@@ -78,6 +78,8 @@ This proposal addresses the current trial's missing decision-enabling supplier e
 
 ### Confirmed-profile package generation
 
+1 December 2026 (ADR-054): the [threat library](../src/server/threat-library.ts) holds three families, each with structural applicability rules and a `reviewed` flag; the facilitator picks one on the Prepare screen. [`familyContent`](../src/contracts/generation.ts) lists each family's decisions, updates, actions and notes, and plan validation keeps a plan within its family. Wording lives in the same tables as before ([plain wording](../src/server/exercise-wording.ts), [composition](../src/server/generation-content.ts)); the prompt takes the family's sentences, and the ransomware prompt is unchanged apart from the library version label.
+
 Implemented under ADR-032 in [contracts](../src/contracts/generation.ts), [composition/validation](../src/server/generation-content.ts), [service](../src/server/generation-service.ts), [store](../src/server/generation-store.ts) and [review UI](../src/ui/package-workspace.tsx).
 
 - Operator-only `package-target.json` in the external application data directory pins profile ID, immutable revision ID/hash, the intake review revision that produced it and that review's historical hash. Generation, model completion, review and freeze recheck the exact current confirmation and reviewer membership. The configuration is not a browser-provided alternative profile. Existing example/operational packages remain unchanged.

@@ -1,6 +1,6 @@
 import { Type, type Static, type TSchema } from '@sinclair/typebox';
 import { IdSchema } from './profile.js';
-import { decisions } from './generation.js';
+import { decisionKinds } from './generation.js';
 import { RecordReportViewSchema } from './record-report.js';
 
 const strict = { additionalProperties: false };
@@ -59,7 +59,7 @@ const outputProperties = <T extends TSchema>(action: T) => ({
   objectives: Type.Array(
     Type.Object(
       {
-        objectiveId: choice(decisions),
+        objectiveId: choice(decisionKinds),
         strengths: Type.Array(FindingSchema, { maxItems: 4 }),
         areasForImprovement: Type.Array(FindingSchema, { maxItems: 4 }),
       },

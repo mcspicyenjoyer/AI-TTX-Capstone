@@ -30,7 +30,8 @@ export function prepareInterpretationRun(
   const generator = new GenerationService(store, target, true);
   let draft = generator.generate(actor, { ...target, commandId: randomUUID() });
   generator.claim();
-  if (plan.followUps)
+  // Unreviewed families (ADR-054) cannot be requested yet, so their proposals are stored directly.
+  if (plan.followUps && plan.scenario.family === 'suspected-ransomware-file-unavailability')
     generator.complete({
       id: draft.draft.id,
       failed: false,

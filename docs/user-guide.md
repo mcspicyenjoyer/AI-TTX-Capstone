@@ -24,7 +24,7 @@ The **operator** starts the app, sets up the chosen organisation and supplies ac
 
 ## 2. Prepare the exercise
 
-1. In **Prepare the exercise**, check whether the available scenario fits this organisation. Resolve missing information with the operator or leave it recorded as unknown. Do not change facts simply to pass a check.
+1. In **Prepare the exercise**, choose a scenario and check whether it fits this organisation. Scenarios marked "Wording not yet reviewed" cannot be used yet. Resolve missing information with the operator or leave it recorded as unknown. Do not change facts simply to pass a check.
 2. Choose an existing editable draft, or use **Generate draft** to request a new one. A generated draft is a suggestion; it has not been sent to anyone. A locked package or completed exercise is not an editable draft.
 3. Read **Scenario** and **Business impact**. In **Briefing**, choose the plan being exercised and assign a person to each role. Put only common background in the shared briefing. Keep each specialist's information with that role. Save the briefing before reviewing the updates: changing it clears earlier acceptances and image attachments.
 4. Read each of the five **Exercise updates** from the intended role's point of view. What changed? What decision is needed now? Check the message, sender, exercise time and recipients. Preview the saved role messages. Keep the expected answers and your evaluation notes private. Use [Writing for exercise teams](writing-for-exercise-teams.md) when a label needs a plain explanation.

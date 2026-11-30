@@ -5,7 +5,11 @@ const strict = { additionalProperties: false };
 const text = (maxLength: number) => Type.String({ minLength: 1, maxLength });
 
 // Application-owned threat library entries; new families need reviewed content first (ADR-037).
-export const threatFamilyIds = ['suspected-ransomware-file-unavailability'] as const;
+export const threatFamilyIds = [
+  'suspected-ransomware-file-unavailability',
+  'payment-request-fraud',
+  'supplier-access-data-theft',
+] as const;
 export const ThreatFamilyIdSchema = Type.Union(threatFamilyIds.map((id) => Type.Literal(id)));
 
 // One profile claim on the mapped pathway, keeping its original knowledge state.
@@ -25,7 +29,7 @@ const PathwayNodeSchema = Type.Object(
 // Facilitator-only, derived from the immutable plan and confirmed profile; never in a package.
 export const ThreatPathwaySchema = Type.Object(
   {
-    libraryVersion: Type.Literal('threat-library-1'),
+    libraryVersion: Type.Literal('threat-library-2'),
     familyId: ThreatFamilyIdSchema,
     title: text(160),
     entryStatement: text(400),
@@ -46,12 +50,14 @@ export const ThreatPathwaySchema = Type.Object(
 // Whether a library family applies to the confirmed profile, with the eligible choices.
 export const FamilyAssessmentSchema = Type.Object(
   {
-    libraryVersion: Type.Literal('threat-library-1'),
+    libraryVersion: Type.Literal('threat-library-2'),
     familyId: ThreatFamilyIdSchema,
     title: text(160),
     summary: text(600),
     references: Type.Array(text(300), { maxItems: 6 }),
     rules: Type.Array(text(300), { maxItems: 10 }),
+    // False until the user has reviewed the family's wording; it cannot be generated yet.
+    reviewed: Type.Boolean(),
     applicable: Type.Boolean(),
     unmet: Type.Array(text(300), { maxItems: 10 }),
     // Each service-to-system pathway with the suppliers linked to it.

@@ -23,7 +23,7 @@ import {
   sameBinding,
   validateGeneratedPlan,
 } from './generation-content.js';
-import { assessFamily, mapPathway } from './threat-library.js';
+import { assessFamilies, assessFamily, mapPathway } from './threat-library.js';
 import { imageSourceHash } from './artefact-image-content.js';
 
 function conflict(message: string): never {
@@ -92,7 +92,7 @@ export class GenerationService {
     return {
       target: this.target,
       profile,
-      families: [assessFamily(profile)],
+      families: assessFamilies(profile),
       ready: this.enabled,
       reason: this.enabled
         ? ''
@@ -149,7 +149,11 @@ export class GenerationService {
       const replay = this.replay(actor, input.commandId, hash);
       if (replay) return replay;
       if (!this.enabled) conflict('AI drafting is off.');
-      const family = assessFamily(profile);
+      const familyId = input.familyId ?? 'suspected-ransomware-file-unavailability';
+      const family = assessFamily(profile, familyId);
+      // ADR-054: a family is offered for generation only after its wording has been reviewed.
+      if (!family.reviewed)
+        conflict('This scenario is waiting for its wording to be reviewed before it can be used.');
       if (!family.applicable)
         conflict(
           ('No available scenario fits the confirmed profile. ' + family.unmet[0]).slice(0, 300),
@@ -164,6 +168,7 @@ export class GenerationService {
       const draft: PackageDraft = {
         id: `package-${randomUUID()}`,
         wordingVersion: 'plain-1',
+        familyId,
         ownerId: actor.id,
         revision: 1,
         target: this.target!,
@@ -206,7 +211,12 @@ export class GenerationService {
           },
           'generation-started',
         );
-        return { id: draft.id, target: draft.target, profile };
+        return {
+          id: draft.id,
+          target: draft.target,
+          profile,
+          familyId: draft.familyId ?? 'suspected-ransomware-file-unavailability',
+        };
       } catch {
         this.fail(draft, 'The confirmed profile binding changed before generation.');
         return null;
@@ -229,6 +239,8 @@ export class GenerationService {
           profile,
           draft.target,
         );
+        if (plan.scenario.family !== (draft.familyId ?? 'suspected-ransomware-file-unavailability'))
+          throw new Error('The proposal is for another scenario than the one requested.');
         const next: PackageDraft = {
           ...draft,
           revision: draft.revision + 1,

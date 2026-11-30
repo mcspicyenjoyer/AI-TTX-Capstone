@@ -1,0 +1,450 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, test } from 'node:test';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import { buildApp } from '../src/server/app.js';
+import { Store } from '../src/server/storage.js';
+import { GenerationService } from '../src/server/generation-service.js';
+import { RecordReportService } from '../src/server/record-report-service.js';
+import {
+  compileGeneratedPackage,
+  generationPrompt,
+  generationPromptVersions,
+  objectiveCoverageProblems,
+  validateGeneratedPlan,
+} from '../src/server/generation-content.js';
+import { assessFamilies, assessFamily, threatFamilies } from '../src/server/threat-library.js';
+import {
+  familyInterpretationPromptVersion,
+  familyFollowUpPromptVersion,
+  followUpPromptVersion,
+  interpretationPromptVersion,
+  interpretationPromptVersionFor,
+} from '../src/server/interpretation-content.js';
+import { validateAar } from '../src/server/aar-content.js';
+import {
+  InterpretationFamilyPlainOutputSchema,
+  InterpretationPlainOutputSchema,
+  type InterpretationInput,
+} from '../src/contracts/interpretation.js';
+import { checkReportReferences } from '../src/contracts/record-report.js';
+import {
+  familyContent,
+  type GeneratedPlan,
+  type PackageDraft,
+} from '../src/contracts/generation.js';
+import type { Profile } from '../src/contracts/profile.js';
+import {
+  dataTheftPlan,
+  familiesProfile,
+  familiesTarget,
+  generationPlan,
+  generationProfile,
+  generationTarget,
+  paymentPlan,
+} from './generation-fixture.js';
+import { prepareInterpretationRun } from './interpretation-fixture.js';
+import { fakeAar } from './aar-fixture.js';
+
+// ADR-054: library families from CSA's Singapore Cyber Landscape 2025/2026. The two added
+// families are complete but unreviewed, so they can be checked here but not requested.
+let directory: string, app: FastifyInstance, store: Store;
+beforeEach(async () => {
+  directory = mkdtempSync(join(tmpdir(), 'ttx-threat-families-'));
+  app = await buildApp({
+    dataDirectory: directory,
+    publicPort: 3000,
+    packageTarget: familiesTarget,
+  });
+  store = new Store(join(directory, 'ttx.sqlite'));
+});
+afterEach(async () => {
+  store.close();
+  await app.close();
+  assert(resolve(directory).startsWith(join(resolve(tmpdir()), 'ttx-threat-families-')));
+  rmSync(directory, { recursive: true, force: true });
+});
+const valid = (plan: GeneratedPlan, profile: Profile = familiesProfile) =>
+  validateGeneratedPlan(plan, profile, familiesTarget);
+function draft(plan: GeneratedPlan, plain = true): PackageDraft {
+  const at = '2026-12-01T00:00:00.000Z';
+  return {
+    id: 'package-family-test',
+    ...(plain ? { wordingVersion: 'plain-1' as const } : {}),
+    ownerId: 'facilitator',
+    revision: 2,
+    target: familiesTarget,
+    status: 'review',
+    plan,
+    reviews: Array(5).fill('pending'),
+    error: null,
+    createdAt: at,
+    updatedAt: at,
+    runId: null,
+    frozenPackageHash: null,
+    inputTokens: null,
+    outputTokens: null,
+  };
+}
+
+test('each family applies only where the confirmed profile has the structure it needs', () => {
+  const families = assessFamilies(familiesProfile);
+  assert.deepEqual(
+    families.map((family) => [family.familyId, family.applicable, family.reviewed]),
+    [
+      ['suspected-ransomware-file-unavailability', true, true],
+      ['payment-request-fraud', true, false],
+      ['supplier-access-data-theft', true, false],
+    ],
+  );
+  assert.deepEqual(
+    families[1]!.targets.map((target) => target.systemId),
+    ['mail'],
+  );
+  assert.deepEqual(
+    families[2]!.targets.map((target) => target.systemId),
+    ['payroll'],
+  );
+  // Every family cites its source; the new ones cite CSA's report pages.
+  for (const id of ['payment-request-fraud', 'supplier-access-data-theft'] as const)
+    assert.ok(
+      threatFamilies[id].references.some((item) =>
+        item.startsWith('CSA, Singapore Cyber Landscape 2025/2026, p'),
+      ),
+    );
+  const without = (ids: string[]) => {
+    const profile = structuredClone(familiesProfile);
+    profile.environment!.claims = profile.environment!.claims.filter(
+      (claim) => !ids.includes(claim.id),
+    );
+    return profile;
+  };
+  // No recorded sign-in checks on the mail system: the payment family no longer fits.
+  assert.match(
+    assessFamily(without(['mail-mfa']), 'payment-request-fraud').unmet[0]!,
+    /sign-in checks \(MFA\)/,
+  );
+  // No supplier access or no recorded data on payroll: the data family no longer fits.
+  assert.match(
+    assessFamily(without(['payroll-access']), 'supplier-access-data-theft').unmet[0]!,
+    /supplier with access/,
+  );
+  assert.match(
+    assessFamily(without(['payroll-data']), 'supplier-access-data-theft').unmet[0]!,
+    /what data the affected system holds/,
+  );
+  // Proposals and unknowns do not count as confirmed access.
+  const proposed = structuredClone(familiesProfile);
+  proposed.environment!.claims.find((claim) => claim.id === 'payroll-access')!.status = 'proposal';
+  assert.equal(assessFamily(proposed, 'supplier-access-data-theft').applicable, false);
+  // The original profile has neither pathway, and ransomware is unaffected.
+  assert.deepEqual(
+    assessFamilies(generationProfile).map((family) => family.applicable),
+    [true, false, false],
+  );
+});
+
+test('a family that has not been reviewed cannot be requested, even when it fits', () => {
+  const actor = store.loginIdentity('facilitator')!.actor;
+  store.transaction(() => store.publishIntakeProfile(structuredClone(familiesProfile), actor));
+  const service = new GenerationService(store, familiesTarget, true);
+  for (const familyId of ['payment-request-fraud', 'supplier-access-data-theft'] as const)
+    assert.throws(
+      () =>
+        service.generate(actor, {
+          commandId: randomUUID(),
+          profileId: familiesTarget.profileId,
+          profileRevisionId: familiesTarget.profileRevisionId,
+          profileHash: familiesTarget.profileHash,
+          familyId,
+        }),
+      /waiting for its wording to be reviewed/,
+    );
+  assert.equal(store.generation.list().length, 0);
+  // A ransomware request records its family, and a proposal for another family is refused.
+  const queued = service.generate(actor, {
+    commandId: randomUUID(),
+    profileId: familiesTarget.profileId,
+    profileRevisionId: familiesTarget.profileRevisionId,
+    profileHash: familiesTarget.profileHash,
+  });
+  assert.equal(queued.draft.familyId, 'suspected-ransomware-file-unavailability');
+  const job = service.claim()!;
+  assert.equal(job.familyId, 'suspected-ransomware-file-unavailability');
+  service.complete({
+    id: job.id,
+    failed: false,
+    output: paymentPlan(),
+    inputTokens: 1,
+    outputTokens: 1,
+  });
+  assert.equal(service.get(actor, queued.draft.id).draft.status, 'failed');
+});
+
+test('a plan may use only its own family decisions, updates, actions and notes', () => {
+  assert.doesNotThrow(() => valid(paymentPlan()));
+  assert.doesNotThrow(() => valid(dataTheftPlan()));
+  assert.deepEqual(objectiveCoverageProblems(paymentPlan()), []);
+  assert.deepEqual(objectiveCoverageProblems(dataTheftPlan()), []);
+  const cases: [string, () => GeneratedPlan, RegExp][] = [
+    [
+      'objectives of another family',
+      () => {
+        const plan = paymentPlan();
+        plan.objectives = [...familyContent['supplier-access-data-theft'].decisions];
+        return plan;
+      },
+      /objectives must be the selected family/,
+    ],
+    [
+      'an update from the ransomware family',
+      () => {
+        const plan = paymentPlan();
+        plan.positions[0]!.event = 'files-unavailable';
+        return plan;
+      },
+      /only the selected family's updates/,
+    ],
+    [
+      'an action from another family',
+      () => {
+        const plan = paymentPlan();
+        plan.positions[0]!.expectedActions.push('verify-recovery-source');
+        return plan;
+      },
+      /only the selected family's questions and actions/,
+    ],
+    [
+      'a question from another family in a follow-up',
+      () => {
+        const plan = dataTheftPlan();
+        plan.followUps![0]!.response = 'required';
+        plan.followUps![0]!.expectedActions = ['contact-bank'];
+        plan.followUps![0]!.evaluationCriteria = ['contact-bank'];
+        plan.followUps![0]!.messages.forEach((message) => (message.questions = ['contact-bank']));
+        return plan;
+      },
+      /only the selected family's questions and actions/,
+    ],
+    [
+      'a note from another family',
+      () => {
+        const plan = dataTheftPlan();
+        plan.positions[2]!.facilitatorNotes.push('payment-outcome-unknown');
+        return plan;
+      },
+      /only the selected family's facilitator notes/,
+    ],
+    [
+      'decisions out of the family order',
+      () => {
+        const plan = paymentPlan();
+        plan.positions[1]!.decision = 'account-containment';
+        plan.positions[3]!.decision = 'payment-hold';
+        return plan;
+      },
+      /three decision points once, in order/,
+    ],
+    [
+      'the ransomware target for the payment family',
+      () => {
+        const plan = paymentPlan();
+        plan.scenario.systemId = 'fs';
+        plan.scenario.serviceId = 'service';
+        return plan;
+      },
+      /sign-in checks \(MFA\)/,
+    ],
+  ];
+  for (const [name, make, pattern] of cases) assert.throws(() => valid(make()), pattern, name);
+  // The data family needs the supplier with access among those the facilitator plays.
+  const profile = structuredClone(familiesProfile);
+  profile.environment!.entities.push({
+    ...profile.environment!.entities.find((item) => item.id === 'msp')!,
+    id: 'host',
+    name: 'Harbour Hosting',
+  });
+  profile.environment!.claims.push({
+    ...profile.environment!.claims.find((item) => item.id === 'payroll-monitor')!,
+    id: 'payroll-host',
+    predicate: 'supported-by',
+    objectId: 'host',
+  });
+  const target = {
+    ...familiesTarget,
+    profileHash: createHash('sha256').update(JSON.stringify(profile)).digest('hex'),
+  };
+  const plan = dataTheftPlan();
+  Object.assign(plan, { profileHash: target.profileHash });
+  plan.facilitatorSupplierIds = ['soc', 'host'];
+  assert.throws(() => validateGeneratedPlan(plan, profile, target), /supplier with access/);
+});
+
+test('new families compile with their own wording and only in the current wording version', () => {
+  const payment = compileGeneratedPackage(draft(paymentPlan()), familiesProfile);
+  assert.equal(payment.title, 'Teralqen test context: suspicious payment request');
+  assert.equal(payment.injects.length, 11);
+  assert.match(
+    payment.scenario!,
+    /^A request to make a payment or change a supplier's bank details came through TE-MAIL\./,
+  );
+  assert.equal(payment.injects[1]!.title, 'Is the request genuine?');
+  assert.equal(payment.injects[1]!.decisionPoint, 'payment-hold');
+  assert.match(payment.injects[5]!.title, /Payment on hold/);
+  assert.match(
+    payment.injects[5]!.followUpOf!.trigger,
+    /checks the request through a known contact/,
+  );
+  assert.match(
+    payment.objectives![0]!,
+    /^Check the request through a trusted route before any money moves/,
+  );
+  const data = compileGeneratedPackage(draft(dataTheftPlan()), familiesProfile);
+  assert.equal(data.title, "Teralqen test context: data copied through a supplier's access");
+  assert.match(
+    data.injects[2]!.roleBodies![0]!.body,
+    /A message claims that data from TE-PAY has been copied/,
+  );
+  assert.match(
+    data.injects[0]!.facilitatorNotes,
+    /The attacker's claims about the data are not confirmed/,
+  );
+  // Older wording exists only for ransomware.
+  assert.throws(
+    () => compileGeneratedPackage(draft(paymentPlan(), false), familiesProfile),
+    /current wording version/,
+  );
+});
+
+test('each family has its own generation recipe; the ransomware prompt changes only its library label', () => {
+  // The five-position-10 prompt with threat-library-1 replaced by threat-library-2.
+  assert.equal(
+    createHash('sha256')
+      .update(generationPrompt(generationProfile, generationTarget))
+      .digest('hex'),
+    'ee98c425b9a05d4ddda692900b4619693fcedbad54a6823b8e3918a845d810e3',
+  );
+  assert.deepEqual(generationPromptVersions, {
+    'suspected-ransomware-file-unavailability': 'five-position-11',
+    'payment-request-fraud': 'payment-request-1',
+    'supplier-access-data-theft': 'supplier-data-1',
+  });
+  const payment = generationPrompt(familiesProfile, familiesTarget, 'payment-request-fraud');
+  assert.ok(
+    payment.includes('Objectives are payment-hold, account-containment, notify-and-recover.'),
+  );
+  assert.ok(payment.includes('create a criminal fraud group'));
+  assert.ok(payment.includes('Never write a bank account number.'));
+  assert.ok(payment.includes('"hold-payment-until-verified"'));
+  // Another family's actions, notes and follow-up events are not offered.
+  for (const key of [
+    'verify-recovery-source',
+    'restore-evidence-unknown',
+    'restart-pressed',
+    'limit-supplier-access',
+  ])
+    assert.ok(!payment.includes(`"${key}"`), key);
+  assert.ok(payment.includes('"targets":[{"systemId":"mail"'));
+  const data = generationPrompt(familiesProfile, familiesTarget, 'supplier-access-data-theft');
+  assert.ok(
+    data.includes('Include the supplier with access to the target among facilitatorSupplierIds.'),
+  );
+  assert.ok(!data.includes('"hold-payment-until-verified"'));
+});
+
+test('interpretation keeps the evaluated recipes for the original actions and versions the rest', () => {
+  const input = (keys: string[], followUps = false): InterpretationInput =>
+    ({
+      releasedRoleBodies: [{ roleId: 'internal-it', body: 'Test update.' }],
+      expectedActions: keys.map((key) => ({ key, text: 'Test action.' })),
+      evaluationCriteria: ['Test criterion.'],
+      response: { actions: 'Hold it.', rationale: 'Unchecked.', informationRequests: '' },
+      ...(followUps
+        ? {
+            followUps: [
+              { id: 'position-2-a', option: 'a', trigger: 'Held.' },
+              { id: 'position-2-b', option: 'b', trigger: 'Paid.' },
+            ],
+          }
+        : {}),
+    }) as InterpretationInput;
+  assert.equal(
+    interpretationPromptVersionFor(input(['establish-scope'])),
+    interpretationPromptVersion,
+  );
+  assert.equal(
+    interpretationPromptVersionFor(input(['establish-scope'], true)),
+    followUpPromptVersion,
+  );
+  assert.equal(
+    interpretationPromptVersionFor(input(['establish-scope', 'hold-payment-until-verified'])),
+    familyInterpretationPromptVersion,
+  );
+  assert.equal(
+    interpretationPromptVersionFor(input(['contact-bank'], true)),
+    familyFollowUpPromptVersion,
+  );
+  // The evaluated provider schema still lists only the original twelve keys.
+  assert.ok(
+    !JSON.stringify(InterpretationPlainOutputSchema).includes('hold-payment-until-verified'),
+  );
+  assert.ok(
+    JSON.stringify(InterpretationFamilyPlainOutputSchema).includes('hold-payment-until-verified'),
+  );
+});
+
+test('a payment-family exercise plays, follows up and is recorded under its own objectives', () => {
+  const context = prepareInterpretationRun(
+    store,
+    true,
+    undefined,
+    [],
+    paymentPlan(),
+    familiesProfile,
+    familiesTarget,
+    undefined,
+    'a',
+  );
+  assert.deepEqual(
+    store.exercises.releases(context.runId).map((release) => release.injectId),
+    [
+      'position-1',
+      'position-2',
+      'position-2-a',
+      'position-3',
+      'position-4',
+      'position-4-a',
+      'position-5',
+      'position-5-a',
+    ],
+  );
+  const snapshot = new RecordReportService(store).capture(
+    context.actor,
+    context.runId,
+    randomUUID(),
+  );
+  assert.deepEqual(
+    snapshot.report.objectives.map((objective) => [objective.id, objective.positions]),
+    [
+      ['payment-hold', [1, 2]],
+      ['account-containment', [3, 4]],
+      ['notify-and-recover', [5]],
+    ],
+  );
+  assert.doesNotThrow(() => checkReportReferences(snapshot.report));
+  assert.doesNotThrow(() => validateAar(fakeAar(snapshot), snapshot));
+  // A mix of two families' objectives is not a valid record.
+  const mixed = structuredClone(snapshot.report);
+  mixed.objectives[2]!.id = 'disclosure';
+  assert.throws(() => checkReportReferences(mixed), /objective mapping/);
+  // Ransomware runs still record their original objectives.
+  assert.deepEqual(familyContent['suspected-ransomware-file-unavailability'].decisions, [
+    'containment',
+    'minimum-continuity',
+    'authorised-restoration',
+  ]);
+  assert.ok(generationPlan().objectives.length === 3);
+});

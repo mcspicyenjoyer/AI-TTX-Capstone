@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Actor } from '../contracts/profile.js';
-import { decisions } from '../contracts/generation.js';
+import { familyContent } from '../contracts/generation.js';
 import type { InterpretationOutput } from '../contracts/interpretation.js';
 import {
   type ReportRecord,
@@ -105,7 +105,8 @@ export class RecordReportService {
         packageId: definition.id,
         packageRevisionId: definition.revisionId,
         packageHash: context.hash,
-        objectives: decisions.map((key) => ({
+        // The family's decisions in their canonical order (ADR-036, ADR-054).
+        objectives: familyContent[plan.scenario.family].decisions.map((key) => ({
           id: key,
           text: definition.objectives![objectiveOrder.indexOf(key)]!,
           positions: [],

@@ -4,6 +4,7 @@ import {
   type InterpretationInput,
   type InterpretationOutput,
 } from '../contracts/interpretation.js';
+import { legacyActionKinds } from '../contracts/generation.js';
 import { readStored } from './validation.js';
 import { readActionAssessments, validateResponseEvidence } from './interpretation-validation.js';
 
@@ -28,8 +29,19 @@ if (!interpretationInstructions.endsWith(plainClosing))
 export const followUpInstructions =
   interpretationInstructions.slice(0, -plainClosing.length) + followUpClosing;
 
+// ADR-054: an inject whose expected actions are not all among the original twelve uses the same
+// instructions with a provider schema listing every family's actions, under its own version.
+export const familyInterpretationPromptVersion = 'response-interpretation-3';
+export const familyFollowUpPromptVersion = 'response-interpretation-4';
+export function usesLegacyActions(input: InterpretationInput): boolean {
+  return input.expectedActions.every((action) =>
+    (legacyActionKinds as readonly string[]).includes(action.key),
+  );
+}
 export function interpretationPromptVersionFor(input: InterpretationInput): string {
-  return input.followUps ? followUpPromptVersion : interpretationPromptVersion;
+  if (usesLegacyActions(input))
+    return input.followUps ? followUpPromptVersion : interpretationPromptVersion;
+  return input.followUps ? familyFollowUpPromptVersion : familyInterpretationPromptVersion;
 }
 
 export function interpretationPrompt(input: InterpretationInput): string {

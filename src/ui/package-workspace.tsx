@@ -3,13 +3,11 @@ import { Check, LockKeyhole, RefreshCw, Save, Sparkles, X, RotateCcw } from 'luc
 import {
   GenerationContextSchema,
   PackageDraftViewSchema,
-  actionKinds,
   artefactKinds,
-  eventKinds,
+  familyContent,
   updateTitles,
-  decisions,
-  noteKinds,
   playerRoles,
+  type ThreatFamilyId,
   type GenerationContext,
   type PackageDraftView,
   type GeneratedPosition,
@@ -65,6 +63,10 @@ export function PackageWorkspace({
   const [preparation, setPreparation] = useState<PreparationEdit | null>(null);
   const [preparationDirty, setPreparationDirty] = useState(false);
   const [followUpDirty, setFollowUpDirty] = useState(false);
+  // Which library family to draft (ADR-054). Only reviewed, applicable families can be chosen.
+  const [familyId, setFamilyId] = useState<ThreatFamilyId>(
+    'suspected-ransomware-file-unavailability',
+  );
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState('');
@@ -194,6 +196,9 @@ export function PackageWorkspace({
   const unsaved = dirty || preparationDirty || followUpDirty;
   const editable = view?.draft.status === 'review';
   const inject = view?.preview?.injects[positionIndex];
+  // The edited plan's own family decides the choices offered in the editors.
+  const family =
+    familyContent[view?.draft.plan?.scenario.family ?? 'suspected-ransomware-file-unavailability'];
   const claims = context?.profile?.environment?.claims ?? [];
   const entities = context?.profile?.environment?.entities ?? [];
   const people = entities.filter((entity) => entity.kind === 'role');
@@ -363,9 +368,19 @@ export function PackageWorkspace({
                   </dd>
                 </dl>
               </details>
-              {context.families.map((family) => (
-                <FamilyAssessmentView key={family.familyId} family={family} />
-              ))}
+              <fieldset className="threat-families" aria-label="Scenario fit">
+                <legend>Scenario</legend>
+                {context.families.map((family) => (
+                  <FamilyAssessmentView
+                    key={family.familyId}
+                    family={family}
+                    selected={family.familyId === familyId}
+                    onSelect={
+                      context.families.length > 1 ? () => setFamilyId(family.familyId) : undefined
+                    }
+                  />
+                ))}
+              </fieldset>
             </>
           ) : (
             <p className="muted">
@@ -378,7 +393,9 @@ export function PackageWorkspace({
             className="primary"
             disabled={
               !context?.ready ||
-              !context.families.some((family) => family.applicable) ||
+              !context.families.some(
+                (family) => family.familyId === familyId && family.applicable && family.reviewed,
+              ) ||
               disabled ||
               unsaved ||
               (!!view && ['queued', 'running'].includes(view.draft.status))
@@ -394,7 +411,13 @@ export function PackageWorkspace({
               const { profileId, profileRevisionId, profileHash } = context.target;
               void send({
                 url: '/api/packages',
-                body: { commandId: crypto.randomUUID(), profileId, profileRevisionId, profileHash },
+                body: {
+                  commandId: crypto.randomUUID(),
+                  profileId,
+                  profileRevisionId,
+                  profileHash,
+                  familyId,
+                },
               });
             }}
           >
@@ -760,7 +783,7 @@ export function PackageWorkspace({
                           change({ event: event.target.value as GeneratedPosition['event'] })
                         }
                       >
-                        {eventKinds.map((key) => (
+                        {family.events.map((key) => (
                           <option key={key} value={key}>
                             {label(key)}
                           </option>
@@ -781,7 +804,7 @@ export function PackageWorkspace({
                         }
                       >
                         <option value="">Information update</option>
-                        {decisions.map((key) => (
+                        {family.decisions.map((key) => (
                           <option key={key} value={key}>
                             {label(key)}
                           </option>
@@ -850,7 +873,7 @@ export function PackageWorkspace({
                               })
                             }
                           >
-                            {actionKinds.map((key) => (
+                            {family.actions.map((key) => (
                               <option key={key} value={key}>
                                 {label(key)}
                               </option>
@@ -978,11 +1001,13 @@ export function PackageWorkspace({
                               })
                             }
                           >
-                            {(field === 'facilitatorNotes' ? noteKinds : actionKinds).map((key) => (
-                              <option key={key} value={key}>
-                                {key === 'simulation-only' ? 'Exercise boundaries' : label(key)}
-                              </option>
-                            ))}
+                            {(field === 'facilitatorNotes' ? family.notes : family.actions).map(
+                              (key) => (
+                                <option key={key} value={key}>
+                                  {key === 'simulation-only' ? 'Exercise boundaries' : label(key)}
+                                </option>
+                              ),
+                            )}
                           </select>
                         </label>
                       ),

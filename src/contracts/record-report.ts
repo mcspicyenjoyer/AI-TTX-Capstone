@@ -1,6 +1,6 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { IdSchema } from './profile.js';
-import { decisions } from './generation.js';
+import { decisionKinds, familyContent } from './generation.js';
 
 const strict = { additionalProperties: false };
 const hash = Type.String({ pattern: '^[a-f0-9]{64}$' });
@@ -63,7 +63,7 @@ export const RecordReportSchema = Type.Object(
     objectives: Type.Array(
       Type.Object(
         {
-          id: Type.Union(decisions.map((value) => Type.Literal(value))),
+          id: Type.Union(decisionKinds.map((value) => Type.Literal(value))),
           text: text(700),
           positions: Type.Array(Type.Integer({ minimum: 1, maximum: 5 }), {
             minItems: 1,
@@ -103,7 +103,12 @@ export function checkReportReferences(report: RecordReport): void {
   const positions = report.objectives.flatMap((objective) => objective.positions).sort();
   if (
     JSON.stringify(positions) !== JSON.stringify([1, 2, 3, 4, 5]) ||
-    JSON.stringify(report.objectives.map((objective) => objective.id)) !== JSON.stringify(decisions)
+    // The three objectives of one library family, in that family's order (ADR-054).
+    !Object.values(familyContent).some(
+      (family) =>
+        JSON.stringify(report.objectives.map((objective) => objective.id)) ===
+        JSON.stringify(family.decisions),
+    )
   )
     throw new Error('Record report objective mapping is inconsistent.');
   for (const record of report.records) {

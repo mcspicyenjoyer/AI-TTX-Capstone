@@ -1,7 +1,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { IdSchema, ProfileSchema } from './profile.js';
 import { PackageSchema } from './exercise.js';
-import { FamilyAssessmentSchema, ThreatPathwaySchema } from './threat.js';
+import { FamilyAssessmentSchema, ThreatPathwaySchema, threatFamilyIds } from './threat.js';
 import { ImageAttachmentSchema, ImageRequestViewSchema } from './artefact-images.js';
 
 const strict = { additionalProperties: false };
@@ -9,13 +9,35 @@ const hash = Type.String({ pattern: '^[a-f0-9]{64}$' });
 const choice = <T extends string>(values: readonly T[]) =>
   Type.Union(values.map((value) => Type.Literal(value)));
 export const playerRoles = ['business-leadership', 'engineering-projects', 'internal-it'] as const;
+// Decisions, events, actions and notes of every library family (ADR-037, ADR-054). Keys are
+// unique across families, so stored plans and reports stay readable as families are added.
+// `decisions` remains the ransomware family's three, as stored before ADR-054.
 export const decisions = ['containment', 'minimum-continuity', 'authorised-restoration'] as const;
+export const decisionKinds = [
+  ...decisions,
+  'payment-hold',
+  'account-containment',
+  'notify-and-recover',
+  'supplier-access',
+  'data-exposure',
+  'disclosure',
+] as const;
 export const eventKinds = [
   'files-unavailable',
   'scope-request',
   'continuity-request',
   'recovery-evidence-request',
   'restoration-decision-request',
+  'payment-request-received',
+  'request-check',
+  'mailbox-activity',
+  'account-decision',
+  'notice-decision',
+  'supplier-alert',
+  'access-decision',
+  'data-claim',
+  'exposure-decision',
+  'disclosure-decision',
 ] as const;
 export const updateTitles = {
   'files-unavailable': 'Shared files will not open',
@@ -23,6 +45,16 @@ export const updateTitles = {
   'continuity-request': 'What work can continue?',
   'recovery-evidence-request': 'Can we trust the backup?',
   'restoration-decision-request': 'Is it time to restart?',
+  'payment-request-received': 'An urgent payment request',
+  'request-check': 'Is the request genuine?',
+  'mailbox-activity': 'Something odd in the mailbox',
+  'account-decision': 'Secure the account?',
+  'notice-decision': 'Who needs to be told?',
+  'supplier-alert': 'A supplier reports odd access',
+  'access-decision': "Limit the supplier's access?",
+  'data-claim': 'Someone says they have our data',
+  'exposure-decision': 'What data might be affected?',
+  'disclosure-decision': 'Who needs to be told?',
 } satisfies Record<(typeof eventKinds)[number], string>;
 // Two approved follow-ups per decision (ADR-048, ADR-055). Option a follows the response the
 // decision asks for; option b follows a response that leaves the decision open or unsupported.
@@ -34,13 +66,31 @@ export const followUpEventKinds = [
   'working-set-open',
   'restart-on-evidence',
   'restart-pressed',
+  'payment-held',
+  'payment-pressed',
+  'account-change-requested',
+  'account-left-open',
+  'notices-prepared',
+  'notices-undecided',
+  'access-change-requested',
+  'access-left-open',
+  'data-listed',
+  'claim-unchecked',
+  'disclosure-owned',
+  'deadline-passes',
 ] as const;
 type FollowUpEvent = (typeof followUpEventKinds)[number];
 export const followUpEvents = {
   containment: { a: 'containment-approval-sought', b: 'containment-approval-missing' },
   'minimum-continuity': { a: 'working-set-agreed', b: 'working-set-open' },
   'authorised-restoration': { a: 'restart-on-evidence', b: 'restart-pressed' },
-} as const satisfies Record<(typeof decisions)[number], { a: FollowUpEvent; b: FollowUpEvent }>;
+  'payment-hold': { a: 'payment-held', b: 'payment-pressed' },
+  'account-containment': { a: 'account-change-requested', b: 'account-left-open' },
+  'notify-and-recover': { a: 'notices-prepared', b: 'notices-undecided' },
+  'supplier-access': { a: 'access-change-requested', b: 'access-left-open' },
+  'data-exposure': { a: 'data-listed', b: 'claim-unchecked' },
+  disclosure: { a: 'disclosure-owned', b: 'deadline-passes' },
+} as const satisfies Record<(typeof decisionKinds)[number], { a: FollowUpEvent; b: FollowUpEvent }>;
 export const followUpTitles = {
   'containment-approval-sought': 'Disconnection request is with the supplier',
   'containment-approval-missing': 'Who approved the disconnection?',
@@ -48,6 +98,18 @@ export const followUpTitles = {
   'working-set-open': 'Staff are finding their own copies',
   'restart-on-evidence': 'Checks requested before restart',
   'restart-pressed': 'Pressure to restart now',
+  'payment-held': 'Payment on hold',
+  'payment-pressed': 'The requester is chasing',
+  'account-change-requested': 'Account changes requested',
+  'account-left-open': 'The account is still in use',
+  'notices-prepared': 'Messages being prepared',
+  'notices-undecided': 'A customer is asking',
+  'access-change-requested': 'Access change requested',
+  'access-left-open': "The supplier's access is unchanged",
+  'data-listed': 'Checking what was there',
+  'claim-unchecked': "The attacker's list is going round",
+  'disclosure-owned': 'Reporting check under way',
+  'deadline-passes': 'The deadline passes',
 } satisfies Record<(typeof followUpEventKinds)[number], string>;
 export const followUpTriggers = {
   'containment-approval-sought':
@@ -62,8 +124,33 @@ export const followUpTriggers = {
     "The team requires recovery evidence and the documented authoriser's approval before restarting.",
   'restart-pressed':
     'The team restarts, or plans to restart, before recovery evidence and approval are in place.',
+  'payment-held':
+    'The team holds the payment and checks the request through a known contact before anything is paid.',
+  'payment-pressed':
+    'The team pays, or plans to pay, before checking the request through a known contact.',
+  'account-change-requested':
+    'The team names who approves securing the account and asks for specific changes.',
+  'account-left-open':
+    'The team leaves the account as it is, or changes it without naming who approves.',
+  'notices-prepared':
+    'The team decides who to tell, who sends the messages and who contacts the bank.',
+  'notices-undecided': 'The team leaves telling people, or contacting the bank, undecided.',
+  'access-change-requested':
+    "The team names who approves limiting the supplier's access and asks for a specific change.",
+  'access-left-open':
+    "The team leaves the supplier's access as it is, or changes it without naming who approves.",
+  'data-listed':
+    'The team works out what data could have been reached and asks whether it includes personal data.',
+  'claim-unchecked':
+    "The team relies on the attacker's claims, or does not work out what data could be affected.",
+  'disclosure-owned':
+    'The team names who checks whether this must be reported, who decides on the demand and who tells whom.',
+  'deadline-passes':
+    'The team leaves reporting, telling people or the response to the demand undecided.',
 } satisfies Record<(typeof followUpEventKinds)[number], string>;
-export const actionKinds = [
+// The original twelve actions. Interpretation recipes 1 and 2 were evaluated with exactly this
+// list in their provider schema, so it stays unchanged (ADR-051, ADR-054).
+export const legacyActionKinds = [
   'establish-scope',
   'preserve-evidence',
   'obtain-isolation-authority',
@@ -77,6 +164,19 @@ export const actionKinds = [
   'obtain-restoration-authority',
   'record-owner-and-review-time',
 ] as const;
+export const actionKinds = [
+  ...legacyActionKinds,
+  'hold-payment-until-verified',
+  'check-other-payments',
+  'secure-account-with-approval',
+  'contact-bank',
+  'decide-who-to-tell',
+  'check-personal-data',
+  'limit-supplier-access',
+  'assess-affected-data',
+  'separate-claims-from-evidence',
+  'decide-response-to-demand',
+] as const;
 export const noteKinds = [
   'simulation-only',
   'entry-point-unknown',
@@ -88,7 +188,96 @@ export const noteKinds = [
   'no-observed-action',
   'restoration-hold-valid',
   'grounded-clarifications-only',
+  'payment-outcome-unknown',
+  'takeover-not-confirmed',
+  'attacker-claims-unverified',
+  'supplier-fault-unknown',
 ] as const;
+type Decision = (typeof decisionKinds)[number];
+type Event = (typeof eventKinds)[number];
+type Action = (typeof actionKinds)[number];
+type Note = (typeof noteKinds)[number];
+// What each family may use. A plan's decisions are its family's three, in this order.
+export const familyContent = {
+  'suspected-ransomware-file-unavailability': {
+    decisions: decisions,
+    events: eventKinds.slice(0, 5),
+    actions: legacyActionKinds,
+    notes: noteKinds.slice(0, 10),
+  },
+  'payment-request-fraud': {
+    decisions: ['payment-hold', 'account-containment', 'notify-and-recover'],
+    events: [
+      'payment-request-received',
+      'request-check',
+      'mailbox-activity',
+      'account-decision',
+      'notice-decision',
+    ],
+    actions: [
+      'establish-scope',
+      'preserve-evidence',
+      'verify-contact-route',
+      'record-owner-and-review-time',
+      'hold-payment-until-verified',
+      'check-other-payments',
+      'secure-account-with-approval',
+      'contact-bank',
+      'decide-who-to-tell',
+      'check-personal-data',
+    ],
+    notes: [
+      'simulation-only',
+      'suppliers-by-facilitator',
+      'authority-not-availability',
+      'no-observed-action',
+      'grounded-clarifications-only',
+      'payment-outcome-unknown',
+      'takeover-not-confirmed',
+    ],
+  },
+  'supplier-access-data-theft': {
+    decisions: ['supplier-access', 'data-exposure', 'disclosure'],
+    events: [
+      'supplier-alert',
+      'access-decision',
+      'data-claim',
+      'exposure-decision',
+      'disclosure-decision',
+    ],
+    actions: [
+      'establish-scope',
+      'preserve-evidence',
+      'verify-contact-route',
+      'record-owner-and-review-time',
+      'decide-who-to-tell',
+      'check-personal-data',
+      'limit-supplier-access',
+      'assess-affected-data',
+      'separate-claims-from-evidence',
+      'decide-response-to-demand',
+    ],
+    notes: [
+      'simulation-only',
+      'suppliers-by-facilitator',
+      'authority-not-availability',
+      'no-observed-action',
+      'grounded-clarifications-only',
+      'attacker-claims-unverified',
+      'supplier-fault-unknown',
+    ],
+  },
+} as const satisfies Record<
+  (typeof threatFamilyIds)[number],
+  {
+    decisions: readonly [Decision, Decision, Decision];
+    events: readonly Event[];
+    actions: readonly Action[];
+    notes: readonly Note[];
+  }
+>;
+export type ThreatFamilyId = (typeof threatFamilyIds)[number];
+export const ransomwareFamilyId: ThreatFamilyId = 'suspected-ransomware-file-unavailability';
 export const artefactKinds = [
   'email',
   'chat-message',
@@ -155,7 +344,7 @@ export const GeneratedPositionSchema = Type.Object(
     position: Type.Integer({ minimum: 1, maximum: 5 }),
     elapsedMinutes: Type.Integer({ minimum: 0, maximum: 240 }),
     event: choice(eventKinds),
-    decision: Type.Union([choice(decisions), Type.Null()]),
+    decision: Type.Union([choice(decisionKinds), Type.Null()]),
     messages: Type.Array(
       Type.Object(
         {
@@ -233,10 +422,10 @@ export const GeneratedPlanSchema = Type.Object(
     storyline: Type.Optional(StorylineSchema),
     // Absent on plans generated before ADR-055; those packages play without follow-ups.
     followUps: Type.Optional(Type.Array(GeneratedFollowUpSchema, { minItems: 6, maxItems: 6 })),
-    objectives: Type.Array(choice(decisions), { minItems: 3, maxItems: 3, uniqueItems: true }),
+    objectives: Type.Array(choice(decisionKinds), { minItems: 3, maxItems: 3, uniqueItems: true }),
     scenario: Type.Object(
       {
-        family: Type.Literal('suspected-ransomware-file-unavailability'),
+        family: choice(threatFamilyIds),
         systemId: IdSchema,
         serviceId: IdSchema,
         referenceClaimId: IdSchema,
@@ -286,6 +475,8 @@ export const PackageDraftSchema = Type.Object(
     id: IdSchema,
     // Absent on older drafts: their exact approved wording must not change on upgrade.
     wordingVersion: Type.Optional(Type.Literal('plain-1')),
+    // The library family requested (ADR-054). Absent on drafts made before it: ransomware.
+    familyId: Type.Optional(choice(threatFamilyIds)),
     ownerId: IdSchema,
     revision: Type.Integer({ minimum: 1 }),
     target: PackageTargetSchema,
@@ -333,7 +524,12 @@ export const GenerationContextSchema = Type.Object(
   strict,
 );
 export const GeneratePackageSchema = Type.Object(
-  { commandId: IdSchema, ...ProfileBindingSchema.properties },
+  {
+    commandId: IdSchema,
+    ...ProfileBindingSchema.properties,
+    // Absent: the ransomware family, as requested before ADR-054.
+    familyId: Type.Optional(choice(threatFamilyIds)),
+  },
   strict,
 );
 const revisionCommand = {
@@ -376,7 +572,12 @@ export const ReviewPreparationSchema = Type.Object(
   strict,
 );
 export const GenerationJobSchema = Type.Object(
-  { id: IdSchema, target: PackageTargetSchema, profile: ProfileSchema },
+  {
+    id: IdSchema,
+    target: PackageTargetSchema,
+    profile: ProfileSchema,
+    familyId: Type.Optional(choice(threatFamilyIds)),
+  },
   strict,
 );
 export const GenerationResultSchema = Type.Object(

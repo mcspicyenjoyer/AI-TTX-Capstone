@@ -40,14 +40,34 @@ const missingProfileDetails: Record<string, string> = {
 };
 
 // Applicability of a library family to the pinned confirmed profile, shown before generation.
-export function FamilyAssessmentView({ family }: { family: FamilyAssessment }) {
+// With several families the facilitator picks one; an unreviewed family cannot be picked yet.
+export function FamilyAssessmentView({
+  family,
+  selected = false,
+  onSelect,
+}: {
+  family: FamilyAssessment;
+  selected?: boolean;
+  onSelect?: () => void;
+}) {
   return (
-    <div className="threat-family" aria-label="Scenario fit">
+    <div className="threat-family" aria-label={family.title}>
       <p>
+        {onSelect && (
+          <input
+            type="radio"
+            name="threat-family"
+            aria-label={'Use ' + family.title}
+            checked={selected}
+            disabled={!family.applicable || !family.reviewed}
+            onChange={onSelect}
+          />
+        )}{' '}
         <strong>{family.title}</strong>{' '}
         <span className={family.applicable ? 'badge' : 'badge pending'}>
           {family.applicable ? 'Fits this profile' : 'Needs more information'}
-        </span>
+        </span>{' '}
+        {!family.reviewed && <span className="badge pending">Wording not yet reviewed</span>}
       </p>
       <p>
         {family.familyId === 'suspected-ransomware-file-unavailability'

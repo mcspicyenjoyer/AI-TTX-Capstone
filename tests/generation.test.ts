@@ -578,7 +578,18 @@ test('generation threat library assesses applicability and refuses an inapplicab
     })),
     [{ systemId: 'fs', serviceId: 'service', supplierIds: ['msp', 'soc'] }],
   );
-  assert.deepEqual(service.context(actor).families, [family]);
+  // ADR-054: the context lists every library family; the two added ones await wording review.
+  const families = service.context(actor).families;
+  assert.deepEqual(families[0], family);
+  assert.equal(family.reviewed, true);
+  assert.deepEqual(
+    families.map((item) => [item.familyId, item.reviewed]),
+    [
+      ['suspected-ransomware-file-unavailability', true],
+      ['payment-request-fraud', false],
+      ['supplier-access-data-theft', false],
+    ],
+  );
   const unmet = (edit: (profile: Profile) => void) => {
     const profile = structuredClone(generationProfile);
     edit(profile);

@@ -1,10 +1,13 @@
 import type { Profile, Claim, Entity } from '../src/contracts/profile.js';
 import {
+  familyContent,
+  followUpEvents,
   playerRoles,
   type GeneratedPlan,
   type PackageTarget,
 } from '../src/contracts/generation.js';
 import { contentHash } from '../src/server/integrity.js';
+import { objectiveActions } from '../src/server/generation-content.js';
 import type { Store } from '../src/server/storage.js';
 
 // A five-update plan with no follow-ups is the shape stored before ADR-055 (package-15 and the
@@ -19,7 +22,11 @@ export function saveStoredProposal(store: Store, id: string, plan: GeneratedPlan
         revision: running.revision + 1,
         status: 'review',
         plan,
+        familyId: plan.scenario.family,
         reviews: Array(5).fill('pending'),
+        ...(plan.followUps
+          ? { followUpReviews: plan.followUps.map(() => 'pending' as const) }
+          : {}),
         updatedAt: new Date().toISOString(),
         inputTokens: 1,
         outputTokens: 1,
@@ -238,43 +245,151 @@ export function generationPlan(target: PackageTarget = generationTarget): Genera
 export function withFollowUps(plan: GeneratedPlan = generationPlan(), required = false) {
   const claimIds = ['leadership', 'engineering', 'it'];
   const next = structuredClone(plan);
-  next.followUps = (
-    [
-      [1, 'a', 'containment-approval-sought'],
-      [1, 'b', 'containment-approval-missing'],
-      [3, 'a', 'working-set-agreed'],
-      [3, 'b', 'working-set-open'],
-      [5, 'a', 'restart-on-evidence'],
-      [5, 'b', 'restart-pressed'],
-    ] as const
-  ).map(([parent, option, event]) => {
-    const assessed = required && parent === 5 && option === 'b';
-    return {
-      parent,
-      option,
-      event,
-      response: assessed ? ('required' as const) : ('information-only' as const),
-      elapsedMinutes: plan.positions[parent - 1]!.elapsedMinutes + 15,
-      messages: playerRoles.map((roleId, index) => ({
-        roleId,
-        evidence: [{ claimId: claimIds[index]!, status: 'fact' as const }],
-        questions: assessed ? ['obtain-restoration-authority' as const] : [],
-      })),
-      expectedActions: assessed ? ['obtain-restoration-authority' as const] : [],
-      evaluationCriteria: assessed ? ['obtain-restoration-authority' as const] : [],
-      facilitatorNotes: ['simulation-only' as const, 'suppliers-by-facilitator' as const],
-      artefacts: [
-        {
-          kind: 'chat-message' as const,
-          sender: 'Project team chat',
-          headline: `Follow-up ${parent}${option}`,
-          body: `FOLLOW_UP_${parent}${option.toUpperCase()}: test in-story message.`,
-          recipientRoleIds: [...playerRoles],
-        },
-      ],
-    };
-  });
+  // An a and a b after each decision update, on the events approved for that decision.
+  const parents = plan.positions.filter((position) => position.decision);
+  next.followUps = parents.flatMap((position) =>
+    (['a', 'b'] as const).map((option) => {
+      const parent = position.position;
+      const decision = position.decision!;
+      const assessed = required && position === parents.at(-1) && option === 'b';
+      const action = objectiveActions[decision].decision;
+      return {
+        parent,
+        option,
+        event: followUpEvents[decision][option],
+        response: assessed ? ('required' as const) : ('information-only' as const),
+        elapsedMinutes: position.elapsedMinutes + 15,
+        messages: playerRoles.map((roleId, index) => ({
+          roleId,
+          evidence: [{ claimId: claimIds[index]!, status: 'fact' as const }],
+          questions: assessed ? [action] : [],
+        })),
+        expectedActions: assessed ? [action] : [],
+        evaluationCriteria: assessed ? [action] : [],
+        facilitatorNotes: ['simulation-only' as const, 'suppliers-by-facilitator' as const],
+        artefacts: [
+          {
+            kind: 'chat-message' as const,
+            sender: 'Project team chat',
+            headline: `Follow-up ${parent}${option}`,
+            body: `FOLLOW_UP_${parent}${option.toUpperCase()}: test in-story message.`,
+            recipientRoleIds: [...playerRoles],
+          },
+        ],
+      };
+    }),
+  );
   return next;
+}
+
+// ADR-054: a hand-authored context with a pathway for each library family. The payments
+// service needs the mail system, whose sign-in checks are recorded as unknown; a supplier has
+// confirmed access to the payroll system, which holds staff data.
+export const familiesProfile: Profile = (() => {
+  const profile = structuredClone(generationProfile);
+  profile.profileId = 'test-families-r1';
+  profile.revisionId = 'confirmed-families-r1';
+  profile.revisionNumber = 1;
+  const environment = profile.environment!;
+  environment.entities.push(
+    entity('mail', 'system', 'TE-MAIL'),
+    entity('payments', 'service', 'Supplier payments'),
+    entity('payroll', 'system', 'TE-PAY'),
+    entity('pay', 'service', 'Staff pay'),
+    entity('staff-data', 'data', 'Staff pay records'),
+  );
+  environment.claims.push(
+    claim('payments-mail', 'payments', 'fact', null, 'depends-on', 'mail'),
+    claim('mail-support', 'mail', 'fact', null, 'supported-by', 'msp'),
+    claim('mail-monitor', 'mail', 'fact', null, 'monitored-by', 'soc'),
+    claim('mail-mfa', 'mail', 'unknown', null, 'mfa'),
+    claim('pay-payroll', 'pay', 'fact', null, 'depends-on', 'payroll'),
+    claim('payroll-access', 'msp', 'fact', null, 'access-to', 'payroll'),
+    claim('payroll-monitor', 'payroll', 'fact', null, 'monitored-by', 'soc'),
+    claim('payroll-data', 'payroll', 'fact', null, 'uses-data', 'staff-data'),
+  );
+  return profile;
+})();
+export const familiesTarget: PackageTarget = {
+  profileId: familiesProfile.profileId,
+  profileRevisionId: familiesProfile.revisionId,
+  profileHash: contentHash(JSON.stringify(familiesProfile)),
+  reviewRevision: 1,
+  reviewHash: '1'.repeat(64),
+};
+// A five-update plan for a library family added by ADR-054, with its follow-ups. Decisions sit
+// at updates 2, 4 and 5; every objective is covered.
+function familyPlan(
+  family: 'payment-request-fraud' | 'supplier-access-data-theft',
+  systemId: string,
+  serviceId: string,
+  covered: GeneratedPlan['positions'][number]['expectedActions'][],
+  notes: GeneratedPlan['positions'][number]['facilitatorNotes'],
+): GeneratedPlan {
+  const plan = generationPlan(familiesTarget);
+  const content = familyContent[family];
+  plan.storyline!.threatActor = {
+    name: 'Quiet Ledger',
+    profile: 'ACTOR_ONLY: a test group that impersonates trusted senders and extorts victims.',
+  };
+  plan.objectives = [...content.decisions];
+  plan.scenario = { ...plan.scenario, family, systemId, serviceId };
+  const decisionsAt = [
+    null,
+    content.decisions[0],
+    null,
+    content.decisions[1],
+    content.decisions[2],
+  ];
+  plan.positions.forEach((position, index) => {
+    position.elapsedMinutes = [0, 20, 40, 60, 90][index]!;
+    position.event = content.events[index]!;
+    position.decision = decisionsAt[index]!;
+    position.expectedActions = [...covered[index]!];
+    position.evaluationCriteria = [...covered[index]!];
+    position.facilitatorNotes = [...notes];
+  });
+  return withFollowUps(plan);
+}
+export function paymentPlan(): GeneratedPlan {
+  return familyPlan(
+    'payment-request-fraud',
+    'mail',
+    'payments',
+    [
+      ['record-owner-and-review-time', 'verify-contact-route', 'check-other-payments'],
+      ['record-owner-and-review-time', 'hold-payment-until-verified'],
+      ['record-owner-and-review-time', 'establish-scope', 'preserve-evidence'],
+      ['record-owner-and-review-time', 'secure-account-with-approval'],
+      ['record-owner-and-review-time', 'decide-who-to-tell', 'contact-bank', 'check-personal-data'],
+    ],
+    [
+      'simulation-only',
+      'suppliers-by-facilitator',
+      'payment-outcome-unknown',
+      'takeover-not-confirmed',
+    ],
+  );
+}
+export function dataTheftPlan(): GeneratedPlan {
+  return familyPlan(
+    'supplier-access-data-theft',
+    'payroll',
+    'pay',
+    [
+      ['record-owner-and-review-time', 'establish-scope', 'preserve-evidence'],
+      ['record-owner-and-review-time', 'limit-supplier-access'],
+      ['record-owner-and-review-time', 'separate-claims-from-evidence', 'check-personal-data'],
+      ['record-owner-and-review-time', 'assess-affected-data'],
+      ['record-owner-and-review-time', 'decide-who-to-tell', 'decide-response-to-demand'],
+    ],
+    [
+      'simulation-only',
+      'suppliers-by-facilitator',
+      'attacker-claims-unverified',
+      'supplier-fault-unknown',
+    ],
+  );
 }
 // A plan as stored before ADR-038: no storyline or in-story messages.
 export function legacyPlan(target: PackageTarget = generationTarget): GeneratedPlan {
