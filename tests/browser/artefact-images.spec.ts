@@ -5,7 +5,7 @@ import { Store } from '../../src/server/storage.js';
 import { GenerationService, packagePlayers } from '../../src/server/generation-service.js';
 import { ArtefactImageService } from '../../src/server/artefact-image-service.js';
 import { ExerciseService } from '../../src/server/exercise-service.js';
-import { generationTarget, generationPlan } from '../generation-fixture.js';
+import { generationTarget, generationPlan, saveStoredProposal } from '../generation-fixture.js';
 import { fakeImage } from '../artefact-image-fixture.js';
 import { exerciseText } from '../../src/ui/exercise-format.js';
 
@@ -22,13 +22,8 @@ test('generate review attach freeze and release a PowerShell image with reload a
   const images = new ArtefactImageService(store, generator, true);
   let view = generator.generate(actor, { ...generationTarget, commandId: randomUUID() });
   generator.claim();
-  generator.complete({
-    id: view.draft.id,
-    failed: false,
-    output: generationPlan(),
-    inputTokens: 1,
-    outputTokens: 1,
-  });
+  // Images attach to main updates only, so these cases use the five-update stored shape.
+  saveStoredProposal(store, view.draft.id, generationPlan());
   const errors: string[] = [];
   const transcript = [
     "PS C:\\> Write-Output 'fictional reference'",
@@ -253,13 +248,7 @@ test('failed image generation permits manual review and uncertain requests retry
     const images = new ArtefactImageService(store, generator, true);
     const draft = generator.generate(actor, { ...generationTarget, commandId: randomUUID() });
     generator.claim();
-    generator.complete({
-      id: draft.draft.id,
-      failed: false,
-      output: generationPlan(),
-      inputTokens: 1,
-      outputTokens: 1,
-    });
+    saveStoredProposal(store, draft.draft.id, generationPlan());
     await login(page, 'facilitator');
     await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
     page.on('dialog', (dialog) => dialog.accept());

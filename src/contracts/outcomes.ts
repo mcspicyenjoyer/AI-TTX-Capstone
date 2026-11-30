@@ -76,6 +76,10 @@ const position = {
   response: Type.Union([ResponseViewSchema, Type.Null()]),
   // False for an information-only follow-up: it is acknowledged, not answered.
   responseExpected: Type.Boolean(),
+  // The update number in the package, and whether this release is a follow-up to it
+  // (ADR-055). `position` above stays the release order.
+  injectPosition: Type.Integer({ minimum: 1, maximum: 15 }),
+  followUp: Type.Boolean(),
   closed: Type.Boolean(),
 };
 export const TeamOutcomesSchema = Type.Object(

@@ -74,9 +74,12 @@ export class OutcomeService {
     return this.store.exercises.releases(runId).map((release, index) => {
       const responses = this.store.outcomes.responses(release.id);
       const closure = this.store.outcomes.closure(release.id);
+      const inject = context.definition.injects.find((item) => item.id === release.injectId);
       return {
         releaseId: release.id,
         position: index + 1,
+        injectPosition: inject?.position ?? index + 1,
+        followUp: !!inject?.followUpOf,
         responses,
         response: responseView(responses.at(-1)),
         responseExpected: !this.informationOnly(context, release.injectId),
@@ -112,9 +115,19 @@ export class OutcomeService {
     return {
       run,
       positions: this.positions(context).map(
-        ({ releaseId, position, response, responseExpected, closed }) => ({
+        ({
           releaseId,
           position,
+          injectPosition,
+          followUp,
+          response,
+          responseExpected,
+          closed,
+        }) => ({
+          releaseId,
+          position,
+          injectPosition,
+          followUp,
           response,
           responseExpected,
           closed,

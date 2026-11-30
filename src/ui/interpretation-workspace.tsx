@@ -257,6 +257,42 @@ function AssessmentReview({
           />
         </div>
       ))}
+      {record.input.followUps && (
+        // ADR-051/055: the analysis may recommend one approved follow-up, or neither. The
+        // facilitator still chooses on the Exercise tab after closing the update.
+        <div className="interpretation-action">
+          <label>
+            Recommended follow-up
+            <select
+              aria-label="Recommended follow-up"
+              value={output.recommendedFollowUpId ?? ''}
+              onChange={(event) =>
+                setOutput({
+                  ...output,
+                  recommendedFollowUpId: event.target.value || null,
+                  ...(event.target.value ? {} : { followUpEvidence: 'no supporting text' }),
+                })
+              }
+            >
+              <option value="">Neither: the response does not show which applies</option>
+              {record.input.followUps.map((item) => (
+                <option key={item.id} value={item.id}>
+                  Follow-up {item.option.toUpperCase()}: {item.trigger}
+                </option>
+              ))}
+            </select>
+          </label>
+          {output.recommendedFollowUpId && (
+            <EvidenceEditor
+              label="Quote supporting the recommendation"
+              value={output.followUpEvidence ?? 'no supporting text'}
+              maximum={2}
+              length={500}
+              onChange={(followUpEvidence) => setOutput({ ...output, followUpEvidence })}
+            />
+          )}
+        </div>
+      )}
       <details>
         <summary>What the team said and what needs checking</summary>
         <p className="muted">

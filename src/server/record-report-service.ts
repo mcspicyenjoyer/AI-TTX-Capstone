@@ -13,7 +13,7 @@ import { InterpretationService } from './interpretation-service.js';
 import { validateInterpretation } from './interpretation-content.js';
 import { AppError } from './errors.js';
 import { planClockReference, releasedExerciseClocks } from './record-report-clock.js';
-import { plainEvidenceText } from './generation-content.js';
+import { noResponseLine, plainEvidenceText } from './generation-content.js';
 
 function conflict(message: string): never {
   throw new AppError(409, 'REPORT_CONFLICT', message);
@@ -41,10 +41,11 @@ export class RecordReportService {
       const previous = this.store.recordReports.receipt(runId, commandId);
       if (previous) return this.get(actor, runId, previous);
       const { run, definition } = context;
+      const mains = definition.injects.filter((inject) => !inject.followUpOf);
       if (
         run.state !== 'completed' ||
         definition.kind !== 'generated-five-inject' ||
-        definition.injects.length !== 5 ||
+        mains.length !== 5 ||
         definition.objectives?.length !== 3
       )
         conflict('A completed frozen five-position run is required.');
@@ -52,7 +53,31 @@ export class RecordReportService {
         conflict('The report snapshot limit has been reached.');
       const completion = this.store.outcomes.completion(runId);
       const releases = this.store.exercises.releases(runId);
-      if (!completion || releases.length !== 5 || completion.closureIds.length !== 5)
+      const selections = this.store.exercises
+        .followUpSelections(runId)
+        .filter((item) => item.packageHash === context.hash);
+      // Every main update once, and only the chosen follow-up of a decision (ADR-055).
+      const injectOf = (injectId: string) =>
+        definition.injects.find((inject) => inject.id === injectId);
+      const releasedFollowUps = releases.filter((item) => injectOf(item.injectId)?.followUpOf);
+      if (
+        !completion ||
+        releases.length !== mains.length + releasedFollowUps.length ||
+        completion.closureIds.length !== releases.length ||
+        mains.some((main) => releases.filter((item) => item.injectId === main.id).length !== 1) ||
+        releasedFollowUps.some((item) => {
+          const parentId = injectOf(item.injectId)!.followUpOf!.injectId;
+          const parent = releases.find((release) => release.injectId === parentId);
+          return (
+            !parent ||
+            releasedFollowUps.filter(
+              (other) => injectOf(other.injectId)!.followUpOf!.injectId === parentId,
+            ).length !== 1 ||
+            selections.findLast((choice) => choice.parentReleaseId === parent.id)?.injectId !==
+              item.injectId
+          );
+        })
+      )
         conflict('The completed run record is incomplete.');
       // The frozen plan supplies identities; the frozen package supplies historical wording.
       const frozen = this.store.generation.get(definition.id)?.draft;
@@ -135,18 +160,55 @@ export class RecordReportService {
       const releasePositions = new Map<string, number>();
       const clocks = releasedExerciseClocks(releases, clockReference);
       const responseIds = new Set<string>();
-      for (const [index, inject] of definition.injects.entries()) {
-        const position = index + 1;
-        const release = releases.find((item) => item.injectId === inject.id);
-        if (!release || release.injectRevisionId !== inject.revisionId)
+      // Release order: a chosen follow-up's records follow its parent's and share its number,
+      // and so its objective.
+      for (const release of releases) {
+        const inject = injectOf(release.injectId);
+        if (!inject || release.injectRevisionId !== inject.revisionId)
           conflict('Released inject binding is inconsistent.');
-        const decision =
-          definition.injects.slice(index).find((item) => item.decisionPoint)?.decisionPoint ??
-          definition.injects.findLast((item) => item.decisionPoint)?.decisionPoint;
-        const objective = report.objectives.find((item) => item.id === decision);
-        if (!objective) conflict('The frozen objective mapping is unavailable.');
-        objective.positions.push(position);
+        const followUp = inject.followUpOf;
+        const parent = followUp ? injectOf(followUp.injectId)! : inject;
+        const index = mains.indexOf(parent);
+        const position = index + 1;
+        if (!followUp) {
+          const decision =
+            mains.slice(index).find((item) => item.decisionPoint)?.decisionPoint ??
+            mains.findLast((item) => item.decisionPoint)?.decisionPoint;
+          const objective = report.objectives.find((item) => item.id === decision);
+          if (!objective) conflict('The frozen objective mapping is unavailable.');
+          objective.positions.push(position);
+        }
         releasePositions.set(release.id, position);
+        const firstRecord = report.records.length;
+        if (followUp) {
+          // The facilitator's choice that released this follow-up, with the reviewed
+          // recommendation it was made against, if there was one.
+          const parentRelease = releases.find((item) => item.injectId === parent.id)!;
+          for (const choice of selections.filter(
+            (item) => item.parentReleaseId === parentRelease.id,
+          ))
+            add(
+              choice.id,
+              'follow-up-selection',
+              {
+                parentReleaseId: choice.parentReleaseId,
+                chosenInjectId: choice.injectId,
+                chosenTitle: injectOf(choice.injectId)?.title ?? choice.injectId,
+                rationale: choice.rationale,
+                recommendation: !choice.recommendation
+                  ? 'No reviewed interpretation; chosen by the facilitator alone.'
+                  : choice.recommendation.recommendedInjectId === null
+                    ? 'The reviewed interpretation did not recommend either follow-up.'
+                    : choice.recommendation.recommendedInjectId === choice.injectId
+                      ? 'Chosen as the reviewed interpretation recommended.'
+                      : 'Chosen against the reviewed interpretation, which recommended the other follow-up.',
+                runRevision: String(choice.runRevision),
+              },
+              position,
+              choice.selectedAt,
+              choice.actorId,
+            );
+        }
         const releaseRecord = add(
           release.id,
           'release',
@@ -163,6 +225,17 @@ export class RecordReportService {
                 delivery.body,
               ]),
             ),
+            ...(followUp
+              ? {
+                  followUpOf: followUp.injectId,
+                  followUpOption: followUp.option,
+                  followUpTrigger: followUp.trigger,
+                  teamResponse:
+                    followUp.response === 'information-only'
+                      ? 'Not required: information-only follow-up, acknowledged by the facilitator.'
+                      : 'Required: this follow-up brought a new action to assess.',
+                }
+              : {}),
           },
           position,
           release.releasedAt,
@@ -172,7 +245,12 @@ export class RecordReportService {
         if (frozen.wordingVersion === 'plain-1') {
           const gaps = new Set<string>();
           if (pinned?.contentHash === frozen.target.profileHash) {
-            for (const message of plan.positions[index]!.messages) {
+            const planned = followUp
+              ? plan.followUps?.find(
+                  (item) => item.parent === position && item.option === followUp.option,
+                )
+              : plan.positions[index];
+            for (const message of planned?.messages ?? []) {
               const alreadyBriefed = frozen.preparation
                 ? [
                     ...frozen.preparation.sharedEvidence,
@@ -190,7 +268,10 @@ export class RecordReportService {
               if (!roleBody || !release.deliveries?.some((item) => item.body === roleBody))
                 continue;
               const heading = "\n\nFrom the organisation's records:\n";
-              const stop = roleBody.lastIndexOf('\n\nDiscussion:\n');
+              const stop =
+                followUp?.response === 'information-only'
+                  ? roleBody.lastIndexOf('\n\n' + noResponseLine)
+                  : roleBody.lastIndexOf('\n\nDiscussion:\n');
               if (stop < 0 || !roleBody.slice(0, stop).endsWith(heading + rendered.join('\n\n')))
                 continue;
               selected.forEach((item, i) => {
@@ -245,7 +326,11 @@ export class RecordReportService {
               decision: disposition.decision,
               observations: disposition.observations,
               unresolvedGaps: disposition.unresolvedGaps,
-              responseId: disposition.responseId ?? '[unanswered]',
+              responseId:
+                disposition.responseId ??
+                (followUp?.response === 'information-only'
+                  ? '[no response required]'
+                  : '[unanswered]'),
               runRevision: String(disposition.runRevision),
             },
             position,
@@ -273,7 +358,7 @@ export class RecordReportService {
           closure.actorId,
         );
         const clock = clocks.get(release.id)!;
-        for (const record of report.records.filter((item) => item.position === position))
+        for (const record of report.records.slice(firstRecord))
           record.fields.push({
             label: 'fictionalExerciseClock',
             value: clock.value,

@@ -3,7 +3,12 @@ import type { Store } from '../src/server/storage.js';
 import { GenerationService, packagePlayers } from '../src/server/generation-service.js';
 import { ExerciseService } from '../src/server/exercise-service.js';
 import { OutcomeService } from '../src/server/outcome-service.js';
-import { generationPlan, generationProfile, generationTarget } from './generation-fixture.js';
+import {
+  generationPlan,
+  generationProfile,
+  generationTarget,
+  saveStoredProposal,
+} from './generation-fixture.js';
 import type { InterpretationInput, InterpretationOutput } from '../src/contracts/interpretation.js';
 
 export function prepareInterpretationRun(
@@ -16,6 +21,8 @@ export function prepareInterpretationRun(
   target = generationTarget,
   // Runs after the package is frozen and before the run starts against its hash.
   afterFreeze?: (runId: string) => void,
+  // Which follow-up to choose at each decision of a branching package (ADR-055).
+  choose: 'a' | 'b' = 'a',
 ) {
   const actor = store.loginIdentity('facilitator')!.actor;
   if (!store.profile(profile.profileId, profile.revisionId))
@@ -23,13 +30,15 @@ export function prepareInterpretationRun(
   const generator = new GenerationService(store, target, true);
   let draft = generator.generate(actor, { ...target, commandId: randomUUID() });
   generator.claim();
-  generator.complete({
-    id: draft.draft.id,
-    failed: false,
-    output: plan,
-    inputTokens: 1,
-    outputTokens: 1,
-  });
+  if (plan.followUps)
+    generator.complete({
+      id: draft.draft.id,
+      failed: false,
+      output: plan,
+      inputTokens: 1,
+      outputTokens: 1,
+    });
+  else saveStoredProposal(store, draft.draft.id, plan);
   draft = generator.get(actor, draft.draft.id);
   const revision = () => ({
     commandId: randomUUID(),
@@ -40,6 +49,12 @@ export function prepareInterpretationRun(
     draft = generator.review(actor, draft.draft.id, {
       ...revision(),
       position,
+      decision: 'accepted',
+    });
+  for (const followUp of draft.draft.plan!.followUps ?? [])
+    draft = generator.reviewFollowUp(actor, draft.draft.id, {
+      ...revision(),
+      followUp,
       decision: 'accepted',
     });
   draft = generator.freeze(actor, draft.draft.id, revision());
@@ -61,9 +76,22 @@ export function prepareInterpretationRun(
     acknowledgeSimulation: true,
   });
   const player = store.actor('player-it')!;
-  for (let i = 0; i < (complete ? 5 : 1); i++) {
-    const current = exercises.review(actor, 'technical', runId),
-      inject = current.package.injects[i]!;
+  for (let i = 0; complete || i < 1; i++) {
+    let current = exercises.review(actor, 'technical', runId);
+    const choice = current.followUpChoice;
+    if (choice && !choice.selectedInjectId) {
+      exercises.selectFollowUp(actor, 'technical', runId, {
+        ...state(),
+        packageHash: current.packageHash,
+        parentReleaseId: choice.parentReleaseId,
+        injectId: choice.optionIds.find((id) => id.endsWith('-' + choose))!,
+        rationale: 'Test choice of an approved follow-up.',
+      });
+      current = exercises.review(actor, 'technical', runId);
+    }
+    if (!current.nextInject) break;
+    const inject = current.package.injects.find((item) => item.id === current.nextInject!.id)!;
+    const informationOnly = inject.followUpOf?.response === 'information-only';
     const approval = exercises.approve(actor, 'technical', runId, {
       ...state(),
       packageHash: current.packageHash,
@@ -76,18 +104,26 @@ export function prepareInterpretationRun(
       ...state(),
       approvalId: approval.id,
     });
-    const answer = unanswered.includes(i + 1)
-      ? null
-      : outcomes.respond(player, 'technical', runId, {
-          ...state(),
-          releaseId: release.id,
-          previousResponseId: null,
-          actions: 'Ethan proposes a hold; Imran owns follow-up. No reconnection; review at 13:30.',
-          rationale: 'Evidence is not ready.',
-          informationRequests: 'What remains unknown?',
-        });
+    const answer =
+      unanswered.includes(i + 1) || informationOnly
+        ? null
+        : outcomes.respond(player, 'technical', runId, {
+            ...state(),
+            releaseId: release.id,
+            previousResponseId: null,
+            actions:
+              'Ethan proposes a hold; Imran owns follow-up. No reconnection; review at 13:30.',
+            rationale: 'Evidence is not ready.',
+            informationRequests: 'What remains unknown?',
+          });
     if (answer) onResponse?.(runId, release.id);
-    if (complete) {
+    if (complete && informationOnly) {
+      outcomes.acknowledge(actor, 'technical', runId, {
+        ...state(),
+        releaseId: release.id,
+        note: 'Follow-up read and noted by the team.',
+      });
+    } else if (complete) {
       const disposition = outcomes.disposition(actor, 'technical', runId, {
         ...state(),
         releaseId: release.id,

@@ -22,6 +22,7 @@ import { claimWording } from '../contracts/claim-wording.js';
 import { FamilyAssessmentView, ThreatPathwayView } from './threat-pathway.js';
 import { ArtefactImageEditor, EvidenceImages } from './artefact-images.js';
 import { RoleMessages } from './exercise-blocks.js';
+import { FollowUpReview } from './follow-up-review.js';
 import {
   coverageText,
   date,
@@ -63,6 +64,7 @@ export function PackageWorkspace({
   const [dirty, setDirty] = useState(false);
   const [preparation, setPreparation] = useState<PreparationEdit | null>(null);
   const [preparationDirty, setPreparationDirty] = useState(false);
+  const [followUpDirty, setFollowUpDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState('');
@@ -74,7 +76,7 @@ export function PackageWorkspace({
     ['queued', 'running'].includes(job.status),
   );
   const current = useRef({ dirty, busy, pending, selected });
-  current.current = { dirty: dirty || preparationDirty, busy, pending, selected };
+  current.current = { dirty: dirty || preparationDirty || followUpDirty, busy, pending, selected };
   function failure(error: unknown) {
     if (error instanceof ApiError && error.status === 401) onSessionExpired();
     else setError(error instanceof Error ? error.message : 'The request could not be completed.');
@@ -107,8 +109,10 @@ export function PackageWorkspace({
     void refresh();
   }, []);
   useEffect(() => {
-    onGuardChange(pending ? 'pending' : dirty || preparationDirty ? 'dirty' : null);
-  }, [pending, dirty, preparationDirty, onGuardChange]);
+    onGuardChange(
+      pending ? 'pending' : dirty || preparationDirty || followUpDirty ? 'dirty' : null,
+    );
+  }, [pending, dirty, preparationDirty, followUpDirty, onGuardChange]);
   useEffect(() => {
     if (!view || (!['queued', 'running'].includes(view.draft.status) && !imagePending)) return;
     const timer = window.setInterval(() => {
@@ -187,7 +191,7 @@ export function PackageWorkspace({
     }
   }
   const disabled = busy || !!pending;
-  const unsaved = dirty || preparationDirty;
+  const unsaved = dirty || preparationDirty || followUpDirty;
   const editable = view?.draft.status === 'review';
   const inject = view?.preview?.injects[positionIndex];
   const claims = context?.profile?.environment?.claims ?? [];
@@ -217,11 +221,14 @@ export function PackageWorkspace({
     });
   if (preparation)
     steps.push({ id: 'preparation', name: 'Briefing', note: preparationDirty ? 'Unsaved' : '' });
-  const accepted = view?.draft.reviews.filter((item) => item === 'accepted').length ?? 0;
+  // Five main updates plus, in packages generated since ADR-055, six follow-ups.
+  const reviewList = [...(view?.draft.reviews ?? []), ...(view?.draft.followUpReviews ?? [])];
+  const accepted = reviewList.filter((item) => item === 'accepted').length;
+  const reviewTotal = 5 + (view?.draft.plan?.followUps?.length ?? 0);
   steps.push({
     id: 'injects',
     name: 'Exercise updates',
-    note: dirty ? 'Unsaved' : `${accepted}/5`,
+    note: dirty || followUpDirty ? 'Unsaved' : `${accepted}/${reviewTotal}`,
   });
   // An older draft may lack a step the last one had.
   const shown = steps.some((item) => item.id === step) ? step : 'profile';
@@ -232,7 +239,7 @@ export function PackageWorkspace({
           <h1>Prepare the exercise</h1>
           <p className="muted">
             {context?.profile?.organisationName ?? 'Organisation profile'}: five main updates for
-            three participant roles.
+            three participant roles, with two follow-ups to choose from at each decision.
           </p>
         </div>
         <button
@@ -289,7 +296,11 @@ export function PackageWorkspace({
               ? 'Writing a draft for review. Nothing has been sent to participants.'
               : view.draft.status === 'failed'
                 ? view.draft.error
-                : `${view.draft.status === 'frozen' ? 'Approved and locked' : 'Facilitator review'}: ${accepted} of 5 main updates accepted.`}
+                : `${view.draft.status === 'frozen' ? 'Approved and locked' : 'Facilitator review'}: ${view.draft.reviews.filter((item) => item === 'accepted').length} of 5 main updates${
+                    view.draft.followUpReviews
+                      ? ` and ${view.draft.followUpReviews.filter((item) => item === 'accepted').length} of ${view.draft.followUpReviews.length} follow-ups`
+                      : ''
+                  } accepted.`}
         </p>
       )}
       {view?.preview && (
@@ -705,27 +716,29 @@ export function PackageWorkspace({
               role="tablist"
               aria-label="Main updates in order"
             >
-              {view.preview.injects.map((item, index) => (
-                <button
-                  role="tab"
-                  aria-selected={index === positionIndex}
-                  key={item.id}
-                  disabled={disabled || unsaved}
-                  onClick={() => setPositionIndex(index)}
-                >
-                  {index + 1}.{' '}
-                  {view.draft.plan?.positions[index]
-                    ? updateTitles[view.draft.plan.positions[index]!.event]
-                    : item.title}
-                  <span>{label(view.draft.reviews[index] ?? '')}</span>
-                </button>
-              ))}
+              {view.preview.injects
+                .filter((item) => !item.followUpOf)
+                .map((item, index) => (
+                  <button
+                    role="tab"
+                    aria-selected={index === positionIndex}
+                    key={item.id}
+                    disabled={disabled || unsaved}
+                    onClick={() => setPositionIndex(index)}
+                  >
+                    {index + 1}.{' '}
+                    {view.draft.plan?.positions[index]
+                      ? updateTitles[view.draft.plan.positions[index]!.event]
+                      : item.title}
+                    <span>{label(view.draft.reviews[index] ?? '')}</span>
+                  </button>
+                ))}
             </div>
             {edit && inject && (
               <section className="run-section">
                 <h2>{inject.title}</h2>
                 <div className="package-editor-grid">
-                  <fieldset disabled={!editable || disabled || preparationDirty}>
+                  <fieldset disabled={!editable || disabled || preparationDirty || followUpDirty}>
                     <legend>Details of this exercise update</legend>
                     <label>
                       Minutes from the start of the story
@@ -1039,6 +1052,18 @@ export function PackageWorkspace({
                 )}
               </section>
             )}
+            {edit && inject && view.draft.plan?.positions[positionIndex]?.decision && (
+              <FollowUpReview
+                view={view}
+                parent={positionIndex + 1}
+                claims={claims}
+                claimLabel={claimLabel}
+                editable={editable}
+                disabled={disabled || dirty || preparationDirty}
+                send={(command) => void send(command)}
+                onDirty={setFollowUpDirty}
+              />
+            )}
           </div>
           <section className="run-section">
             <h2>Package approval</h2>
@@ -1065,7 +1090,7 @@ export function PackageWorkspace({
                     disabled ||
                     unsaved ||
                     view.coverage.length > 0 ||
-                    view.draft.reviews.some((decision) => decision !== 'accepted')
+                    reviewList.some((decision) => decision !== 'accepted')
                   }
                   onClick={() => {
                     if (

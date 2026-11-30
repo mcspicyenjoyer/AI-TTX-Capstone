@@ -29,7 +29,8 @@ The **operator** starts the app, sets up the chosen organisation and supplies ac
 3. Read **Scenario** and **Business impact**. In **Briefing**, choose the plan being exercised and assign a person to each role. Put only common background in the shared briefing. Keep each specialist's information with that role. Save the briefing before reviewing the updates: changing it clears earlier acceptances and image attachments.
 4. Read each of the five **Exercise updates** from the intended role's point of view. What changed? What decision is needed now? Check the message, sender, exercise time and recipients. Preview the saved role messages. Keep the expected answers and your evaluation notes private. Use [Writing for exercise teams](writing-for-exercise-teams.md) when a label needs a plain explanation.
 5. An image is optional. Generate one only from a saved exercise message. Check its words, dates and intended recipients before attaching it. If it is wrong, use the text alone. Attaching an image makes that update due for review again.
-6. Save changes and accept each suitable update. If it is wrong, reject or correct it and review it again. Once all five are accepted and the required decisions are covered, select **Approve and lock package**. This locks this version and creates a run. It does not start play or send a message.
+6. Each of the three decision updates has two **follow-ups**. After the team answers that update, you will send one of them: follow-up A for the response the decision asks for, follow-up B for a response that leaves it open. The other is never shown. Open each follow-up under its decision update, read when it is chosen and what each role would see, and accept, correct or reject it. Most follow-ups are for information only and take no team response. Mark one as needing a response only if it brings a new action for the team to decide. Changing a decision update puts its two follow-ups back to review.
+7. Save changes and accept each suitable update and follow-up. If it is wrong, reject or correct it and review it again. Once all five updates and six follow-ups are accepted and the required decisions are covered, select **Approve and lock package**. This locks this version and creates a run. It does not start play or send a message.
 
 ## 3. Brief the team and send one update
 
@@ -37,6 +38,7 @@ The **operator** starts the app, sets up the chosen organisation and supplies ac
 2. Explain the discussion-only boundary. Confirm everyone knows their role and that the briefing and open questions are understood. Select **Confirm briefing and start**. A missing role assignment or an unresolved decision to hold still blocks the start.
 3. Check the recipients and preview their messages. Select **Approve update**, then **Send to selected inboxes**. These are separate actions. The next update is never sent just because time has passed.
 4. If you pause play, participants can still read what was saved. Keep unsent drafts open; they can be lost on reload. When you resume, check and approve any unsent update again.
+5. After you close a decision update, **Choose the follow-up** appears instead of the next update. Read when each option applies. If you reviewed the team's response with an interpretation, its recommendation is shown; you still decide. Write why you chose it, select **Choose follow-up**, then approve and send it like any update. You can change the choice until it is sent.
 
 ## 4. Record the team's decision
 
@@ -47,7 +49,8 @@ Example: "Hold the customer review for now. We know the drawings will not open, 
 - **Questions:** Answer during the discussion. To keep a question in the record, log the actual question and a source-supported answer before closing the update. If nobody knows, record that. A facilitator's private clarification does not send a message; tell the team the answer as well.
 - **Optional AI review:** Compare any proposed interpretation with the team's exact words. Accept, edit or reject it, or record your own assessment. An AI interpretation cannot close an update. Check the latest response version if the team edits its answer.
 - **Facilitator review:** Separately record the decision, the reason and anything unresolved. Ask for more information or keep the update open if needed. If there was no response, say so and explain why you are closing it; do not invent a reply. Save the review before closing the update.
-- **Finish:** Repeat for all five updates, then record why the discussion is complete. Completing a run does not mean the service was restored. A justified decision to keep it offline is a valid final outcome.
+- **Information-only follow-up:** The team reads it and does not answer. Note what the team said about it under **Acknowledge follow-up** and select **Acknowledge and close**. It is recorded as information delivered, not as an unanswered update.
+- **Finish:** Repeat for all five updates and the three chosen follow-ups, then record why the discussion is complete. Completing a run does not mean the service was restored. A justified decision to keep it offline is a valid final outcome.
 
 ## 5. Debrief and review the report
 
@@ -62,7 +65,7 @@ Agree improvement owners and due dates outside the app before assigning them. An
 ## Participant instructions
 
 1. Sign in with your own access code. Choose the exercise named by the facilitator and read your role briefing.
-2. Open the numbered update when the facilitator sends it. Other roles may receive different messages. Do not run a command or contact a real supplier.
+2. Open the numbered update when the facilitator sends it. Other roles may receive different messages. Do not run a command or contact a real supplier. A follow-up appears as, for example, **Update 1 follow-up**. If it says it is for information only, read it and discuss it; there is nothing to submit.
 3. Discuss three things: What would we do now? Why? What do we still need to know? If you recommend waiting, say what evidence would change the decision.
 4. Choose one person to record the agreed answer. Submit it and check the saved response. To change it, agree a correction and edit the existing response.
 5. Ask the facilitator about missing information. The form does not contact anyone. If play pauses, do not reload a page that holds unsaved work.
@@ -85,4 +88,4 @@ On some older updates, select **Original update** to see the exact words the tea
 
 Check the address, chosen data, backup and access codes before inviting anyone. A fresh setup does not contain the saved demonstration. A restart ends sign-in sessions; interrupted active runs resume only after facilitator review. Do not share facilitator codes. Start only the workers needed for authorised AI tasks and check for queued requests. One connected worker does not show that the others are ready.
 
-Use the technical reference for [setup](../README.md#setup), [confirmed profile selection](../README.md#five-inject-generation), [image generation](../README.md#story-image-generation) and [moving saved data](../README.md#moving-laptops). The playable workflow is fixed-order. A completed demonstration does not establish that an independent business can run it without help, meet a recovery target or qualify for certification.
+Use the technical reference for [setup](../README.md#setup), [confirmed profile selection](../README.md#five-inject-generation), [image generation](../README.md#story-image-generation) and [moving saved data](../README.md#moving-laptops). Main updates run in a fixed order; after each decision the facilitator chooses one of two reviewed follow-ups. A completed demonstration does not establish that an independent business can run it without help, meet a recovery target or qualify for certification.

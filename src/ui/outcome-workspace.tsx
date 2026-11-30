@@ -5,8 +5,8 @@ import type { Actor } from '../contracts/profile.js';
 import { CompletionSchema, type ResponseView } from '../contracts/outcomes.js';
 import { useOutcomes } from './use-outcomes.js';
 import { ResponseForm, OutcomeText } from './response-form.js';
-import { DispositionForm } from './disposition-form.js';
-import { date } from './exercise-format.js';
+import { AcknowledgeForm, DispositionForm } from './disposition-form.js';
+import { date, updateName } from './exercise-format.js';
 import {
   useInterpretations,
   InterpretationPanel,
@@ -107,16 +107,18 @@ export function OutcomeWorkspace({
             <section
               key={position.releaseId}
               className="run-section"
-              aria-label={`Update ${position.position}`}
+              aria-label={updateName(position)}
             >
               <div className="section-heading">
-                <h3>Update {position.position}</h3>
+                <h3>{updateName(position)}</h3>
                 <span className={`badge ${position.closed ? 'confirmed' : 'pending'}`}>
                   {position.closed ? 'Closed' : 'Open'}
                 </span>
               </div>
               {position.response ? (
                 <SavedResponse response={position.response} />
+              ) : !position.responseExpected ? (
+                <p className="muted">For information only. No team response is needed.</p>
               ) : (
                 <p className="muted">No team response recorded.</p>
               )}
@@ -159,19 +161,33 @@ export function OutcomeWorkspace({
                       blocked={blocked || view.run.state === 'paused'}
                     />
                   )}
-                  {!position.closed && view.run.state !== 'completed' && (
-                    <DispositionForm
-                      key={`${position.releaseId}/${saved}`}
-                      position={position}
-                      run={view.run}
-                      disabled={disabled}
-                      submit={submit}
-                    />
-                  )}
+                  {!position.closed &&
+                    view.run.state !== 'completed' &&
+                    !position.responseExpected && (
+                      <AcknowledgeForm
+                        key={`${position.releaseId}/${saved}`}
+                        position={position}
+                        run={view.run}
+                        disabled={disabled}
+                        submit={submit}
+                      />
+                    )}
+                  {!position.closed &&
+                    view.run.state !== 'completed' &&
+                    position.responseExpected && (
+                      <DispositionForm
+                        key={`${position.releaseId}/${saved}`}
+                        position={position}
+                        run={view.run}
+                        disabled={disabled}
+                        submit={submit}
+                      />
+                    )}
                 </>
               )}
               {actor.role === 'participant' &&
                 !position.closed &&
+                position.responseExpected &&
                 view.run.state !== 'completed' && (
                   <ResponseForm
                     key={`${position.releaseId}/${saved}`}

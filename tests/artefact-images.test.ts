@@ -16,7 +16,12 @@ import { checkedPng, artefactImagePrompt } from '../src/server/artefact-image-co
 import { ExerciseService } from '../src/server/exercise-service.js';
 import { codexImageArgs, collectCodexImage } from '../src/server/codex-images.js';
 import { codexArgs } from '../src/server/codex-extraction.js';
-import { generationProfile, generationTarget, generationPlan } from './generation-fixture.js';
+import {
+  generationProfile,
+  generationTarget,
+  generationPlan,
+  saveStoredProposal,
+} from './generation-fixture.js';
 import { fakeImage } from './artefact-image-fixture.js';
 
 let directory: string,
@@ -67,13 +72,8 @@ afterEach(async () => {
 function proposed() {
   const draft = generator.generate(actor, { ...generationTarget, commandId: randomUUID() });
   generator.claim();
-  generator.complete({
-    id: draft.draft.id,
-    failed: false,
-    output: generationPlan(),
-    inputTokens: 1,
-    outputTokens: 1,
-  });
+  // Images attach to main updates only, so these cases use the five-update stored shape.
+  saveStoredProposal(store, draft.draft.id, generationPlan());
   return generator.get(actor, draft.draft.id);
 }
 function command(value = view, position = 1) {

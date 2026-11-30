@@ -24,6 +24,45 @@ export const updateTitles = {
   'recovery-evidence-request': 'Can we trust the backup?',
   'restoration-decision-request': 'Is it time to restart?',
 } satisfies Record<(typeof eventKinds)[number], string>;
+// Two approved follow-ups per decision (ADR-048, ADR-055). Option a follows the response the
+// decision asks for; option b follows a response that leaves the decision open or unsupported.
+// The trigger wording is application-owned, so play never depends on model-written conditions.
+export const followUpEventKinds = [
+  'containment-approval-sought',
+  'containment-approval-missing',
+  'working-set-agreed',
+  'working-set-open',
+  'restart-on-evidence',
+  'restart-pressed',
+] as const;
+type FollowUpEvent = (typeof followUpEventKinds)[number];
+export const followUpEvents = {
+  containment: { a: 'containment-approval-sought', b: 'containment-approval-missing' },
+  'minimum-continuity': { a: 'working-set-agreed', b: 'working-set-open' },
+  'authorised-restoration': { a: 'restart-on-evidence', b: 'restart-pressed' },
+} as const satisfies Record<(typeof decisions)[number], { a: FollowUpEvent; b: FollowUpEvent }>;
+export const followUpTitles = {
+  'containment-approval-sought': 'Disconnection request is with the supplier',
+  'containment-approval-missing': 'Who approved the disconnection?',
+  'working-set-agreed': 'Staff start on the agreed working set',
+  'working-set-open': 'Staff are finding their own copies',
+  'restart-on-evidence': 'Checks requested before restart',
+  'restart-pressed': 'Pressure to restart now',
+} satisfies Record<(typeof followUpEventKinds)[number], string>;
+export const followUpTriggers = {
+  'containment-approval-sought':
+    'The team names who must approve the proposed disconnection and seeks that approval, or acts only within documented standing authority.',
+  'containment-approval-missing':
+    'The team proposes disconnection without naming who approves it, or leaves the containment decision open.',
+  'working-set-agreed':
+    'The team defines a specific minimum working set, with the files, tools and people it needs.',
+  'working-set-open':
+    'The team does not define a specific working set, or plans to bring everything back at once.',
+  'restart-on-evidence':
+    "The team requires recovery evidence and the documented authoriser's approval before restarting.",
+  'restart-pressed':
+    'The team restarts, or plans to restart, before recovery evidence and approval are in place.',
+} satisfies Record<(typeof followUpEventKinds)[number], string>;
 export const actionKinds = [
   'establish-scope',
   'preserve-evidence',
@@ -153,12 +192,47 @@ export const GeneratedPositionSchema = Type.Object(
   strict,
 );
 
+// One approved follow-up (ADR-055). It shares its parent decision's numbered position and is
+// released only if the facilitator chooses it. An information-only follow-up asks no questions
+// and carries no actions or criteria; a 'required' one is assessed like a main update.
+export const GeneratedFollowUpSchema = Type.Object(
+  {
+    parent: Type.Integer({ minimum: 1, maximum: 5 }),
+    option: choice(['a', 'b'] as const),
+    event: choice(followUpEventKinds),
+    response: choice(['information-only', 'required'] as const),
+    elapsedMinutes: Type.Integer({ minimum: 0, maximum: 240 }),
+    messages: Type.Array(
+      Type.Object(
+        {
+          roleId: choice(playerRoles),
+          evidence: Type.Array(EvidenceSelectionSchema, { minItems: 1, maxItems: 6 }),
+          questions: Type.Array(choice(actionKinds), { maxItems: 4, uniqueItems: true }),
+        },
+        strict,
+      ),
+      { minItems: 3, maxItems: 3 },
+    ),
+    expectedActions: Type.Array(choice(actionKinds), { maxItems: 6, uniqueItems: true }),
+    evaluationCriteria: Type.Array(choice(actionKinds), { maxItems: 6, uniqueItems: true }),
+    facilitatorNotes: Type.Array(choice(noteKinds), {
+      minItems: 1,
+      maxItems: 8,
+      uniqueItems: true,
+    }),
+    artefacts: Type.Array(StorylineArtefactSchema, { minItems: 1, maxItems: 2 }),
+  },
+  strict,
+);
+
 // Organisation prose is rendered from confirmed claims, never invented free text. Only the
 // storyline (attacker, background and in-story messages) is model-written (ADR-038).
 export const GeneratedPlanSchema = Type.Object(
   {
     ...ProfileBindingSchema.properties,
     storyline: Type.Optional(StorylineSchema),
+    // Absent on plans generated before ADR-055; those packages play without follow-ups.
+    followUps: Type.Optional(Type.Array(GeneratedFollowUpSchema, { minItems: 6, maxItems: 6 })),
     objectives: Type.Array(choice(decisions), { minItems: 3, maxItems: 3, uniqueItems: true }),
     scenario: Type.Object(
       {
@@ -193,6 +267,7 @@ export const GeneratedPlanOutputSchema = Type.Object(
   {
     ...GeneratedPlanSchema.properties,
     storyline: StorylineSchema,
+    followUps: Type.Array(GeneratedFollowUpSchema, { minItems: 6, maxItems: 6 }),
     positions: Type.Array(
       Type.Object(
         {
@@ -219,6 +294,10 @@ export const PackageDraftSchema = Type.Object(
     preparation: Type.Optional(PackagePreparationSchema),
     images: Type.Optional(Type.Array(ImageAttachmentSchema, { maxItems: 10 })),
     reviews: Type.Array(choice(['pending', 'accepted', 'rejected'] as const), { maxItems: 5 }),
+    // One review per planned follow-up, in plan order. Absent when the plan has none.
+    followUpReviews: Type.Optional(
+      Type.Array(choice(['pending', 'accepted', 'rejected'] as const), { maxItems: 6 }),
+    ),
     error: Type.Union([Type.String({ maxLength: 300 }), Type.Null()]),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
@@ -270,6 +349,15 @@ export const ReviewPositionSchema = Type.Object(
   },
   strict,
 );
+// The parent, option and event identify the follow-up and cannot be changed by an edit.
+export const ReviewFollowUpSchema = Type.Object(
+  {
+    ...revisionCommand,
+    followUp: GeneratedFollowUpSchema,
+    decision: choice(['pending', 'accepted', 'rejected'] as const),
+  },
+  strict,
+);
 export const FreezePackageSchema = Type.Object(revisionCommand, strict);
 export const ReviewPreparationSchema = Type.Object(
   {
@@ -304,6 +392,8 @@ export const GenerationResultSchema = Type.Object(
 export type PackageTarget = Static<typeof PackageTargetSchema>;
 export type GeneratedPlan = Static<typeof GeneratedPlanSchema>;
 export type GeneratedPosition = Static<typeof GeneratedPositionSchema>;
+export type GeneratedFollowUp = Static<typeof GeneratedFollowUpSchema>;
+export type ReviewFollowUp = Static<typeof ReviewFollowUpSchema>;
 export type Storyline = Static<typeof StorylineSchema>;
 export type StorylineArtefact = Static<typeof StorylineArtefactSchema>;
 export type PackageDraft = Static<typeof PackageDraftSchema>;

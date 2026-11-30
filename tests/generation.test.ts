@@ -32,6 +32,8 @@ import {
   secondTarget,
   secondPlan,
   legacyPlan,
+  withFollowUps,
+  saveStoredProposal,
 } from './generation-fixture.js';
 import { prepareInterpretationRun } from './interpretation-fixture.js';
 import { assessFamily } from '../src/server/threat-library.js';
@@ -101,7 +103,7 @@ function command(view: PackageDraftView) {
     expectedHash: view.hash,
   };
 }
-function proposed(plan: unknown = generationPlan()): PackageDraftView {
+function proposed(plan: unknown = withFollowUps()): PackageDraftView {
   const queued = service.generate(actor, binding());
   assert.equal(service.claim()?.id, queued.draft.id);
   service.complete({
@@ -113,11 +115,24 @@ function proposed(plan: unknown = generationPlan()): PackageDraftView {
   });
   return service.get(actor, queued.draft.id);
 }
+// The five-update shape stored before ADR-055, for cases about main updates only.
+function stored(plan: GeneratedPlan = generationPlan()): PackageDraftView {
+  const queued = service.generate(actor, binding());
+  assert.equal(service.claim()?.id, queued.draft.id);
+  saveStoredProposal(store, queued.draft.id, plan);
+  return service.get(actor, queued.draft.id);
+}
 function acceptAll(view: PackageDraftView): PackageDraftView {
   for (const position of view.draft.plan!.positions)
     view = service.review(actor, view.draft.id, {
       ...command(view),
       position,
+      decision: 'accepted',
+    });
+  for (const followUp of view.draft.plan!.followUps ?? [])
+    view = service.reviewFollowUp(actor, view.draft.id, {
+      ...command(view),
+      followUp,
       decision: 'accepted',
     });
   return view;
@@ -389,7 +404,7 @@ test('generation rejects unknown claims and knowledge-state promotion', () => {
     { claimId: 'comparison', status: 'conflict' },
     { claimId: 'target', status: 'proposal' },
   ];
-  const view = proposed(plan);
+  const view = proposed(withFollowUps(plan));
   const text = view.preview!.injects[0]!.roleBodies![0]!.body;
   assert.match(text, /Not confirmed in the records: Restore test for TE-FS01/);
   assert.match(text, /The records disagree: Recovery time target for Engineering service/);
@@ -832,7 +847,7 @@ test('generation objective coverage accepts the frozen package-15 action shape a
     'No position evaluates preserve-evidence.',
     'No position evaluates check-dependencies.',
   ]);
-  let view = acceptAll(proposed(gap));
+  let view = acceptAll(proposed(withFollowUps(gap)));
   assert.equal(view.draft.status, 'review');
   assert.equal(view.coverage.length, 3);
   assert.throws(
@@ -848,6 +863,21 @@ test('generation objective coverage accepts the frozen package-15 action shape a
     decision: 'accepted',
   });
   assert.deepEqual(view.coverage, ['No position evaluates check-dependencies.']);
+  // ADR-055: changing decision update 1 returns only its two follow-ups to pending.
+  assert.deepEqual(view.draft.followUpReviews, [
+    'pending',
+    'pending',
+    'accepted',
+    'accepted',
+    'accepted',
+    'accepted',
+  ]);
+  for (const followUp of view.draft.plan!.followUps!.slice(0, 2))
+    view = service.reviewFollowUp(actor, view.draft.id, {
+      ...command(view),
+      followUp,
+      decision: 'accepted',
+    });
   const second = structuredClone(view.draft.plan!.positions[1]!);
   second.expectedActions = generationPlan().positions[1]!.expectedActions;
   second.evaluationCriteria = generationPlan().positions[1]!.evaluationCriteria;
@@ -1009,7 +1039,7 @@ test('legacy inbox derives a reading copy only for the exact released role witho
       { claimId: 'dependency', status: 'fact' },
       { claimId: 'restore', status: 'unknown' },
     );
-  let view = proposed(plan);
+  let view = stored(plan);
   // Only the test draft predates the wording field. Preparation, review, freeze and delivery
   // use the same validation and revision checks as any other package.
   delete view.draft.wordingVersion;
@@ -1122,7 +1152,7 @@ test('legacy inbox derives a reading copy only for the exact released role witho
 });
 
 test('generation five positions deliver only each role body and retain the existing response closure loop', async () => {
-  const accepted = acceptAll(proposed());
+  const accepted = acceptAll(stored());
   const frozen = service.freeze(actor, accepted.draft.id, command(accepted));
   const root = `/api/tracks/technical/runs/${frozen.draft.runId}`;
   const review = async (): Promise<Review> => {
@@ -1254,7 +1284,7 @@ test('generation storyline gives the attacker to the facilitator, background to 
   assert.ok(preview.injects[0]!.facilitatorNotes.includes('ACTOR_ONLY'));
   for (const inject of preview.injects.slice(1))
     assert.ok(!inject.facilitatorNotes.includes('ACTOR_ONLY'));
-  for (const inject of preview.injects)
+  for (const inject of preview.injects.filter((item) => !item.followUpOf))
     for (const body of inject.roleBodies!) {
       assert.ok(!body.body.includes('ACTOR_ONLY'));
       assert.equal(
@@ -1305,7 +1335,7 @@ test('PowerShell transcripts stay bounded text with exact lines and role-filtere
   plan.positions[0]!.artefacts = [
     { ...transcript, recipientRoleIds: [...transcript.recipientRoleIds] },
   ];
-  const result = proposed(plan);
+  const result = proposed(withFollowUps(plan));
   assert.equal(result.draft.status, 'review');
   assert.equal(result.draft.plan!.positions[0]!.artefacts![0]!.body, transcript.body);
   for (const role of result.preview!.injects[0]!.roleBodies!) {

@@ -5,6 +5,29 @@ import {
   type PackageTarget,
 } from '../src/contracts/generation.js';
 import { contentHash } from '../src/server/integrity.js';
+import type { Store } from '../src/server/storage.js';
+
+// A five-update plan with no follow-ups is the shape stored before ADR-055 (package-15 and the
+// rehearsal packages still have it). The provider path now requires follow-ups, so such a
+// proposal is written as it was stored then; review, freeze and play still use the services.
+export function saveStoredProposal(store: Store, id: string, plan: GeneratedPlan): void {
+  const running = store.generation.get(id)!.draft;
+  store.transaction(() =>
+    store.generation.save(
+      {
+        ...running,
+        revision: running.revision + 1,
+        status: 'review',
+        plan,
+        reviews: Array(5).fill('pending'),
+        updatedAt: new Date().toISOString(),
+        inputTokens: 1,
+        outputTokens: 1,
+      },
+      'proposal-saved',
+    ),
+  );
+}
 
 // Hand-authored miniature test context, not a copy of the live organisation profile.
 const evidence = [
@@ -209,6 +232,49 @@ export function generationPlan(target: PackageTarget = generationTarget): Genera
       ],
     })),
   };
+}
+// Current provider output (ADR-055): the plan plus an a and b follow-up at each decision.
+// Information-only by default; `required` makes option b of the restoration decision assessed.
+export function withFollowUps(plan: GeneratedPlan = generationPlan(), required = false) {
+  const claimIds = ['leadership', 'engineering', 'it'];
+  const next = structuredClone(plan);
+  next.followUps = (
+    [
+      [1, 'a', 'containment-approval-sought'],
+      [1, 'b', 'containment-approval-missing'],
+      [3, 'a', 'working-set-agreed'],
+      [3, 'b', 'working-set-open'],
+      [5, 'a', 'restart-on-evidence'],
+      [5, 'b', 'restart-pressed'],
+    ] as const
+  ).map(([parent, option, event]) => {
+    const assessed = required && parent === 5 && option === 'b';
+    return {
+      parent,
+      option,
+      event,
+      response: assessed ? ('required' as const) : ('information-only' as const),
+      elapsedMinutes: plan.positions[parent - 1]!.elapsedMinutes + 15,
+      messages: playerRoles.map((roleId, index) => ({
+        roleId,
+        evidence: [{ claimId: claimIds[index]!, status: 'fact' as const }],
+        questions: assessed ? ['obtain-restoration-authority' as const] : [],
+      })),
+      expectedActions: assessed ? ['obtain-restoration-authority' as const] : [],
+      evaluationCriteria: assessed ? ['obtain-restoration-authority' as const] : [],
+      facilitatorNotes: ['simulation-only' as const, 'suppliers-by-facilitator' as const],
+      artefacts: [
+        {
+          kind: 'chat-message' as const,
+          sender: 'Project team chat',
+          headline: `Follow-up ${parent}${option}`,
+          body: `FOLLOW_UP_${parent}${option.toUpperCase()}: test in-story message.`,
+          recipientRoleIds: [...playerRoles],
+        },
+      ],
+    };
+  });
+  return next;
 }
 // A plan as stored before ADR-038: no storyline or in-story messages.
 export function legacyPlan(target: PackageTarget = generationTarget): GeneratedPlan {

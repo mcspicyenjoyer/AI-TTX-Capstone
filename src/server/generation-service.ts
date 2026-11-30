@@ -9,6 +9,7 @@ import {
   type GenerationContext,
   type GeneratePackage,
   type ReviewPosition,
+  type ReviewFollowUp,
   type ReviewPreparation,
   type FreezePackage,
 } from '../contracts/generation.js';
@@ -234,6 +235,9 @@ export class GenerationService {
           status: 'review',
           plan,
           reviews: Array(5).fill('pending'),
+          ...(plan.followUps
+            ? { followUpReviews: plan.followUps.map(() => 'pending' as const) }
+            : {}),
           updatedAt: new Date().toISOString(),
           inputTokens: input.inputTokens < 0 ? null : input.inputTokens,
           outputTokens: input.outputTokens < 0 ? null : input.outputTokens,
@@ -300,8 +304,15 @@ export class GenerationService {
             (!!input.position.artefacts?.[image.artefactIndex] &&
               image.sourceHash === imageSourceHash(input.position, image.artefactIndex)),
         );
+      const before = next.plan!.positions[input.position.position - 1];
       next.plan!.positions[input.position.position - 1] = input.position;
       next.reviews[input.position.position - 1] = input.decision;
+      // A changed decision update puts its follow-ups back to pending: they were reviewed as
+      // consequences of the earlier wording (ADR-055).
+      if (next.followUpReviews && fingerprint(before) !== fingerprint(input.position))
+        next.plan!.followUps!.forEach((followUp, index) => {
+          if (followUp.parent === input.position.position) next.followUpReviews![index] = 'pending';
+        });
       next.revision++;
       next.updatedAt = new Date().toISOString();
       try {
@@ -314,6 +325,45 @@ export class GenerationService {
         );
       }
       this.store.generation.save(next, `inject-${input.position.position}-${input.decision}`);
+      this.store.generation.record(actor.id, input.commandId, hash, id);
+      return this.get(actor, id);
+    });
+  }
+
+  // Edit or decide one follow-up (ADR-055). Its parent, option and event identify it and stay
+  // fixed; everything else is checked by the same compiler as a main update.
+  reviewFollowUp(actor: Actor, id: string, input: ReviewFollowUp): PackageDraftView {
+    return this.store.transaction(() => {
+      this.facilitator(actor);
+      const hash = fingerprint({ action: 'follow-up', id, input });
+      const replay = this.replay(actor, input.commandId, hash);
+      if (replay) return replay;
+      const { draft } = this.editable(actor, id, input);
+      const index =
+        draft.plan!.followUps?.findIndex(
+          (item) =>
+            item.parent === input.followUp.parent &&
+            item.option === input.followUp.option &&
+            item.event === input.followUp.event,
+        ) ?? -1;
+      if (index < 0 || !draft.followUpReviews)
+        conflict('This follow-up is not part of the package under review.');
+      const next = structuredClone(draft);
+      next.plan!.followUps![index] = input.followUp;
+      next.followUpReviews![index] = input.decision;
+      next.revision++;
+      next.updatedAt = new Date().toISOString();
+      try {
+        compileGeneratedPackage(next, this.requireTarget(actor, next.target));
+      } catch {
+        throw new AppError(
+          400,
+          'INVALID_PACKAGE',
+          'The follow-up edit violates the profile, timing or content rules.',
+        );
+      }
+      const label = `follow-up-${input.followUp.parent}${input.followUp.option}-${input.decision}`;
+      this.store.generation.save(next, label);
       this.store.generation.record(actor.id, input.commandId, hash, id);
       return this.get(actor, id);
     });
@@ -345,6 +395,7 @@ export class GenerationService {
       // Preparation can change the context in which an image was reviewed.
       if (next.images) next.images = [];
       next.reviews = next.reviews.map(() => 'pending');
+      if (next.followUpReviews) next.followUpReviews = next.followUpReviews.map(() => 'pending');
       next.revision++;
       next.updatedAt = new Date().toISOString();
       try {
@@ -371,6 +422,14 @@ export class GenerationService {
       const { draft } = this.editable(actor, id, input);
       if (draft.reviews.length !== 5 || draft.reviews.some((decision) => decision !== 'accepted'))
         conflict('Review and accept all five updates in this version before you lock the package.');
+      if (
+        draft.plan!.followUps &&
+        (draft.followUpReviews?.length !== draft.plan!.followUps.length ||
+          draft.followUpReviews.some((decision) => decision !== 'accepted'))
+      )
+        conflict(
+          'Review and accept all six follow-ups in this version before you lock the package.',
+        );
       const coverage = objectiveCoverageProblems(draft.plan!);
       if (coverage.length)
         conflict(('Resolve objective coverage before freezing. ' + coverage[0]).slice(0, 300));

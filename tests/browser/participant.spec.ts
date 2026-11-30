@@ -8,7 +8,7 @@ import { ExerciseService } from '../../src/server/exercise-service.js';
 import { OutcomeService } from '../../src/server/outcome-service.js';
 import type { Inbox } from '../../src/contracts/exercise.js';
 import type { PackageDraftView } from '../../src/contracts/generation.js';
-import { generationTarget, generationPlan } from '../generation-fixture.js';
+import { generationTarget, generationPlan, saveStoredProposal } from '../generation-fixture.js';
 
 test.use({ generationEnabled: true });
 test('participant keeps an unsaved response after a failed exercise refresh', async ({
@@ -136,13 +136,8 @@ test('participant reads one inject per tab beside the team response and keeps dr
     });
     let view = generator.generate(actor, { ...generationTarget, commandId: randomUUID() });
     generator.claim();
-    generator.complete({
-      id: view.draft.id,
-      failed: false,
-      output: generationPlan(),
-      inputTokens: 1,
-      outputTokens: 1,
-    });
+    // The five-update stored shape: this case is about one main update per tab.
+    saveStoredProposal(store, view.draft.id, generationPlan());
     view = generator.get(actor, view.draft.id);
     for (const position of view.draft.plan!.positions)
       view = generator.review(actor, view.draft.id, {

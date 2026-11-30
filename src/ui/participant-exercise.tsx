@@ -3,13 +3,29 @@ import { Clock, FileText, Inbox, RefreshCw, TriangleAlert } from 'lucide-react';
 import type { Actor } from '../contracts/profile.js';
 import type { ExerciseWorkspaceModel } from './use-exercise-workspace.js';
 import { useOutcomes, type OutcomeModel } from './use-outcomes.js';
-import { date, demoName, exerciseText, optionLabel, parseExerciseText } from './exercise-format.js';
+import {
+  date,
+  demoName,
+  exerciseText,
+  optionLabel,
+  parseExerciseText,
+  updateName,
+} from './exercise-format.js';
 import { Blocks } from './exercise-blocks.js';
 import { ResponseForm } from './response-form.js';
 import { SavedResponse } from './outcome-workspace.js';
 
 type InboxItem = ExerciseWorkspaceModel['inbox'][number];
-type Entry = { id: string; number: number; title: string; item: InboxItem | null };
+// `order` is the release order; `number` and `name` show a follow-up under its parent's number.
+type Entry = {
+  id: string;
+  order: number;
+  number: string;
+  name: string;
+  title: string;
+  item: InboxItem | null;
+};
+type Position = { releaseId: string; position: number; injectPosition: number; followUp: boolean };
 
 function BriefingPanel({
   briefing,
@@ -113,7 +129,7 @@ function InjectPanel({
     <div className={`inject-view${outcomes ? ' with-response' : ''}`}>
       <article className="inbox-item" aria-labelledby={`inject-title-${entry.id}`}>
         <header className="inject-head">
-          <p className="inject-number">Update {entry.number}</p>
+          <p className="inject-number">{entry.name}</p>
           <h3 id={`inject-title-${entry.id}`}>{entry.title}</h3>
           <p className="inject-meta">
             {parsed?.elapsedMinutes != null && (
@@ -148,25 +164,34 @@ function InjectPanel({
   );
 }
 
-function entriesFor(inbox: InboxItem[], positions?: { releaseId: string; position: number }[]) {
+function label(position: Position | undefined, order: number) {
+  if (!position) return { number: String(order), name: `Update ${order}` };
+  return {
+    number: position.injectPosition + (position.followUp ? '+' : ''),
+    name: updateName(position),
+  };
+}
+function entriesFor(inbox: InboxItem[], positions?: Position[]) {
   const sorted = [...inbox].sort(
     (a, b) => a.releasedAt.localeCompare(b.releasedAt) || a.id.localeCompare(b.id),
   );
-  const entries: Entry[] = sorted.map((item, index) => ({
-    id: item.id,
-    number: positions?.find((position) => position.releaseId === item.id)?.position ?? index + 1,
-    title: item.title,
-    item,
-  }));
+  const entries: Entry[] = sorted.map((item, index) => {
+    const position = positions?.find((entry) => entry.releaseId === item.id);
+    const order = position?.position ?? index + 1;
+    return { id: item.id, order, ...label(position, order), title: item.title, item };
+  });
   for (const position of positions ?? [])
-    if (!entries.some((entry) => entry.id === position.releaseId))
+    if (!entries.some((entry) => entry.id === position.releaseId)) {
+      const shown = label(position, position.position);
       entries.push({
         id: position.releaseId,
-        number: position.position,
-        title: `Update ${position.position}`,
+        order: position.position,
+        ...shown,
+        title: shown.name,
         item: null,
       });
-  return entries.sort((a, b) => a.number - b.number);
+    }
+  return entries.sort((a, b) => a.order - b.order);
 }
 
 // One released inject per tab, with the team's response beside it, so reading and answering
@@ -291,7 +316,7 @@ export function ParticipantExercise({
               key={entry.id}
               id={`participant-tab-${entry.id}`}
               role="tab"
-              aria-label={`Update ${entry.number}: ${entry.title}${unseen ? ', new' : ''}`}
+              aria-label={`${entry.name}: ${entry.title}${unseen ? ', new' : ''}`}
               aria-selected={active === entry.id}
               aria-controls={`participant-panel-${entry.id}`}
               tabIndex={active === entry.id ? 0 : -1}

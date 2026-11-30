@@ -20,7 +20,14 @@ function cleanTemporaryCopy(): void {
     throw new Error('Unexpected cleanup path.');
   rmSync(temporary, { recursive: true, force: true });
 }
-type Mutation = { name: string; file: string; test: string; edit: (source: string) => string };
+// testFile defaults by name: generation/preparation tests, otherwise the exercise tests.
+type Mutation = {
+  name: string;
+  file: string;
+  test: string;
+  testFile?: string;
+  edit: (source: string) => string;
+};
 function removeRule(message: string) {
   return (source: string) => {
     const tree = ts.createSourceFile('mutation.ts', source, ts.ScriptTarget.Latest, true);
@@ -51,6 +58,9 @@ const composition = 'generation enforces pathway';
 const library = 'generation threat library';
 const secondProfile = 'generation maps a second';
 const privateReview = 'generation proposals stay private';
+// ADR-055 follow-up generation, review, play and record.
+const followUpTests = 'tests/follow-up-generation.test.ts';
+const followUpRules = 'follow-up rules';
 const mutations: Mutation[] = [
   {
     name: 'preparation plan source exists and is a plan',
@@ -380,6 +390,97 @@ const mutations: Mutation[] = [
     test: 'generation objective coverage',
     edit: removeRule('Resolve objective coverage before freezing'),
   },
+
+  {
+    name: 'follow-up a and b at each decision',
+    file: content,
+    test: followUpRules,
+    testFile: followUpTests,
+    edit: replaceOnce('if (matches.length !== 1)', 'if (false)'),
+  },
+  {
+    name: 'follow-up event fits its decision and option',
+    file: content,
+    test: followUpRules,
+    testFile: followUpTests,
+    edit: replaceOnce(
+      'if (matches[0]!.event !== followUpEvents[position.decision!][option])',
+      'if (false)',
+    ),
+  },
+  {
+    name: 'follow-up parent is a decision update',
+    file: content,
+    test: followUpRules,
+    testFile: followUpTests,
+    edit: replaceOnce(
+      '(followUp) => !decisionPositions.some((position) => position.position === followUp.parent),',
+      '() => false,',
+    ),
+  },
+  {
+    name: 'follow-up timed between main updates',
+    file: content,
+    test: followUpRules,
+    testFile: followUpTests,
+    edit: replaceOnce(
+      'followUp.elapsedMinutes <= parent.elapsedMinutes ||\n        (next && followUp.elapsedMinutes >= next.elapsedMinutes)',
+      'false',
+    ),
+  },
+  {
+    name: 'information-only follow-up carries no assessment',
+    file: content,
+    test: followUpRules,
+    testFile: followUpTests,
+    edit: replaceOnce(
+      'followUp.expectedActions.length ||\n          followUp.evaluationCriteria.length ||\n          followUp.messages.some((message) => message.questions.length)',
+      'false',
+    ),
+  },
+  {
+    name: 'required follow-up has questions actions and criteria',
+    file: content,
+    test: followUpRules,
+    testFile: followUpTests,
+    edit: replaceOnce(
+      "followUp.evaluationCriteria.some((key) => !followUp.expectedActions.includes(key))\n      )\n        throw new Error(\n          'A follow-up that needs a response",
+      "false\n      )\n        throw new Error(\n          'A follow-up that needs a response",
+    ),
+  },
+  {
+    name: 'new proposals carry their follow-ups',
+    file: 'src/contracts/generation.ts',
+    test: 'a new proposal must carry',
+    testFile: followUpTests,
+    edit: replaceOnce(
+      '    followUps: Type.Array(GeneratedFollowUpSchema, { minItems: 6, maxItems: 6 }),\n    positions:',
+      '    positions:',
+    ),
+  },
+  {
+    name: 'freeze needs every follow-up accepted',
+    file: service,
+    test: 'freeze needs every follow-up accepted',
+    testFile: followUpTests,
+    edit: removeRule('Review and accept all six follow-ups'),
+  },
+  {
+    name: 'decision edit returns its follow-ups to pending',
+    file: service,
+    test: 'generation objective coverage',
+    edit: replaceOnce(
+      'next.followUpReviews && fingerprint(before) !== fingerprint(input.position)',
+      'false',
+    ),
+  },
+  {
+    name: 'acknowledged follow-up is not recorded as unanswered',
+    file: 'src/server/record-report-service.ts',
+    test: 'a branching exercise releases only chosen',
+    testFile: followUpTests,
+    edit: replaceOnce("'[no response required]'", "'[unanswered]'"),
+  },
 ];
 const results: { rule: string; test: string; detected: boolean }[] = [];
 try {
@@ -388,7 +489,14 @@ try {
   symlinkSync(join(root, 'node_modules'), join(temporary, 'node_modules'), 'junction');
   const baseline = spawnSync(
     process.execPath,
-    ['--import', 'tsx', '--test', 'tests/generation.test.ts', 'tests/exercise.test.ts'],
+    [
+      '--import',
+      'tsx',
+      '--test',
+      'tests/generation.test.ts',
+      'tests/exercise.test.ts',
+      followUpTests,
+    ],
     { cwd: temporary, encoding: 'utf8', timeout: 90_000 },
   );
   if (baseline.status !== 0)
@@ -400,9 +508,11 @@ try {
       original = readFileSync(path, 'utf8');
     try {
       writeFileSync(path, mutation.edit(original));
-      const file = /^(generation|preparation)/.test(mutation.test)
-        ? 'tests/generation.test.ts'
-        : 'tests/exercise.test.ts';
+      const file =
+        mutation.testFile ??
+        (/^(generation|preparation)/.test(mutation.test)
+          ? 'tests/generation.test.ts'
+          : 'tests/exercise.test.ts');
       const run = spawnSync(
         process.execPath,
         [

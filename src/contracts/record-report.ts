@@ -27,6 +27,8 @@ export const ReportRecordSchema = Type.Object(
           'interpretation',
           'clarification',
           'debrief',
+          // The facilitator's choice of an approved follow-up (ADR-055).
+          'follow-up-selection',
         ] as const
       ).map((value) => Type.Literal(value)),
     ),

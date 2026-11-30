@@ -318,6 +318,11 @@ export function releaseTotal(injects: { id: string; followUpOf?: { injectId: str
   return injects.filter((inject) => !inject.followUpOf).length + parents.size;
 }
 
+// Follow-ups share their parent's number (ADR-055); positions also carry the release order.
+export function updateName(item: { injectPosition: number; followUp: boolean }): string {
+  return `Update ${item.injectPosition}${item.followUp ? ' follow-up' : ''}`;
+}
+
 export const date = (value: string) =>
   new Date(value).toLocaleString('en-SG', { dateStyle: 'medium', timeStyle: 'short' });
 export const labels: Record<RunActivity[number]['kind'], string> = {

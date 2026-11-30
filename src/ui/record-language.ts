@@ -15,6 +15,7 @@ export const recordTitles: Record<ReportRecord['kind'], string> = {
   interpretation: 'Reviewed response analysis',
   clarification: 'Facilitator answer',
   debrief: 'Debrief',
+  'follow-up-selection': 'Follow-up chosen',
 };
 
 const fields: Record<string, string> = {
@@ -38,6 +39,14 @@ const fields: Record<string, string> = {
   reviewedInterpretations: 'Response reviews included',
   excludedUnreviewedInterpretations: 'Draft reviews left out',
   excludedStaleInterpretations: 'Reviews of earlier responses left out',
+  followUpOf: 'Follow-up to',
+  followUpOption: 'Follow-up option',
+  followUpTrigger: 'When this follow-up is chosen',
+  teamResponse: 'Team response',
+  chosenInjectId: 'Follow-up chosen',
+  chosenTitle: 'Follow-up title',
+  parentReleaseId: 'After this update',
+  recommendation: 'Response analysis recommendation',
 };
 
 // Only labels are formatted. Quotations, record keys and link targets remain verbatim.

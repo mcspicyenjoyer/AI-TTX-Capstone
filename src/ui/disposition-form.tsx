@@ -11,6 +11,47 @@ import {
 import type { OutcomeModel } from './use-outcomes.js';
 import { OutcomeText } from './response-form.js';
 
+// An information-only follow-up takes no team response: the facilitator records that it was
+// read and noted, and that closes it (ADR-050).
+export function AcknowledgeForm({
+  position,
+  run,
+  disabled,
+  submit,
+}: {
+  position: OutcomeReview['positions'][number];
+  run: Run;
+  disabled: boolean;
+  submit: OutcomeModel['submit'];
+}) {
+  const [note, setNote] = useState('');
+  useUnsavedGuard(!!note.trim());
+  return (
+    <fieldset className="record-form" disabled={disabled}>
+      <legend>Acknowledge follow-up</legend>
+      <p className="muted">
+        This follow-up was for information. The team does not answer it, and it is not an unanswered
+        update.
+      </p>
+      <OutcomeText label="What did the team note?" value={note} onChange={setNote} />
+      <button
+        className="primary"
+        disabled={!note.trim()}
+        onClick={() =>
+          submit(ClosureSchema, 'acknowledgements', {
+            expectedRunRevision: run.revision,
+            releaseId: position.releaseId,
+            note,
+          })
+        }
+      >
+        <CheckCircle2 size={16} />
+        Acknowledge and close
+      </button>
+    </fieldset>
+  );
+}
+
 export function DispositionForm({
   position,
   run,

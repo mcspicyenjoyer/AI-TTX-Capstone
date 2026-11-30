@@ -15,6 +15,7 @@ import {
   aarPrompt,
   aarPromptVersion,
   legacyAarPromptVersion,
+  plainAarPromptVersion,
   validateAar,
 } from '../src/server/aar-content.js';
 import { ClarificationService } from '../src/server/clarification-service.js';
@@ -331,6 +332,18 @@ test('AAR workers use the queued prompt version and keep snapshot quotes unchang
   assert(old.endsWith('\n' + JSON.stringify(snapshot)));
   assert(current.endsWith('\n' + JSON.stringify(snapshot)));
   assert.throws(() => aarPrompt(snapshot, 'unknown-version'), /version mismatch/);
+  // ADR-055: the current version adds follow-up guidance; the 18 November one keeps its text.
+  const plain = aarPrompt(snapshot, plainAarPromptVersion);
+  assert(plain.includes('Write each proposal in short everyday English'));
+  assert(!plain.includes('follow-up-selection'));
+  assert(current.includes('debrief/follow-up-selection;'));
+  assert(current.includes('Never describe it as unanswered'));
+  assert.equal(
+    current
+      .replace(/A follow-up-selection record[^\n]*\n/, '')
+      .replace('/follow-up-selection;', ';'),
+    plain,
+  );
 });
 
 test('AAR manual review validates citations and version, with accept edit reject override independent of outcomes', () => {

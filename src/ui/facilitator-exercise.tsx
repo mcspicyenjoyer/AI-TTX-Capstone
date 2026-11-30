@@ -12,6 +12,7 @@ import {
 } from './exercise-format.js';
 import { EvidenceImages } from './artefact-images.js';
 import { Blocks, RoleMessages } from './exercise-blocks.js';
+import { FollowUpChoice } from './follow-up-choice.js';
 
 export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
   const {
@@ -241,14 +242,31 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                       This version is approved for the selected people. It has not been sent yet.
                     </p>
                   )}
+                  {/* A chosen follow-up can still be changed until it is sent. */}
+                  {review.followUpChoice && (
+                    <details className="facilitator-note">
+                      <summary>Change the follow-up</summary>
+                      <FollowUpChoice
+                        review={review}
+                        choice={review.followUpChoice}
+                        disabled={disabled}
+                        submit={submit}
+                      />
+                    </details>
+                  )}
                 </>
+              ) : review.followUpChoice ? (
+                <FollowUpChoice
+                  review={review}
+                  choice={review.followUpChoice}
+                  disabled={disabled}
+                  submit={submit}
+                />
               ) : (
                 <p className="run-notice" role="status">
-                  {review.followUpChoice
-                    ? 'Choose which follow-up to send next.'
-                    : review.releases.length === releaseTotal(review.package.injects)
-                      ? 'All planned updates have been sent.'
-                      : 'Close the current update before sending the next one.'}
+                  {review.releases.length === releaseTotal(review.package.injects)
+                    ? 'All planned updates have been sent.'
+                    : 'Close the current update before sending the next one.'}
                 </p>
               )}
             </section>

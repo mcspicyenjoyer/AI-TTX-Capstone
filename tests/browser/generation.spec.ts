@@ -1,8 +1,9 @@
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { test, expect, login } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { GenerationService } from '../../src/server/generation-service.js';
-import { generationTarget, generationPlan } from '../generation-fixture.js';
+import { generationTarget, withFollowUps } from '../generation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
 test('generated package review edit reject freeze at desktop and mobile widths', async ({
@@ -37,7 +38,7 @@ test('generated package review edit reject freeze at desktop and mobile widths',
       service.complete({
         id: job.id,
         failed: false,
-        output: generationPlan(),
+        output: withFollowUps(),
         inputTokens: 100,
         outputTokens: 50,
       }).saved,
@@ -48,7 +49,7 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await page.getByRole('button', { name: 'Refresh packages', exact: true }).click();
   // The review is split into steps; a new draft does not move the facilitator (ADR-045).
   const step = (name: string) => page.getByRole('tab', { name: new RegExp('^' + name) }).click();
-  await expect(page.getByRole('tab', { name: /^Exercise updates/ })).toContainText('0/5');
+  await expect(page.getByRole('tab', { name: /^Exercise updates/ })).toContainText('0/11');
   await expect(page.getByRole('tab', { name: /^Profile/ })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -185,6 +186,24 @@ test('generated package review edit reject freeze at desktop and mobile widths',
       'Accepted',
     );
   }
+  // ADR-055: freezing also needs both follow-ups of every decision accepted.
+  await expect(freeze).toBeDisabled();
+  await page.getByRole('tab', { name: /^1\./ }).click();
+  const followUps = page.getByRole('region', { name: 'Follow-ups after update 1', exact: true });
+  await followUps.getByRole('tab', { name: /^Follow-up B:/ }).click();
+  const followUpStory = followUps.getByLabel('Follow-up B story message 1 text', { exact: true });
+  await followUpStory.fill('EDITED_FOLLOW_UP: the supplier is still waiting for a named approver.');
+  await expect(page.getByRole('button', { name: 'Accept update', exact: true })).toBeDisabled();
+  await expect(
+    followUps.getByRole('button', { name: 'Accept follow-up', exact: true }),
+  ).toBeDisabled();
+  await followUps.getByRole('button', { name: 'Save follow-up edit', exact: true }).click();
+  await expect(followUps.locator('.role-message')).toContainText('EDITED_FOLLOW_UP');
+  await expect(followUps.locator('.role-message')).toContainText(
+    'No team response is needed for this update.',
+  );
+  await acceptFollowUps(page);
+  await expect(page.getByRole('tab', { name: /^Exercise updates/ })).toContainText('11/11');
   await expect(freeze).toBeEnabled();
   await step('Briefing');
   await page.getByLabel('Plan being exercised', { exact: true }).selectOption('test-plan');
@@ -202,7 +221,9 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await step('Briefing');
   await page.getByRole('button', { name: 'Save briefing', exact: true }).click();
   await expect(
-    page.getByText('Facilitator review: 0 of 5 main updates accepted.', { exact: true }),
+    page.getByText('Facilitator review: 0 of 5 main updates and 0 of 6 follow-ups accepted.', {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByRole('listitem').filter({ hasText: /^Use Synthetic draft BCP/ }),
@@ -238,6 +259,7 @@ test('generated package review edit reject freeze at desktop and mobile widths',
       'Accepted',
     );
   }
+  await acceptFollowUps(page);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 960 });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -248,7 +270,9 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   }
   await freeze.click();
   await expect(
-    page.getByText('Approved and locked: 5 of 5 main updates accepted.', { exact: true }),
+    page.getByText('Approved and locked: 5 of 5 main updates and 6 of 6 follow-ups accepted.', {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save edit', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
@@ -261,3 +285,20 @@ test('generated package review edit reject freeze at desktop and mobile widths',
       .first(),
   ).toBeVisible();
 });
+
+// Accept both follow-ups of each decision update through the review screen (ADR-055).
+async function acceptFollowUps(page: Page) {
+  for (const position of [1, 3, 5]) {
+    await page.getByRole('tab', { name: new RegExp(`^${position}\\.`) }).click();
+    const panel = page.getByRole('region', {
+      name: `Follow-ups after update ${position}`,
+      exact: true,
+    });
+    for (const option of ['A', 'B']) {
+      const tab = panel.getByRole('tab', { name: new RegExp(`^Follow-up ${option}:`) });
+      if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+      await panel.getByRole('button', { name: 'Accept follow-up', exact: true }).click();
+      await expect(tab).toContainText('Accepted');
+    }
+  }
+}

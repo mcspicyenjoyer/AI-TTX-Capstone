@@ -6,10 +6,12 @@ import {
   PackageDraftViewSchema,
   GeneratePackageSchema,
   ReviewPositionSchema,
+  ReviewFollowUpSchema,
   ReviewPreparationSchema,
   FreezePackageSchema,
   type GeneratePackage,
   type ReviewPosition,
+  type ReviewFollowUp,
   type ReviewPreparation,
   type FreezePackage,
 } from '../contracts/generation.js';
@@ -53,6 +55,22 @@ export function registerGenerationRoutes(
     },
     async (request) =>
       service.review(sessions.actor(request.cookies.ttx_session), request.params.id, request.body),
+  );
+  app.post<{ Params: { id: string }; Body: ReviewFollowUp }>(
+    '/api/packages/:id/follow-ups',
+    {
+      schema: {
+        params,
+        body: ReviewFollowUpSchema,
+        response: { 200: PackageDraftViewSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.reviewFollowUp(
+        sessions.actor(request.cookies.ttx_session),
+        request.params.id,
+        request.body,
+      ),
   );
   app.post<{ Params: { id: string }; Body: ReviewPreparation }>(
     '/api/packages/:id/preparation',
