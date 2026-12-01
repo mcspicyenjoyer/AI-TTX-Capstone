@@ -29,7 +29,7 @@ const PathwayNodeSchema = Type.Object(
 // Facilitator-only, derived from the immutable plan and confirmed profile; never in a package.
 export const ThreatPathwaySchema = Type.Object(
   {
-    libraryVersion: Type.Literal('threat-library-2'),
+    libraryVersion: Type.Literal('threat-library-3'),
     familyId: ThreatFamilyIdSchema,
     title: text(160),
     entryStatement: text(400),
@@ -50,7 +50,7 @@ export const ThreatPathwaySchema = Type.Object(
 // Whether a library family applies to the confirmed profile, with the eligible choices.
 export const FamilyAssessmentSchema = Type.Object(
   {
-    libraryVersion: Type.Literal('threat-library-2'),
+    libraryVersion: Type.Literal('threat-library-3'),
     familyId: ThreatFamilyIdSchema,
     title: text(160),
     summary: text(600),

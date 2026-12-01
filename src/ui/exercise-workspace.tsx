@@ -151,6 +151,7 @@ export function ExerciseWorkspace({
           <OutcomeWorkspace
             key={selected}
             actor={actor}
+            review={review}
             selected={selected}
             blocked={disabled}
             onChanged={() => void reload()}

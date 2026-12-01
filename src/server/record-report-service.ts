@@ -465,7 +465,7 @@ export class RecordReportService {
           'interpretation',
           {
             reviewed: 'true',
-            analysisPhase: 'Post-exercise analysis; not an exercise event.',
+            analysisPhase: 'Facilitator-reviewed analysis; not a participant action.',
             decision: review.decision,
             notes: review.notes,
             responseId: saved.responseId,

@@ -2,11 +2,13 @@
 
 ## Reading an exercise update
 
+For the current branching implementation, see [ADR-056](DECISIONS.md#adr-056---evidence-based-branches-and-stakeholder-coverage) and the [CSA role map](research/cyber-trust-exercise-roles.md). The stored package determines the triggers shown to its facilitator and the exact text shown to each recipient. The four typical stakeholder functions guide briefing review; the existing three player identities and their separate evidence projections remain unchanged.
+
 The app keeps its structured records and writes separate sentences for the people reading them. New drafts record their wording version. Older drafts still compile with their original wording so a wording change cannot invalidate an approval or change a release.
 
 For an older generated update, the participant inbox can also return a reading copy. The server checks the saved package, profile version, recipient and delivered text. It replaces only the known section written by the app for that role. It does not parse a person's email to decide what is a fact. If the records do not match, the inbox returns the original without a reading copy. Reports and quotations still use the saved record. See the [writing guide](writing-for-exercise-teams.md) for examples.
 
-## Baseline integration — 15 September 2026
+## Historical baseline integration — 15 September 2026
 
 This remains the canonical architecture document. TASK-001A-E implement the bounded Docker-first profile, release, team response, disposition, closure and explicit completion workflow; TASK-005 adds an operational development entry. TASK-006 adds bounded native parsing, optional local subscription extraction and typed profile reconciliation. ADR-032 adds the bounded confirmed-profile five-inject generation/review path below. ADR-034 adds quote-backed response interpretation, a deterministic app-record report and snapshot-bound AAR drafting with independent facilitator review. Branching remains planned. Verification results belong in WORK.
 
@@ -20,13 +22,13 @@ The separate [organisation package](organisation/example-sme-01/README.md), auth
 
 ### Form B workflow
 
-[ADR-021](DECISIONS.md#adr-021---form-b-first-with-a-parallel-operational-skeleton) restores Form B's required input-to-exercise workflow, with five injects as the first checkpoint and ten for final acceptance. Dates/timeline record audit history only; dependency readiness and Form B govern delivery. Three key decision points and 3-4 functional roles remain. [Form B alignment](form-b-alignment.md) maps objectives and deliverables to requirements and work. Coaching and additional readiness machinery are deferred until Form B completion; operational discussion exercises remain in overall platform scope under the other worker's ownership.
+[ADR-021](DECISIONS.md#adr-021---form-b-first-with-a-parallel-operational-skeleton) restores Form B's required input-to-exercise workflow. ADR-048 supersedes the earlier five-then-ten staging: five main injects and six reviewed alternatives meet the package count. Three key decision points and 3-4 functional roles remain. [Form B alignment](form-b-alignment.md) maps objectives and deliverables to requirements and work. Coaching and additional readiness machinery are deferred until Form B completion; operational discussion exercises remain under the other worker's ownership.
 
-The planned preparation chain is: agreed synthetic diagram and optional text-based continuity documents -> source-linked candidate entities/relationships and guided answers -> reconciliation and confirmed profile -> controlled threat pathway linked to business impact/recovery -> generated five-position exercise and reviewed branches, later expanded to ten -> facilitated web play -> evidence-linked draft AAR and improvement actions. The source/profile/design/review responsibilities described in sections 4 and 6 support this chain. Prepared injects remain deterministic fixtures or comparison/fallback material, not a substitute for the generator.
+The preparation chain is: agreed synthetic diagram and optional text-based continuity documents -> source-linked candidate entities/relationships and guided answers -> reconciliation and confirmed profile -> controlled threat pathway linked to business impact/recovery -> generated five-position exercise with reviewed branches -> facilitated web play -> evidence-linked draft AAR and improvement actions. The source/profile/design/review responsibilities described in sections 4 and 6 support this chain. Prepared injects remain deterministic fixtures or comparison/fallback material, not a substitute for the generator.
 
 Generation must use the confirmed organisation revision, not merely change the company name on a public pack. Review links from affected systems and dependencies to named services, recovery priorities and supplied RTO/RPO, with unsupported details left unknown or labelled as exercise assumptions. AI proposes content during preparation; package review freezes the allowed exercise and branches before play. The existing release-transaction design applies to every later delivery.
 
-The same technical engine now accepts a frozen generated five-position package as well as the original one-position fixture. The operational skeleton remains separate and non-playable. Generation supports one bounded incident family, not a general threat library or branch engine. Interpretation and snapshot-bound AAR drafting are separate analysis services, not progression commands.
+The same technical engine accepts frozen generated five-position packages with or without follow-ups as well as the original one-position fixture. The operational skeleton remains separate and non-playable. The library distinguishes a family's content approval from its fit to a confirmed organisation. Interpretation and snapshot-bound AAR drafting are separate analysis services, not progression commands.
 
 ### Interpretation and AAR boundary
 

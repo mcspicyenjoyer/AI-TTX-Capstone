@@ -23,6 +23,8 @@ export const claimTopics = {
   'access-to': 'Access to',
   'monitored-by': 'Who monitors it',
   'uses-data': 'Information used',
+  'payment-request-via': 'Receives payment requests through',
+  'authorises-payments-for': 'Can authorise payments for',
 } satisfies Record<Claim['predicate'], string>;
 
 const finish = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : s.trim() + '.');
@@ -113,6 +115,12 @@ export function claimWording(
         break;
       case 'uses-data':
         sentence = 'Information used by ' + subject + ': ' + val;
+        break;
+      case 'payment-request-via':
+        sentence = subject + ' receives payment requests through ' + val;
+        break;
+      case 'authorises-payments-for':
+        sentence = subject + ' can authorise payments for ' + val;
         break;
       case 'diagram-link':
         sentence = 'The diagram shows a link from ' + subject + ' to ' + val;

@@ -5,7 +5,7 @@ import type { FamilyAssessment, PathwayClaim, ThreatPathway } from '../contracts
 
 // Controlled threat library (ADR-037, ADR-054). Rules use claim predicates and knowledge states,
 // never organisation names, so any confirmed profile with the same structure can be mapped.
-export const threatLibraryVersion = 'threat-library-2' as const;
+export const threatLibraryVersion = 'threat-library-3' as const;
 
 const csa = 'CSA, Singapore Cyber Landscape 2025/2026';
 const shared = {
@@ -42,16 +42,16 @@ export const threatFamilies = {
   'payment-request-fraud': {
     title: 'Fake payment request',
     summary:
-      "A request to pay money or change a supplier's bank details arrives by email. It may come from a misused account. The team decides whether to hold the payment, how to secure the account and who to tell.",
+      "A request to pay money or change a supplier's bank details arrives by email. It may be spoofed or come from a misused account. The team decides whether to hold the payment, whether an account needs action and who to tell.",
     references: [
-      `${csa}, pp. 26-27: phishing email remains the main way in, with AI-written lures.`,
-      `${csa}, p. 99: deepfake "boss scams" ask finance staff for urgent transfers.`,
+      `${csa}, pp. 26-27: phishing is a social engineering route; reported attempts are not counts of SME payment fraud.`,
+      'Singapore Police Force, Annual Scam and Cybercrime Brief 2025, p. 23: 377 business email compromise cases across Singapore, not an SME-only count. The 20 May 2026 Police advisory describes fraudulent changes to vendor payment details.',
       'NIST CSF 2.0 Respond (RS.MA) and Recover (RC.RP) outcomes, adapted for discussion.',
     ],
     rules: [
-      'The records must show which part of the business relies on the affected email or finance system.',
+      'The records must link the affected service to the system it relies on and through which it receives payment requests.',
       'The records must say whether sign-in checks (MFA) are used on that system, even if this is not known.',
-      'The records must name someone who can approve payments or account changes.',
+      'The records must link the role authorised to approve payments to that same business service.',
       shared.start,
       shared.suppliers,
       shared.people,
@@ -61,11 +61,11 @@ export const threatFamilies = {
     reviewed: false,
   },
   'supplier-access-data-theft': {
-    title: "Data copied through a supplier's access",
+    title: 'Unusual supplier access and a claim about copied data',
     summary:
       "Someone may have copied data through a supplier's remote access and threatens to publish it. Nothing is locked. The team decides how to limit the supplier's access, what data may be affected and who must be told.",
     references: [
-      `${csa}, p. 100: many attacks now steal data instead of locking it, and one compromised IT supplier can reach many firms; SMEs should limit supplier access.`,
+      `${csa}, p. 100: a Microsoft Singapore contributor discusses data extortion and supplier access risk. This supports plausibility, not an SME incident frequency or ranking.`,
       'NIST CSF 2.0 Respond (RS.MA) and Recover (RC.RP) outcomes, adapted for discussion.',
     ],
     rules: [
@@ -195,12 +195,42 @@ export function supplierAccess(profile: Profile, systemId: string): string[] {
     .map((claim) => claim.subjectId);
 }
 
+export function paymentScopeLinks(profile: Profile, systemId: string, serviceId: string) {
+  const claims = profile.environment?.claims ?? [];
+  const known = entities(profile);
+  const confirmed = facts(profile).filter(
+    (link) =>
+      (link.predicate === 'payment-request-via' || link.predicate === 'authorises-payments-for') &&
+      !claims.some(
+        (other) =>
+          other.status === 'conflict' &&
+          other.subjectId === link.subjectId &&
+          other.predicate === link.predicate,
+      ),
+  );
+  return {
+    channel: confirmed.filter(
+      (link) =>
+        link.predicate === 'payment-request-via' &&
+        link.subjectId === serviceId &&
+        link.objectId === systemId,
+    ),
+    authority: confirmed.filter(
+      (link) =>
+        link.predicate === 'authorises-payments-for' &&
+        link.objectId === serviceId &&
+        known.get(link.subjectId)?.kind === 'role',
+    ),
+  };
+}
+
 // What a family needs of the target system beyond the shared pathway rules, in order. Empty
 // when every need is met.
 export function familyTargetProblems(
   profile: Profile,
   familyId: ThreatFamilyId,
   systemId: string,
+  serviceId: string | undefined,
 ): string[] {
   const known = entities(profile);
   const claims = profile.environment?.claims ?? [];
@@ -210,12 +240,25 @@ export function familyTargetProblems(
       problems.push(
         'Record whether sign-in checks (MFA) are used on the affected system, even as not known.',
       );
-    if (
-      !facts(profile).some(
-        (claim) => claim.predicate === 'authority' && known.get(claim.subjectId)?.kind === 'role',
+    // Earlier review drafts did not store a scoped payment rule. No new request uses this path.
+    if (serviceId === undefined) {
+      if (
+        !facts(profile).some(
+          (c) => c.predicate === 'authority' && known.get(c.subjectId)?.kind === 'role',
+        )
       )
-    )
-      problems.push('Confirm in the records who can approve payments or account changes.');
+        problems.push('Confirm in the records who can approve payments or account changes.');
+      return problems;
+    }
+    const links = paymentScopeLinks(profile, systemId, serviceId);
+    if (!links.channel.length)
+      problems.push(
+        'Confirm which system this business service receives payment requests through.',
+      );
+    if (!links.authority.length)
+      problems.push(
+        'Confirm the role authorised to approve payments for this specific business service.',
+      );
   }
   if (familyId === 'supplier-access-data-theft') {
     if (!supplierAccess(profile, systemId).length)
@@ -237,8 +280,9 @@ export function familyTargetProblem(
   profile: Profile,
   familyId: ThreatFamilyId,
   systemId: string,
+  serviceId: string | undefined,
 ): string | null {
-  return familyTargetProblems(profile, familyId, systemId)[0] ?? null;
+  return familyTargetProblems(profile, familyId, systemId, serviceId)[0] ?? null;
 }
 
 export function assessFamilies(profile: Profile): FamilyAssessment[] {
@@ -276,7 +320,7 @@ export function assessFamily(
       };
     })
     .filter((target) => target.supplierIds.length >= 2)
-    .filter((target) => !familyTargetProblem(profile, familyId, target.systemId))
+    .filter((target) => !familyTargetProblem(profile, familyId, target.systemId, target.serviceId))
     .filter(
       (target) =>
         familyId !== 'supplier-access-data-theft' ||
@@ -308,7 +352,7 @@ export function assessFamily(
   else if (!targets.length) {
     // Report what is missing on the pathway that comes closest to fitting.
     const closest = linked
-      .map((claim) => familyTargetProblems(profile, familyId, claim.objectId!))
+      .map((claim) => familyTargetProblems(profile, familyId, claim.objectId!, claim.subjectId))
       .sort((a, b) => a.length - b.length)[0]!;
     unmet.push(
       closest[0] ??
@@ -397,6 +441,9 @@ export function mapPathway(profile: Profile, plan: GeneratedPlan): ThreatPathway
       ...node(link.subjectId, [
         link,
         ...about(link.subjectId, ['rto-hours', 'rpo-hours', 'recovery-priority', 'owned-by']),
+        ...(plan.scenario.family === 'payment-request-fraud'
+          ? about(link.subjectId, ['payment-request-via']).filter((c) => c.objectId === systemId)
+          : []),
       ]),
       selected: link.subjectId === serviceId,
     }));
@@ -416,8 +463,12 @@ export function mapPathway(profile: Profile, plan: GeneratedPlan): ThreatPathway
     .slice(0, 30)
     .map(line);
   const people = [...plan.roles.flatMap((role) => role.personIds), ...plan.facilitatorSupplierIds];
-  const authority = people
-    .flatMap((id) => about(id, ['authority']))
+  const authority = [
+    ...(plan.scenario.family === 'payment-request-fraud'
+      ? claims.filter((c) => c.predicate === 'authorises-payments-for' && c.objectId === serviceId)
+      : []),
+    ...people.flatMap((id) => about(id, ['authority'])),
+  ]
     .slice(0, 20)
     .map(line);
   const suppliers = plan.facilitatorSupplierIds.slice(0, 10).map((supplierId) =>

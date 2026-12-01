@@ -126,14 +126,17 @@ test('facilitator captures immutable cited reports after review; participant can
       timeline.getByRole('heading', { name: /Reviewed response analysis/ }),
     ).toBeVisible();
     const events = timeline.getByRole('region', { name: 'Exercise event records', exact: true });
-    const analysis = timeline.getByRole('region', { name: 'Post-exercise analysis', exact: true });
+    const analysis = timeline.getByRole('region', {
+      name: 'Facilitator-reviewed analysis',
+      exact: true,
+    });
     await expect(events.locator('.report-clock')).toHaveCount(20);
     await expect(events.getByRole('heading', { name: /Reviewed response analysis/ })).toHaveCount(
       0,
     );
     await expect(analysis.locator('.report-clock')).toHaveCount(0);
     await expect(analysis.locator('.report-analysis')).toContainText(
-      'Post-exercise analysis. This is a review of the discussion, not an action taken during the exercise.',
+      'Facilitator-reviewed analysis. This is a review of the discussion, not an action taken during the exercise.',
     );
     const snapshot = store.recordReports.get(secondId)!.report;
     for (const record of snapshot.records.filter((r) =>

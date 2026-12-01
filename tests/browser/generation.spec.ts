@@ -59,6 +59,8 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await step('Exercise updates');
   await expect(page.getByText(generationTarget.profileHash, { exact: true })).toBeHidden();
   await expect(firstUpdate).toBeVisible();
+  await expect(page.getByLabel('What happens', { exact: true })).toBeDisabled();
+  await expect(page.getByLabel('Decision the team needs to make', { exact: true })).toBeDisabled();
   await step('Scenario');
   await expect(
     page
@@ -206,6 +208,15 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await expect(page.getByRole('tab', { name: /^Exercise updates/ })).toContainText('11/11');
   await expect(freeze).toBeEnabled();
   await step('Briefing');
+  await page.getByText('Cyber Trust stakeholder coverage', { exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Cyber Trust B.21.3' })).toBeVisible();
+  for (const group of [
+    'senior management',
+    'incident response and/or cybersecurity team',
+    'legal team',
+    'communications team',
+  ])
+    await expect(page.getByText(group, { exact: true })).toBeVisible();
   await page.getByLabel('Plan being exercised', { exact: true }).selectOption('test-plan');
   await page.getByLabel('Shared references', { exact: true }).selectOption('shared-route');
   await page.getByLabel('Internal IT briefing', { exact: true }).selectOption(['it', 'restore']);

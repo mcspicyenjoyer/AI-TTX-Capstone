@@ -101,8 +101,8 @@ function RecordDetail({ record }: { record: ReportRecord }) {
       )}
       {record.kind === 'interpretation' && (
         <p className="report-analysis">
-          <strong>Post-exercise analysis</strong>. This is a review of the discussion, not an action
-          taken during the exercise. <Citation id={record.id} self />
+          <strong>Facilitator-reviewed analysis</strong>. This is a review of the discussion, not an
+          action taken during the exercise. <Citation id={record.id} self />
         </p>
       )}
       {(record.recordedAt || record.actorId || record.revision) && (
@@ -204,9 +204,9 @@ function Report({ view }: { view: RecordReportView }) {
               ))}
           </section>
           {report.timeline.some((id) => byId.get(id)!.kind === 'interpretation') && (
-            <section aria-label="Post-exercise analysis">
+            <section aria-label="Facilitator-reviewed analysis">
               <h3>
-                Post-exercise analysis <Citation id={report.id} self />
+                Facilitator-reviewed analysis <Citation id={report.id} self />
               </h3>
               {report.timeline
                 .filter((id) => byId.get(id)!.kind === 'interpretation')

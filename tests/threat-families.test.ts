@@ -11,12 +11,19 @@ import { GenerationService } from '../src/server/generation-service.js';
 import { RecordReportService } from '../src/server/record-report-service.js';
 import {
   compileGeneratedPackage,
+  expectedActionMatches,
   generationPrompt,
   generationPromptVersions,
   objectiveCoverageProblems,
   validateGeneratedPlan,
 } from '../src/server/generation-content.js';
-import { assessFamilies, assessFamily, threatFamilies } from '../src/server/threat-library.js';
+import {
+  assessFamilies,
+  assessFamily,
+  mapPathway,
+  threatFamilies,
+} from '../src/server/threat-library.js';
+import { validateEnvironment } from '../src/server/organisation-validation.js';
 import {
   familyInterpretationPromptVersion,
   familyFollowUpPromptVersion,
@@ -31,6 +38,7 @@ import {
   type InterpretationInput,
 } from '../src/contracts/interpretation.js';
 import { checkReportReferences } from '../src/contracts/record-report.js';
+import { ExtractionOutputSchema } from '../src/contracts/extraction.js';
 import {
   familyContent,
   type GeneratedPlan,
@@ -73,7 +81,9 @@ function draft(plan: GeneratedPlan, plain = true): PackageDraft {
   const at = '2026-12-01T00:00:00.000Z';
   return {
     id: 'package-family-test',
-    ...(plain ? { wordingVersion: 'plain-1' as const } : {}),
+    ...(plain
+      ? { wordingVersion: 'plain-1' as const, branchWordingVersion: 'decision-evidence-1' as const }
+      : {}),
     ownerId: 'facilitator',
     revision: 2,
     target: familiesTarget,
@@ -145,6 +155,98 @@ test('each family applies only where the confirmed profile has the structure it 
     assessFamilies(generationProfile).map((family) => family.applicable),
     [true, false, false],
   );
+});
+
+test('payment eligibility binds the confirmed payment channel and decision authority to the same service', () => {
+  const family = 'payment-request-fraud';
+  const candidate = structuredClone(familiesProfile);
+  const env = candidate.environment!;
+  const channel = env.claims.find((c) => c.id === 'payment-channel')!;
+  const mandate = env.claims.find((c) => c.id === 'payment-mandate')!;
+  const proposedPredicates =
+    ExtractionOutputSchema.properties.claims.items.properties.predicate.anyOf.map((p) => p.const);
+  assert.ok(!proposedPredicates.includes('payment-request-via'));
+  assert.ok(!proposedPredicates.includes('authorises-payments-for'));
+  assert.doesNotThrow(() => validateEnvironment(env.entities, env.claims));
+  const pathway = mapPathway(candidate, paymentPlan());
+  assert.ok(pathway.services.find((s) => s.selected)!.claims.some((c) => c.claimId === channel.id));
+  assert.ok(pathway.authority.some((c) => c.claimId === mandate.id));
+  const applies = () => assessFamily(candidate, family).applicable;
+  assert.equal(applies(), true);
+  for (const relation of [channel, mandate]) {
+    relation.status = 'proposal';
+    assert.equal(applies(), false);
+    relation.status = 'fact';
+    env.claims.push({ ...relation, id: 'conflicting-scope', status: 'conflict', objectId: null });
+    assert.equal(applies(), false);
+    env.claims.pop();
+  }
+  channel.objectId = 'fs';
+  assert.equal(applies(), false); // Record of MFA on mail is not a payment channel.
+  channel.objectId = 'mail';
+  mandate.objectId = 'pay';
+  assert.equal(applies(), false); // An approver for payroll cannot authorise supplier payments.
+  mandate.objectId = 'payments';
+  mandate.subjectId = 'msp';
+  assert.throws(() => validateEnvironment(env.entities, env.claims), /role authorised/);
+  assert.equal(applies(), false);
+  mandate.subjectId = 'ethan';
+  channel.subjectId = 'ethan';
+  assert.throws(() => validateEnvironment(env.entities, env.claims), /business service receiving/);
+  channel.subjectId = 'payments';
+  env.claims.splice(env.claims.indexOf(mandate), 1);
+  const unrelated = env.claims.find((c) => c.id === 'leadership')!;
+  for (const authority of [
+    'May approve server isolation.',
+    'Cannot approve payments.',
+    'Approves payments for payroll only.',
+  ]) {
+    unrelated.value = authority;
+    assert.equal(applies(), false);
+  }
+  const plan = paymentPlan();
+  const target = {
+    ...familiesTarget,
+    profileHash: createHash('sha256').update(JSON.stringify(candidate)).digest('hex'),
+  };
+  plan.profileHash = target.profileHash;
+  assert.throws(
+    () => validateGeneratedPlan(plan, candidate, target),
+    /role authorised to approve payments/,
+  );
+});
+
+test('payment players receive the channel and scoped approver before any decision, even when the approver is off-table', () => {
+  for (const missing of ['payment-channel', 'payment-mandate']) {
+    const plan = paymentPlan();
+    const role = plan.roles.find((r) => r.roleId === 'business-leadership')!;
+    role.briefingEvidence = role.briefingEvidence.filter((c) => c.claimId !== missing);
+    role.briefingEvidence.push({
+      claimId: missing === 'payment-mandate' ? 'leadership' : 'payments-mail',
+      status: 'fact',
+    });
+    plan.positions.at(-1)!.messages[0]!.evidence = [{ claimId: missing, status: 'fact' }];
+    assert.throws(() => valid(plan), /in the business leadership role briefing/);
+  }
+  const profile = structuredClone(familiesProfile);
+  profile.environment!.entities.push({
+    ...profile.environment!.entities.find((e) => e.id === 'ethan')!,
+    id: 'finance-approver',
+    name: 'Finance approver',
+  });
+  profile.environment!.claims.find((c) => c.id === 'payment-mandate')!.subjectId =
+    'finance-approver';
+  const target = {
+    ...familiesTarget,
+    profileHash: createHash('sha256').update(JSON.stringify(profile)).digest('hex'),
+  };
+  const plan = paymentPlan();
+  plan.profileHash = target.profileHash;
+  const packet = compileGeneratedPackage({ ...draft(plan), target }, profile);
+  const briefing = packet.roles.find((r) => r.id === 'business-leadership')!.briefing;
+  assert.match(briefing, /Supplier payments receives payment requests through TE-MAIL/);
+  assert.match(briefing, /Finance approver can authorise payments for Supplier payments/);
+  assert.doesNotMatch(briefing, /You represent Finance approver/);
 });
 
 test('a family that has not been reviewed cannot be requested, even when it fits', () => {
@@ -283,6 +385,33 @@ test('a plan may use only its own family decisions, updates, actions and notes',
   assert.throws(() => validateGeneratedPlan(plan, profile, target), /supplier with access/);
 });
 
+test('current decision rubrics recognise a reasoned hold without changing historical assessments', () => {
+  const plan = paymentPlan();
+  plan.positions[3]!.messages[0]!.questions = ['secure-account-with-approval'];
+  const current = draft(plan);
+  const earlier = { ...current };
+  delete earlier.branchWordingVersion;
+  const compiled = compileGeneratedPackage(current, familiesProfile);
+  const now = compiled.injects[3]!;
+  const old = compileGeneratedPackage(earlier, familiesProfile).injects[3]!;
+  assert.match(now.roleBodies![0]!.body, /what evidence would change that decision/);
+  assert.match(now.evaluationCriteria!.join(' '), /reasoned hold while checking for spoofing/);
+  const findAction = (actions: string[]) =>
+    actions.find((text) => expectedActionMatches('secure-account-with-approval', text));
+  assert.match(findAction(old.expectedActions!)!, /password reset/);
+  assert.match(findAction(now.expectedActions!)!, /evidence needed before changing it/);
+  assert.match(compiled.injects[4]!.evaluationCriteria!.join(' '), /unpaid request/);
+  assert.match(compiled.injects[4]!.expectedActions!.join(' '), /communications team/);
+  assert.match(compiled.injects[4]!.expectedActions!.join(' '), /legal team or external adviser/);
+  assert.match(
+    compileGeneratedPackage(
+      draft(dataTheftPlan()),
+      familiesProfile,
+    ).injects[1]!.evaluationCriteria!.join(' '),
+    /bounded change or justified hold/,
+  );
+});
+
 test('new families compile with their own wording and only in the current wording version', () => {
   const payment = compileGeneratedPackage(draft(paymentPlan()), familiesProfile);
   assert.equal(payment.title, 'Teralqen test context: suspicious payment request');
@@ -293,17 +422,20 @@ test('new families compile with their own wording and only in the current wordin
   );
   assert.equal(payment.injects[1]!.title, 'Is the request genuine?');
   assert.equal(payment.injects[1]!.decisionPoint, 'payment-hold');
-  assert.match(payment.injects[5]!.title, /Payment on hold/);
+  assert.match(payment.injects[5]!.title, /Payment status check/);
   assert.match(
     payment.injects[5]!.followUpOf!.trigger,
-    /checks the request through a known contact/,
+    /hold the payment pending independent verification/i,
   );
   assert.match(
     payment.objectives![0]!,
     /^Check the request through a trusted route before any money moves/,
   );
   const data = compileGeneratedPackage(draft(dataTheftPlan()), familiesProfile);
-  assert.equal(data.title, "Teralqen test context: data copied through a supplier's access");
+  assert.equal(
+    data.title,
+    'Teralqen test context: unusual supplier access and a claim about copied data',
+  );
   assert.match(
     data.injects[2]!.roleBodies![0]!.body,
     /A message claims that data from TE-PAY has been copied/,
@@ -319,18 +451,17 @@ test('new families compile with their own wording and only in the current wordin
   );
 });
 
-test('each family has its own generation recipe; the ransomware prompt changes only its library label', () => {
-  // The five-position-10 prompt with threat-library-1 replaced by threat-library-2.
+test('each family has its own versioned generation recipe; the current ransomware prompt is pinned', () => {
   assert.equal(
     createHash('sha256')
       .update(generationPrompt(generationProfile, generationTarget))
       .digest('hex'),
-    'ee98c425b9a05d4ddda692900b4619693fcedbad54a6823b8e3918a845d810e3',
+    '66f9d12cc10b841e77943e925c5797f68822fb51a75782c07be25907de653e9b',
   );
   assert.deepEqual(generationPromptVersions, {
-    'suspected-ransomware-file-unavailability': 'five-position-11',
-    'payment-request-fraud': 'payment-request-1',
-    'supplier-access-data-theft': 'supplier-data-1',
+    'suspected-ransomware-file-unavailability': 'five-position-12',
+    'payment-request-fraud': 'payment-request-2',
+    'supplier-access-data-theft': 'supplier-data-2',
   });
   const payment = generationPrompt(familiesProfile, familiesTarget, 'payment-request-fraud');
   assert.ok(

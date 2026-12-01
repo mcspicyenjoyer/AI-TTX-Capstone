@@ -292,7 +292,7 @@ test('plain releases distinguish selected organisation evidence from a matching 
   );
 });
 
-test('all twenty exercise records inherit their release clock while reviews remain post-exercise analysis', () => {
+test('all twenty exercise records inherit their release clock while facilitator reviews stay distinct', () => {
   // The miniature fixture does not release its reference claim. Before release evidence exists
   // no record has an exercise time; then release the plan's exact rendered reference line.
   const unreleased = capture()
@@ -334,7 +334,7 @@ test('all twenty exercise records inherit their release clock while reviews rema
     analysis.fields.some(
       (field) =>
         field.label === 'analysisPhase' &&
-        field.value === 'Post-exercise analysis; not an exercise event.',
+        field.value === 'Facilitator-reviewed analysis; not a participant action.',
     ),
   );
   assert(!analysis.fields.some((field) => field.label === 'fictionalExerciseClock'));

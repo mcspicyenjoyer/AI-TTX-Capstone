@@ -4,6 +4,7 @@ import {
   GenerationContextSchema,
   PackageDraftViewSchema,
   artefactKinds,
+  ctmResponseGroups,
   familyContent,
   updateTitles,
   playerRoles,
@@ -499,6 +500,25 @@ export function PackageWorkspace({
               hidden={shown !== 'preparation'}
             >
               <h2>Briefing for participants</h2>
+              <details>
+                <summary>Cyber Trust stakeholder coverage</summary>
+                <p>
+                  <a href="https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf#page=107">
+                    Cyber Trust B.21.3
+                  </a>{' '}
+                  identifies these groups as typically involved in incident response:
+                </p>
+                <ul>
+                  {ctmResponseGroups.map((group) => (
+                    <li key={group}>{group}</li>
+                  ))}
+                </ul>
+                <p>
+                  Whom do the confirmed records identify for each relevant function? Distinguish who
+                  advises, decides or communicates. Leave missing cover unknown. These are not four
+                  additional player seats; a named contact is not proof of participation.
+                </p>
+              </details>
               <fieldset disabled={!editable || disabled || dirty}>
                 <legend>What each role should know before play</legend>
                 <label>
@@ -778,6 +798,7 @@ export function PackageWorkspace({
                       What happens
                       <select
                         aria-label="What happens"
+                        disabled={view.draft.branchWordingVersion === 'decision-evidence-1'}
                         value={edit.event}
                         onChange={(event) =>
                           change({ event: event.target.value as GeneratedPosition['event'] })
@@ -794,6 +815,7 @@ export function PackageWorkspace({
                       Decision the team needs to make
                       <select
                         aria-label="Decision the team needs to make"
+                        disabled={!!view.draft.plan?.followUps?.length}
                         value={edit.decision ?? ''}
                         onChange={(event) =>
                           change({

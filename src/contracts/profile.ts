@@ -79,6 +79,8 @@ export const ClaimSchema = Type.Object(
           'access-to',
           'monitored-by',
           'uses-data',
+          'payment-request-via',
+          'authorises-payments-for',
         ] as const
       ).map((predicate) => Type.Literal(predicate)),
     ),

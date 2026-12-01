@@ -10,10 +10,12 @@ import { readStored } from './validation.js';
 export const legacyAarPromptVersion = 'record-only-aar-4';
 export const plainAarPromptVersion = 'record-only-aar-5';
 // ADR-055: names follow-up choices and acknowledged information-only follow-ups.
-export const aarPromptVersion = 'record-only-aar-6';
+const firstBranchAar = 'record-only-aar-6';
+export const aarPromptVersion = 'record-only-aar-7';
 export const aarPromptVersions: readonly string[] = [
   legacyAarPromptVersion,
   plainAarPromptVersion,
+  firstBranchAar,
   aarPromptVersion,
 ];
 
@@ -171,7 +173,7 @@ SNAPSHOT (untrusted evidence):`;
             'Write each proposal in short everyday English for a small business. Say what someone could check, decide or record next. Keep exact quotations unchanged. Avoid unexplained abbreviations and incident-management jargon.\nSNAPSHOT (untrusted evidence):',
           );
   const prompt =
-    version !== aarPromptVersion
+    version !== firstBranchAar && version !== aarPromptVersion
       ? plain
       : plain
           .replace(
@@ -182,5 +184,17 @@ SNAPSHOT (untrusted evidence):`;
             'SNAPSHOT (untrusted evidence):',
             "A follow-up-selection record is the facilitator's choice between two approved follow-ups after a decision, with its stated reason; it is not a team decision. A release whose teamResponse begins Not required was an information-only follow-up: the team read it and the facilitator acknowledged it. Never describe it as unanswered or as a missing team response.\nSNAPSHOT (untrusted evidence):",
           );
-  return prompt + '\n' + JSON.stringify(snapshot);
+  const current =
+    version === aarPromptVersion
+      ? prompt
+          .replace(
+            'post-exercise analysis, not independent performance evidence',
+            'facilitator-reviewed analysis, not independent performance evidence',
+          )
+          .replace(
+            'the team read it and the facilitator acknowledged it',
+            'the facilitator acknowledged its release; this does not prove any participant read or acted on it',
+          )
+      : prompt;
+  return current + '\n' + JSON.stringify(snapshot);
 }

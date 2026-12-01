@@ -8,9 +8,11 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/server/app.js';
 import { Store } from '../src/server/storage.js';
 import { GenerationService } from '../src/server/generation-service.js';
+import { contentHash } from '../src/server/integrity.js';
 import { RecordReportService } from '../src/server/record-report-service.js';
 import {
   compileGeneratedPackage,
+  followUpText,
   noResponseLine,
   validateGeneratedPlan,
 } from '../src/server/generation-content.js';
@@ -191,6 +193,14 @@ test('follow-up rules: one a and b per decision on its approved event, timed bet
   );
 });
 
+test('a new provider job refuses a whole package that repeats the same main event', () => {
+  const repeated = withFollowUps();
+  for (const position of repeated.positions) position.event = 'scope-request';
+  const view = proposed(repeated);
+  assert.equal(view.draft.status, 'failed');
+  assert.equal(view.preview, null);
+});
+
 test('a new proposal must carry its six follow-ups; a five-update proposal fails without retry', () => {
   const missing = proposed(generationPlan());
   assert.equal(missing.draft.status, 'failed');
@@ -241,6 +251,68 @@ test('follow-ups compile after the five main updates with application-owned trig
   // A follow-up's facilitator note says when to send it; participants never see notes.
   assert.match(followUps[0]!.facilitatorNotes, /^Follow-up A to update 1\. Send it only if/);
   assert.ok(followUps[0]!.roleBodies!.every((body) => body.body.includes('FOLLOW_UP_1A')));
+});
+
+test('new ransomware cards distinguish decisions from supplier requests, available files and verified recovery', () => {
+  const view = proposed(withFollowUps());
+  const cards = readPackage(view.preview).injects.slice(5);
+  const bodies = cards.map((card) => card.roleBodies![0]!.body);
+  assert.match(cards[0]!.followUpOf!.trigger, /documented authority/);
+  assert.match(bodies[0]!, /shift lead asks which equipment/);
+  assert.match(bodies[1]!, /asks who can confirm the scope/);
+  assert.match(cards[2]!.followUpOf!.trigger, /Requesting those records qualifies/);
+  assert.match(
+    bodies[2]!,
+    /which parts of the proposed working set.*have been located and checked/,
+  );
+  assert.match(bodies[3]!, /asks which should take priority/);
+  assert.match(bodies[4]!, /no recovery results or restart approval/);
+  assert.match(bodies[5]!, /asks for the status of the recovery checks and the restart decision/);
+  assert.doesNotMatch(
+    bodies.join('\n'),
+    /supplier has the request|staff are starting work|staff are using their own copies|approval for TE-FS01 are still outstanding/i,
+  );
+});
+
+test('already-reviewed drafts without the branch wording marker keep their old compiled cards and approvals', () => {
+  const view = proposed(withFollowUps());
+  const saved = structuredClone(view.draft);
+  delete saved.branchWordingVersion;
+  saved.revision += 1;
+  saved.followUpReviews = Array(6).fill('accepted');
+  store.transaction(() => store.generation.save(saved, 'follow-up-reviewed'));
+  const reopened = service.get(actor(), saved.id);
+  assert.deepEqual(reopened.draft.followUpReviews, saved.followUpReviews);
+  // Hash from 275a824 compiled with the same fixture, revision and stable package id.
+  const prior = compileGeneratedPackage(
+    { ...saved, id: 'stable-card-regression', revision: 3 },
+    generationProfile,
+  );
+  assert.equal(
+    contentHash(JSON.stringify(prior)),
+    '4a10587308c3a6e0e98def9a82f0fcafe1c8296688a1329ec252e9eeb769983d',
+  );
+  const old = readPackage(reopened.preview).injects[5]!;
+  assert.equal(old.title, 'Disconnection request is with the supplier');
+  assert.match(old.followUpOf!.trigger, /acts only within documented standing authority/);
+  assert.match(old.roleBodies![0]!.body, /The supplier has the request to disconnect/);
+});
+
+test('held payment and supplier cases can continue without inventing a transfer, announcement or access state', () => {
+  assert.match(
+    followUpTriggers['payment-held'],
+    /hold the payment pending independent verification.*unavailable/,
+  );
+  assert.match(followUpTriggers['notices-prepared'], /deliberately not inform yet/);
+  assert.match(followUpTriggers['access-left-open'], /reported change without a named approver/);
+  const text = (event: Parameters<typeof followUpText>[0]) =>
+    followUpText(event, 'test system', 'test service');
+  assert.match(text('payment-held'), /asks when to expect a payment update/);
+  assert.match(text('notices-prepared'), /supplier asks when it can expect an update/i);
+  assert.doesNotMatch(text('notices-prepared'), /draft|bank has asked/i);
+  assert.match(text('access-left-open'), /asks who can confirm its current permissions/);
+  assert.doesNotMatch(text('access-left-open'), /unchanged|restricted|another sign-in/);
+  assert.match(text('account-left-open'), /confirm the current status/);
 });
 
 test('freeze needs every follow-up accepted; follow-up identity cannot be edited and edits are validated', () => {

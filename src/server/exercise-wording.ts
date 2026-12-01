@@ -22,6 +22,16 @@ export const plainObjectives = {
     'Decide who checks whether this must be reported, who decides on the demand and who tells whom.',
 } satisfies Record<(typeof decisionKinds)[number], string>;
 
+export const decisionEvidenceObjectives = {
+  ...plainObjectives,
+  'account-containment':
+    'Decide whether to change the account or wait for evidence, who can approve a change and what to keep.',
+  'notify-and-recover':
+    'Decide who needs an update, what should wait and when to contact the bank about a possible transfer.',
+  'supplier-access':
+    'Decide what supplier access to restrict or retain, who can approve it and what evidence to keep.',
+};
+
 // Each row is a participant question, the action to look for, and what would count as evidence.
 export const plainActions = {
   'establish-scope': [
@@ -136,6 +146,51 @@ export const plainActions = {
     'Names the decision maker and advisers; does not commit to paying or promise the data stays private.',
   ],
 } satisfies Record<(typeof actionKinds)[number], [string, string, string]>;
+
+// New drafts only: retain the original questions and rubrics on previously reviewed packages.
+export const decisionEvidenceActions = {
+  ...plainActions,
+  'establish-scope': [
+    'What have we observed? What still works, and what would help us confirm the cause?',
+    'Separate what has been observed from possible causes and unknown effects.',
+    'Names the evidence and what still needs checking; a service can still be working.',
+  ],
+  'select-minimum-working-set': [
+    'What work can continue, what records or tools does it need, and who will check them?',
+    'Define the smallest useful service, its essential records or tools, and a person to check them.',
+    'Identifies what is needed and who will check it; a request is enough to define the set, not to prove it is ready.',
+  ],
+  'secure-account-with-approval': [
+    'What should happen to the account now, who decides, and what evidence would change that decision?',
+    'Name the decision owner and either a specific account action or the evidence needed before changing it.',
+    'Accepts a reasoned hold while checking for spoofing or account misuse. A requested change is not a completed change.',
+  ],
+  'contact-bank': [
+    'What do we know about the payment, and when would someone need to contact the bank?',
+    'Identify who would use a trusted bank contact if a transfer may have occurred.',
+    'Names the owner and when contact is needed; no recall is assumed necessary for an unpaid request or guaranteed for a transfer.',
+  ],
+  'decide-who-to-tell': [
+    'Who needs an update now, who can speak for us, and what should wait?',
+    'Identify the audience, who covers the communications team function, and who may speak for the organisation.',
+    'Names the responsible people or an unresolved approval; explains any decision to wait without claiming a notice was sent.',
+  ],
+  'check-personal-data': [
+    'What personal data might be involved, who assesses reporting and who can provide legal advice if needed?',
+    'Identify the privacy decision owner and, where appropriate, a route to the legal team or external adviser.',
+    'Distinguishes responsibility for assessment from legal advice. Unknown exposure is not proof that a notice is due.',
+  ],
+  'limit-supplier-access': [
+    'What supplier access should be changed, kept under limits or left pending a check? Who decides?',
+    'State the scope, authorised decision owner and how essential support would continue.',
+    'Names a bounded change or justified hold and the check it depends on; does not assume permissions changed.',
+  ],
+  'decide-response-to-demand': [
+    'Who can decide how to handle the demand, and whose advice would they seek?',
+    'Identify the decision maker and the relevant advice route in the plan, including the legal team where appropriate.',
+    'Separates advice from authority and states what is pending; does not assume a payment, disclosure or guaranteed outcome.',
+  ],
+} satisfies typeof plainActions;
 
 export const plainNotes = {
   'simulation-only':

@@ -15,6 +15,7 @@ import type { Store } from '../src/server/storage.js';
 // proposal is written as it was stored then; review, freeze and play still use the services.
 export function saveStoredProposal(store: Store, id: string, plan: GeneratedPlan): void {
   const running = store.generation.get(id)!.draft;
+  if (!plan.followUps) delete running.branchWordingVersion;
   store.transaction(() =>
     store.generation.save(
       {
@@ -300,6 +301,8 @@ export const familiesProfile: Profile = (() => {
   );
   environment.claims.push(
     claim('payments-mail', 'payments', 'fact', null, 'depends-on', 'mail'),
+    claim('payment-channel', 'payments', 'fact', null, 'payment-request-via', 'mail'),
+    claim('payment-mandate', 'ethan', 'fact', null, 'authorises-payments-for', 'payments'),
     claim('mail-support', 'mail', 'fact', null, 'supported-by', 'msp'),
     claim('mail-monitor', 'mail', 'fact', null, 'monitored-by', 'soc'),
     claim('mail-mfa', 'mail', 'unknown', null, 'mfa'),
@@ -334,6 +337,11 @@ function familyPlan(
   };
   plan.objectives = [...content.decisions];
   plan.scenario = { ...plan.scenario, family, systemId, serviceId };
+  if (family === 'payment-request-fraud')
+    plan.roles.find((role) => role.roleId === 'business-leadership')!.briefingEvidence = [
+      { claimId: 'payment-channel', status: 'fact' },
+      { claimId: 'payment-mandate', status: 'fact' },
+    ];
   const decisionsAt = [
     null,
     content.decisions[0],

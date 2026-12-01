@@ -22,6 +22,7 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
   page.on('pageerror', (error) => errors.push(error.message));
   const store = new Store(join(exerciseServer, 'ttx.sqlite'));
   let runId = '';
+  let triggers: string[];
   try {
     const actor = store.loginIdentity('facilitator')!.actor;
     const generator = new GenerationService(store, generationTarget, true);
@@ -69,8 +70,11 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
       acknowledgeGaps: true,
       acknowledgeSimulation: true,
     });
-    // Update 1 is played and closed through the services; the choice is made in the browser.
+    // Leave the response open for the facilitator to compare with its frozen conditions.
     const first = context.package.injects[0]!;
+    triggers = context.package.injects.flatMap(({ followUpOf }) =>
+      followUpOf?.injectId === first.id ? [followUpOf.trigger] : [],
+    );
     const approval = exercises.approve(actor, 'technical', runId, {
       ...state(),
       packageHash: context.packageHash,
@@ -91,19 +95,13 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
       rationale: 'Leadership holds the server approval.',
       informationRequests: 'Who is on call at the supplier?',
     });
-    const disposition = outcomes.disposition(actor, 'technical', runId, {
+    outcomes.disposition(actor, 'technical', runId, {
       ...state(),
       releaseId: release.id,
       responseId: answer.id,
-      decision: 'reviewed',
-      observations: 'Approver named.',
+      decision: 'clarification-required',
+      observations: 'Do we know whether the request has been sent?',
       unresolvedGaps: 'Supplier availability unknown.',
-    });
-    outcomes.close(actor, 'technical', runId, {
-      ...state(),
-      releaseId: release.id,
-      dispositionId: disposition.id,
-      rationale: 'Discussed and closed.',
     });
   } finally {
     store.close();
@@ -113,12 +111,29 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
   await login(page, 'facilitator');
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
   await page.getByLabel('Exercise', { exact: true }).selectOption(`technical/${runId}`);
+  const conditions = page.getByRole('region', { name: 'Follow-up conditions', exact: true });
+  expect(triggers).toHaveLength(2);
+  for (const trigger of triggers) await expect(conditions).toContainText(trigger);
   const choice = page.getByRole('region', { name: 'Choose the follow-up', exact: true });
+  await expect(choice).toHaveCount(0);
+  const close = page.getByRole('button', { name: 'Close update', exact: true });
+  await page.getByLabel('Why can you close this update?', { exact: true }).fill('Not yet.');
+  await expect(close).toBeDisabled();
+  // An open decision can be clarified; viewing the conditions did not select or send either.
+  await page.getByLabel('Review decision', { exact: true }).selectOption('reviewed');
+  await page.getByLabel('What did the team decide?', { exact: true }).fill('Approver named.');
+  await page.getByRole('button', { name: 'Save facilitator review', exact: true }).click();
+  await expect(page.locator('.outcomes')).toContainText('Approver named.');
+  await page
+    .getByLabel('Why can you close this update?', { exact: true })
+    .fill('Discussed and closed.');
+  await close.click();
+  await expect(conditions).toHaveCount(0);
   await expect(choice.getByRole('heading')).toHaveText('Choose the follow-up after update 1');
   await expect(choice).toContainText('No reviewed response analysis for this update yet.');
   await expect(page.getByRole('button', { name: 'Approve update', exact: true })).toHaveCount(0);
   const optionB = choice.getByRole('radio', {
-    name: /^Follow-up B: Who approved the disconnection\?/,
+    name: /^Follow-up B: Containment decision pending/,
   });
   await expect(choice.getByRole('radio')).toHaveCount(2);
   await optionB.check();
@@ -126,7 +141,9 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
   await expect(choose).toBeDisabled();
   await choice
     .getByLabel('Why this follow-up?', { exact: true })
-    .fill('The team proposed disconnection without naming who approves it.');
+    .fill(
+      'Manual alternative for discussion: test how staff obtain scope confirmation. The team named Ethan.',
+    );
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await fits(page);
@@ -138,7 +155,7 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
   // The chosen follow-up is now the next update, approved and sent like any other.
   const next = page.getByRole('region', { name: 'Review the next update', exact: true });
   await expect(next.getByRole('heading', { level: 3 }).first()).toHaveText(
-    'Who approved the disconnection?',
+    'Containment decision pending',
   );
   await page.getByRole('button', { name: 'Approve update', exact: true }).click();
   await page.getByRole('button', { name: 'Send to selected inboxes', exact: true }).click();
@@ -154,7 +171,7 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
       .selectOption(`technical/${runId}`);
     const tabs = participant.getByRole('tablist', { name: 'Exercise inbox', exact: true });
     const tab = tabs.getByRole('tab', {
-      name: /^Update 1 follow-up: Who approved the disconnection\?/,
+      name: /^Update 1 follow-up: Containment decision pending/,
     });
     await expect(tab).toBeVisible();
     await expect(tabs.getByRole('tab')).toHaveCount(3);
@@ -170,8 +187,9 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
     ).toHaveCount(0);
     // The option not chosen never reaches a participant.
     const text = await participant.locator('body').innerText();
+    for (const trigger of triggers) expect(text).not.toContain(trigger);
     expect(text).not.toContain('FOLLOW_UP_1A');
-    expect(text).not.toContain('Disconnection request is with the supplier');
+    expect(text).not.toContain('Containment scope and authority');
     await participant.setViewportSize({ width: 390, height: 900 });
     await fits(participant);
   } finally {
@@ -186,7 +204,7 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
   await expect(acknowledge).toBeDisabled();
   await outcome
     .getByLabel('What did the team note?', { exact: true })
-    .fill('The team noted that the supplier is waiting for a named approver.');
+    .fill('Facilitator acknowledged the request for a scope contact.');
   await acknowledge.click();
   await expect(outcome.locator('.badge')).toHaveText('Closed');
   await expect(next.getByRole('heading', { level: 3 }).first()).toHaveText(

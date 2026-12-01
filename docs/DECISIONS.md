@@ -2,6 +2,12 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-056 - Evidence-based branches and stakeholder coverage
+
+1 December 2026: after the [playtest](evaluation/branching-playtest-2026-12-01.md), the user requested corrections and authoritative Cyber Trust stakeholder wording. Keep the 11-entry package and separate release approval. In new drafts, bind the branch wording to its version, preserve the five-event evidence order, and use consequences consistent with every response a trigger admits. A hold can be a decision; omissions do not prove what people did. The facilitator can inspect the actual alternatives while the parent is still open for clarification. Previously reviewed wording and frozen packages are not rewritten.
+
+Use the public CSA [clause and role map](research/cyber-trust-exercise-roles.md) in generation and facilitator preparation. Match the typical functions to source-supported responsibilities, not assumed departments or extra player seats. A source-backed payment channel and authority for the same service are required before offering the payment case. Do not infer a payment mandate from general IT authority, treat a contact list as proof of participation, or turn an SME exercise into certification. No new dependency, provider, readiness gate or data migration.
+
 ## ADR-055 - Generated follow-ups, the choice screen and branching records
 
 30 November 2026: branching stage 3, authorised by the user ("let's move to the branching") after their supervisor accepted the eleven-entry reading of ADR-048. Stages 1 and 2 (ADR-049 to ADR-051) built the engine and the recommendation, but nothing wrote follow-ups and no screen used them.

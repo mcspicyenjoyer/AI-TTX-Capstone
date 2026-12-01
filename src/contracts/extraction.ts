@@ -27,7 +27,13 @@ export const ExtractionOutputSchema = Type.Object(
         {
           key: IdSchema,
           subject: IdSchema,
-          predicate: ClaimSchema.properties.predicate,
+          // Payment applicability mappings are made by a reviewer, not inferred by this recipe.
+          predicate: Type.Union(
+            ClaimSchema.properties.predicate.anyOf.filter(
+              (item) =>
+                item.const !== 'payment-request-via' && item.const !== 'authorises-payments-for',
+            ),
+          ),
           object: Type.Union([IdSchema, Type.Null()]),
           value: ClaimSchema.properties.value,
           status: ClaimSchema.properties.status,

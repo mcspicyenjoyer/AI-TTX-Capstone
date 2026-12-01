@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useUnsavedGuard } from './unsaved-guard.js';
 import { CheckCircle2, RefreshCw, TriangleAlert } from 'lucide-react';
 import type { Actor } from '../contracts/profile.js';
+import type { Review } from '../contracts/exercise.js';
 import { CompletionSchema, type ResponseView } from '../contracts/outcomes.js';
 import { useOutcomes } from './use-outcomes.js';
 import { ResponseForm, OutcomeText } from './response-form.js';
@@ -39,12 +40,14 @@ export function SavedResponse({ response }: { response: ResponseView }) {
 
 export function OutcomeWorkspace({
   actor,
+  review,
   selected,
   blocked,
   onChanged,
   onSessionExpired,
 }: {
   actor: Actor;
+  review: Review | null;
   selected: string;
   blocked: boolean;
   onChanged: () => void;
@@ -66,6 +69,10 @@ export function OutcomeWorkspace({
   const [rationale, setRationale] = useState('');
   useUnsavedGuard(!!rationale.trim());
   const disabled = blocked || busy || !!pending || !!error;
+  const release = review?.releases.at(-1);
+  const followUps = review?.package.injects.flatMap(({ followUpOf }) =>
+    followUpOf && followUpOf.injectId === release?.injectId ? [followUpOf] : [],
+  );
   return (
     <section className="run-section outcomes" aria-label="Responses and outcomes">
       <div className="section-heading">
@@ -161,6 +168,24 @@ export function OutcomeWorkspace({
                       blocked={blocked || view.run.state === 'paused'}
                     />
                   )}
+                  {!position.closed &&
+                    position.releaseId === release?.id &&
+                    !!followUps?.length && (
+                      <section aria-label="Follow-up conditions">
+                        <h4>Follow-up conditions</h4>
+                        <ul>
+                          {followUps.map(({ option, trigger }) => (
+                            <li key={option}>
+                              <strong>{option.toUpperCase()}:</strong> {trigger}
+                            </li>
+                          ))}
+                        </ul>
+                        <p>
+                          If both or neither fit, keep the update open and ask what the team
+                          decided. A missing detail is not evidence that an action happened.
+                        </p>
+                      </section>
+                    )}
                   {!position.closed &&
                     view.run.state !== 'completed' &&
                     !position.responseExpected && (

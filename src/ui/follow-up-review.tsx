@@ -3,8 +3,6 @@ import { Check, RotateCcw, Save, X } from 'lucide-react';
 import {
   artefactKinds,
   familyContent,
-  followUpTitles,
-  followUpTriggers,
   playerRoles,
   type GeneratedFollowUp,
   type PackageDraftView,
@@ -118,6 +116,9 @@ export function FollowUpReview({
       >
         {indexes.map((index) => {
           const item = followUps[index]!;
+          const card = view.preview!.injects.find(
+            (entry) => entry.id === `position-${parent}-${item.option}`,
+          )!;
           return (
             <button
               key={index}
@@ -127,9 +128,9 @@ export function FollowUpReview({
               onClick={() => setOpen(open === index ? null : index)}
             >
               <strong>
-                Follow-up {item.option.toUpperCase()}: {followUpTitles[item.event]}
+                Follow-up {item.option.toUpperCase()}: {card.title}
               </strong>
-              <span>{followUpTriggers[item.event]}</span>
+              <span>{card.followUpOf!.trigger}</span>
               <span>
                 {item.response === 'information-only'
                   ? 'Information only'

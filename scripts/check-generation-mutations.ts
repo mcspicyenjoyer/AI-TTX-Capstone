@@ -64,7 +64,22 @@ const followUpRules = 'follow-up rules';
 // ADR-054 library families.
 const familyTests = 'tests/threat-families.test.ts';
 const familyRules = 'a plan may use only its own family';
+const chronologyTests = 'tests/generation-chronology.test.ts';
 const mutations: Mutation[] = [
+  {
+    name: 'main event story order',
+    file: content,
+    testFile: chronologyTests,
+    test: 'current main story',
+    edit: removeRule('Use the five main updates once each'),
+  },
+  {
+    name: 'decision evidence window',
+    file: content,
+    testFile: chronologyTests,
+    test: 'current decisions can move',
+    edit: removeRule('The decision belongs with its evidence'),
+  },
   {
     name: 'preparation plan source exists and is a plan',
     file: content,
@@ -549,6 +564,16 @@ const mutations: Mutation[] = [
     edit: replaceOnce('if (targetProblem) throw new Error(targetProblem);', ''),
   },
   {
+    name: 'payment briefing carries the scoped decision evidence',
+    file: content,
+    test: 'payment players receive the channel',
+    testFile: familyTests,
+    edit: replaceOnce(
+      'if (!links.channel.some(visible) || !links.authority.some(visible))',
+      'if (false)',
+    ),
+  },
+  {
     name: 'new families only in current wording',
     file: content,
     test: 'new families compile with their own wording',
@@ -574,6 +599,7 @@ try {
       'tests/exercise.test.ts',
       followUpTests,
       familyTests,
+      chronologyTests,
     ],
     { cwd: temporary, encoding: 'utf8', timeout: 90_000 },
   );

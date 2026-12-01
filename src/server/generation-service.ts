@@ -168,6 +168,7 @@ export class GenerationService {
       const draft: PackageDraft = {
         id: `package-${randomUUID()}`,
         wordingVersion: 'plain-1',
+        branchWordingVersion: 'decision-evidence-1',
         familyId,
         ownerId: actor.id,
         revision: 1,
@@ -207,6 +208,7 @@ export class GenerationService {
             ...draft,
             revision: draft.revision + 1,
             status: 'running',
+            branchWordingVersion: 'decision-evidence-1',
             updatedAt: new Date().toISOString(),
           },
           'generation-started',
@@ -238,6 +240,7 @@ export class GenerationService {
           readStored(GeneratedPlanOutputSchema, input.output),
           profile,
           draft.target,
+          draft.branchWordingVersion === 'decision-evidence-1',
         );
         if (plan.scenario.family !== (draft.familyId ?? 'suspected-ransomware-file-unavailability'))
           throw new Error('The proposal is for another scenario than the one requested.');

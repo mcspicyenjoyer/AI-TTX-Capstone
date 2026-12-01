@@ -54,6 +54,8 @@ const relations = new Set([
   'access-to',
   'monitored-by',
   'uses-data',
+  'payment-request-via',
+  'authorises-payments-for',
 ]);
 const numeric = new Set([
   'quantity',

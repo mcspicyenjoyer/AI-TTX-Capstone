@@ -13,6 +13,8 @@ export const relationPredicates = new Set([
   'access-to',
   'monitored-by',
   'uses-data',
+  'payment-request-via',
+  'authorises-payments-for',
 ]);
 const numeric = new Set([
   'quantity',
@@ -42,6 +44,21 @@ export function validateEnvironment(entities: Entity[], claims: Claim[]): void {
         throw new Error(
           'Select a second item to show what this item is linked to. Do not enter a separate value.',
         );
+      if (
+        claim.predicate === 'payment-request-via' ||
+        claim.predicate === 'authorises-payments-for'
+      ) {
+        const channel = claim.predicate === 'payment-request-via';
+        if (
+          entities.find((e) => e.id === claim.subjectId)?.kind !== (channel ? 'service' : 'role') ||
+          entities.find((e) => e.id === claim.objectId)?.kind !== (channel ? 'system' : 'service')
+        )
+          throw new Error(
+            channel
+              ? 'Link the business service receiving payment requests to the system it receives them through.'
+              : 'Link the role authorised to approve payments to the business service those payments belong to.',
+          );
+      }
     } else {
       if (claim.objectId !== null || claim.value === null)
         throw new Error('Enter a value for this detail instead of linking it to another item.');

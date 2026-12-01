@@ -9,6 +9,12 @@ const hash = Type.String({ pattern: '^[a-f0-9]{64}$' });
 const choice = <T extends string>(values: readonly T[]) =>
   Type.Union(values.map((value) => Type.Literal(value)));
 export const playerRoles = ['business-leadership', 'engineering-projects', 'internal-it'] as const;
+export const ctmResponseGroups = [
+  'senior management',
+  'incident response and/or cybersecurity team',
+  'legal team',
+  'communications team',
+] as const;
 // Decisions, events, actions and notes of every library family (ADR-037, ADR-054). Keys are
 // unique across families, so stored plans and reports stay readable as families are added.
 // `decisions` remains the ransomware family's three, as stored before ADR-054.
@@ -91,7 +97,8 @@ export const followUpEvents = {
   'data-exposure': { a: 'data-listed', b: 'claim-unchecked' },
   disclosure: { a: 'disclosure-owned', b: 'deadline-passes' },
 } as const satisfies Record<(typeof decisionKinds)[number], { a: FollowUpEvent; b: FollowUpEvent }>;
-export const followUpTitles = {
+// Keep earlier in-review drafts bound to the exact cards the facilitator saw.
+export const legacyFollowUpTitles = {
   'containment-approval-sought': 'Disconnection request is with the supplier',
   'containment-approval-missing': 'Who approved the disconnection?',
   'working-set-agreed': 'Staff start on the agreed working set',
@@ -111,7 +118,7 @@ export const followUpTitles = {
   'disclosure-owned': 'Reporting check under way',
   'deadline-passes': 'The deadline passes',
 } satisfies Record<(typeof followUpEventKinds)[number], string>;
-export const followUpTriggers = {
+export const legacyFollowUpTriggers = {
   'containment-approval-sought':
     'The team names who must approve the proposed disconnection and seeks that approval, or acts only within documented standing authority.',
   'containment-approval-missing':
@@ -148,6 +155,64 @@ export const followUpTriggers = {
   'deadline-passes':
     'The team leaves reporting, telling people or the response to the demand undecided.',
 } satisfies Record<(typeof followUpEventKinds)[number], string>;
+export const followUpTitles = {
+  'containment-approval-sought': 'Containment scope and authority',
+  'containment-approval-missing': 'Containment decision pending',
+  'working-set-agreed': 'Checking the proposed working set',
+  'working-set-open': 'A request for a work priority',
+  'restart-on-evidence': 'Next recovery update',
+  'restart-pressed': 'Pressure for a restart decision',
+  'payment-held': 'Payment status check',
+  'payment-pressed': 'Pressure over the payment',
+  'account-change-requested': 'Mailbox arrangements',
+  'account-left-open': 'Mailbox status check',
+  'notices-prepared': 'Timing of the next update',
+  'notices-undecided': 'A customer asks about a message',
+  'access-change-requested': 'Urgent supplier support',
+  'access-left-open': 'Supplier access check',
+  'data-listed': 'Checking the scope of possible exposure',
+  'claim-unchecked': 'A request to check the claim',
+  'disclosure-owned': 'A customer asks for an update',
+  'deadline-passes': 'A press enquiry',
+} satisfies Record<FollowUpEvent, string>;
+export const followUpTriggers = {
+  'containment-approval-sought':
+    'The team states what to isolate or leave connected and keeps the decision within documented authority, or seeks approval before widening it. An explicit hold can qualify.',
+  'containment-approval-missing':
+    'The response leaves the scope or authority for containment unresolved, or proposes acting outside that authority. Do not infer that equipment was disconnected.',
+  'working-set-agreed':
+    'The team identifies a limited service, the specific records or tools it needs, and who will check them. Requesting those records qualifies; possession or validation is not required.',
+  'working-set-open':
+    'The response does not identify a limited service, its essential records or tools, or who will check them. Do not infer that staff used other copies.',
+  'restart-on-evidence':
+    'The team makes restart conditional on recovery checks and the documented decision maker. Holding while those checks are pending qualifies.',
+  'restart-pressed':
+    'The team does not say that both recovery evidence and authorised approval are needed, or proposes restarting without both. A named check awaiting its result is not a missing condition.',
+  'payment-held':
+    'The team decides to hold the payment pending independent verification, even if the trusted contact is unavailable, or decides using information already independently verified.',
+  'payment-pressed':
+    'The response leaves the payment decision unresolved or proposes proceeding without independent verification. Do not infer that a transfer took place.',
+  'account-change-requested':
+    'The team names who decides and either specifies an account action or holds changes pending named evidence that the account is involved.',
+  'account-left-open':
+    'The response leaves the account decision or its authority unclear. An unverified change is not evidence that the account stayed open or was secured.',
+  'notices-prepared':
+    'The team identifies whom to inform or deliberately not inform yet, who owns the update, and who handles the bank question if a transfer may have occurred.',
+  'notices-undecided':
+    'The response leaves the audience, update owner or handling of a possible transfer unresolved. Silence does not establish that no one was contacted.',
+  'access-change-requested':
+    'The team names who decides and what supplier access to restrict, allow under limits, or hold pending a specified check. Confirmation that a change took effect is not required.',
+  'access-left-open':
+    'The response leaves the access decision or its authority unresolved. A reported change without a named approver fits here; the actual permissions remain a separate question.',
+  'data-listed':
+    'The team identifies the relevant data or records to check, distinguishes possible exposure from proof of copying, and addresses whether personal data may be involved.',
+  'claim-unchecked':
+    'The response relies on the claim alone, does not identify relevant data or records to check, or does not address whether personal data needs checking. Awaiting a named check is not an omission.',
+  'disclosure-owned':
+    'The team identifies who assesses reporting, who decides on the demand and who owns communications. A reasoned decision to wait for evidence qualifies.',
+  'deadline-passes':
+    'The response leaves responsibility for reporting, the demand or communications unresolved. Do not infer that a deadline or a legal obligation was missed.',
+} satisfies Record<FollowUpEvent, string>;
 // The original twelve actions. Interpretation recipes 1 and 2 were evaluated with exactly this
 // list in their provider schema, so it stays unchanged (ADR-051, ADR-054).
 export const legacyActionKinds = [
@@ -475,6 +540,7 @@ export const PackageDraftSchema = Type.Object(
     id: IdSchema,
     // Absent on older drafts: their exact approved wording must not change on upgrade.
     wordingVersion: Type.Optional(Type.Literal('plain-1')),
+    branchWordingVersion: Type.Optional(Type.Literal('decision-evidence-1')),
     // The library family requested (ADR-054). Absent on drafts made before it: ransomware.
     familyId: Type.Optional(choice(threatFamilyIds)),
     ownerId: IdSchema,

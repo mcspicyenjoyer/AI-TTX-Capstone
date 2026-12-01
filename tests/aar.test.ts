@@ -338,8 +338,12 @@ test('AAR workers use the queued prompt version and keep snapshot quotes unchang
   assert(!plain.includes('follow-up-selection'));
   assert(current.includes('debrief/follow-up-selection;'));
   assert(current.includes('Never describe it as unanswered'));
+  const previous = aarPrompt(snapshot, 'record-only-aar-6');
+  assert(previous.includes('the team read it and the facilitator acknowledged it'));
+  assert(current.includes('this does not prove any participant read or acted on it'));
+  assert(!current.includes('Reviewed interpretations are post-exercise'));
   assert.equal(
-    current
+    previous
       .replace(/A follow-up-selection record[^\n]*\n/, '')
       .replace('/follow-up-selection;', ';'),
     plain,
