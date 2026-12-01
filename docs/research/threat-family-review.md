@@ -1,6 +1,6 @@
-# Threat family wording for review
+# Approved threat family wording
 
-Status: **revised after the 1 December 2026 playtest; waiting for the user's review**. These are representative scenarios, not an SME prevalence ranking. Both are built into the app but generation remains blocked until the user approves their wording. The corrected cards apply to new drafts; historical review revisions and frozen exercises retain the cards their facilitator saw. See [ADR-054](../DECISIONS.md#adr-054---threat-families-from-csas-singapore-cyber-landscape).
+Status: **both revised wordings approved by the user on 1 December 2026**. Both can be requested for a confirmed profile that meets their individual requirements. Exercise the payment case first. These are representative scenarios, not an SME prevalence ranking. Wording approval does not review or release a generated card. Historical review revisions and frozen exercises retain the cards their facilitator saw. See [ADR-054](../DECISIONS.md#adr-054---threat-families-from-csas-singapore-cyber-landscape).
 
 The tables below show the application's current fixed material; brackets stand for names from the confirmed profile. The AI proposes additional in-story messages, background and an attacker profile. Review these separately: an outside enquiry may introduce pressure, but must not claim that the team sent a request, that a change took effect or that a recovery check passed.
 
@@ -113,6 +113,8 @@ The business leadership briefing must include both confirmed links for this spec
 - One of the two suppliers played by the facilitator must be the one with access.
 - The records must give a starting date and time, including the time zone.
 - Assign three different people to cover the three team roles.
+
+A supplier contract, access to a different system or an explicitly disputed supplier/access, data or service-dependency relationship is insufficient. Even when the structural checks pass, the profile does not prove that the supplier could read a particular record, that it misused access, or that data was copied.
 
 **Scenario shared with everyone.**
 

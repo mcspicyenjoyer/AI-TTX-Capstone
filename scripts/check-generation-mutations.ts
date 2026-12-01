@@ -515,6 +515,13 @@ const mutations: Mutation[] = [
     edit: removeRule('waiting for its wording to be reviewed'),
   },
   {
+    name: 'disputed supplier access cannot establish profile fit',
+    file: 'src/server/threat-library.ts',
+    test: 'supplier eligibility requires undisputed access',
+    testFile: familyTests,
+    edit: replaceOnce("(!current || !hasConflict(profile, claim.subjectId, 'access-to')) &&", ''),
+  },
+  {
     name: 'proposal family matches the request',
     file: service,
     test: 'a family that has not been reviewed',

@@ -2,6 +2,8 @@
 
 Status: acceptance plan; [WORK](WORK.md) records executed results. The five-position workflow, reviewed follow-ups, facilitator control and snapshot-bound AAR have software checks. Independent human branch agreement, AAR acceptance and SME usefulness still require evidence.
 
+After approval of the payment and supplier wordings, verify **approval and fit separately**: an otherwise eligible family can reach package review, but an unsuitable or disputed confirmed profile must still be refused, with no job queued. The supplier scenario needs undisputed supplier access and recorded data on the affected system; support of the business alone is insufficient. When evaluating [Merlion Tampines](organisation/example-sme-02/README.md), report familiarity, observed stakeholder rehearsal and applied improvement review separately. A tier target is not an evaluation result.
+
 ## Form B acceptance sequence
 
 ADR-021 makes [Form B's mapped outcomes](PROJECT.md#form-b-traceability) authoritative. ADR-048 sets eleven entries in the reviewed package, not ten main positions. Counts alone do not establish completion: final evidence must cover every FB-01-12 outcome. The operational development skeleton is a parallel, separately verified handoff, not a completed operational exercise. Deferred coaching/readiness cases below do not block baseline acceptance.

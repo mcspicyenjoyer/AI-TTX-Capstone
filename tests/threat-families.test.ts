@@ -57,8 +57,7 @@ import {
 import { prepareInterpretationRun } from './interpretation-fixture.js';
 import { fakeAar } from './aar-fixture.js';
 
-// ADR-054: library families from CSA's Singapore Cyber Landscape 2025/2026. The two added
-// families are complete but unreviewed, so they can be checked here but not requested.
+// ADR-054: reviewed library wording is not approval of an organisation's fit or package.
 let directory: string, app: FastifyInstance, store: Store;
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'ttx-threat-families-'));
@@ -106,8 +105,8 @@ test('each family applies only where the confirmed profile has the structure it 
     families.map((family) => [family.familyId, family.applicable, family.reviewed]),
     [
       ['suspected-ransomware-file-unavailability', true, true],
-      ['payment-request-fraud', true, false],
-      ['supplier-access-data-theft', true, false],
+      ['payment-request-fraud', true, true],
+      ['supplier-access-data-theft', true, true],
     ],
   );
   assert.deepEqual(
@@ -216,6 +215,52 @@ test('payment eligibility binds the confirmed payment channel and decision autho
   );
 });
 
+test('supplier eligibility requires undisputed access and data on the same dependent system', () => {
+  const family = 'supplier-access-data-theft';
+  for (const id of ['payroll-access', 'payroll-data', 'pay-payroll']) {
+    const profile = structuredClone(familiesProfile);
+    const claims = profile.environment!.claims;
+    const fact = claims.find((c) => c.id === id)!;
+    claims.push({ ...fact, id: 'recorded-conflict', objectId: null, status: 'conflict' });
+    assert.equal(assessFamily(profile, family).applicable, false, id);
+    const target = {
+      ...familiesTarget,
+      profileHash: createHash('sha256').update(JSON.stringify(profile)).digest('hex'),
+    };
+    const plan = { ...dataTheftPlan(), profileHash: target.profileHash };
+    assert.throws(
+      () => validateGeneratedPlan(plan, profile, target),
+      /supplier with access|data the affected system holds|conflicting dependency/,
+    );
+    // Unrelated relationships and older reviewed material keep their own status.
+    assert.doesNotThrow(() => validateGeneratedPlan(plan, profile, target, false));
+    claims.at(-1)!.subjectId = 'mail';
+    assert.equal(assessFamily(profile, family).applicable, true);
+  }
+  const profile = structuredClone(familiesProfile);
+  const env = profile.environment!;
+  const access = env.claims.find((c) => c.id === 'payroll-access')!;
+  access.objectId = 'fs';
+  assert.equal(
+    assessFamily(profile, family).applicable,
+    false,
+    'access elsewhere does not reach payroll data',
+  );
+  access.objectId = 'payroll';
+  const other = env.entities.find((e) => e.id === 'soc')!;
+  const link = env.claims.find((c) => c.id === 'payroll-monitor')!;
+  for (let i = 0; i < 10; i++) {
+    env.entities.unshift({ ...other, id: `support-${i}` });
+    env.claims.push({ ...link, id: `support-link-${i}`, objectId: `support-${i}` });
+  }
+  const target = assessFamily(profile, family).targets[0]!;
+  assert.equal(target.supplierIds.length, 10);
+  assert.ok(
+    target.supplierIds.includes('msp'),
+    'the displayed choices must include the supplier with access',
+  );
+});
+
 test('payment players receive the channel and scoped approver before any decision, even when the approver is off-table', () => {
   for (const missing of ['payment-channel', 'payment-mandate']) {
     const plan = paymentPlan();
@@ -249,11 +294,14 @@ test('payment players receive the channel and scoped approver before any decisio
   assert.doesNotMatch(briefing, /You represent Finance approver/);
 });
 
-test('a family that has not been reviewed cannot be requested, even when it fits', () => {
+test('a family that has not been reviewed cannot be requested, even when it fits', (t) => {
   const actor = store.loginIdentity('facilitator')!.actor;
   store.transaction(() => store.publishIntakeProfile(structuredClone(familiesProfile), actor));
   const service = new GenerationService(store, familiesTarget, true);
-  for (const familyId of ['payment-request-fraud', 'supplier-access-data-theft'] as const)
+  for (const familyId of ['payment-request-fraud', 'supplier-access-data-theft'] as const) {
+    // Simulate withheld wording without adding a fourth production family.
+    const family: { readonly reviewed: boolean } = threatFamilies[familyId];
+    t.mock.property(family, 'reviewed', false);
     assert.throws(
       () =>
         service.generate(actor, {
@@ -265,6 +313,7 @@ test('a family that has not been reviewed cannot be requested, even when it fits
         }),
       /waiting for its wording to be reviewed/,
     );
+  }
   assert.equal(store.generation.list().length, 0);
   // A ransomware request records its family, and a proposal for another family is refused.
   const queued = service.generate(actor, {
@@ -284,6 +333,46 @@ test('a family that has not been reviewed cannot be requested, even when it fits
     outputTokens: 1,
   });
   assert.equal(service.get(actor, queued.draft.id).draft.status, 'failed');
+});
+
+test('both approved families can reach package review, but approval does not override profile fit', () => {
+  const actor = store.loginIdentity('facilitator')!.actor;
+  for (const [profile, target] of [
+    [generationProfile, generationTarget],
+    [familiesProfile, familiesTarget],
+  ] as const) {
+    store.transaction(() => store.publishIntakeProfile(structuredClone(profile), actor));
+    const service = new GenerationService(store, target, true);
+    for (const familyId of ['payment-request-fraud', 'supplier-access-data-theft'] as const) {
+      const request = () =>
+        service.generate(actor, {
+          commandId: randomUUID(),
+          profileId: target.profileId,
+          profileRevisionId: target.profileRevisionId,
+          profileHash: target.profileHash,
+          familyId,
+        });
+      if (profile === generationProfile) {
+        assert.throws(request, /No available scenario fits the confirmed profile/);
+        continue;
+      }
+      const queued = request();
+      assert.equal(queued.draft.familyId, familyId);
+      const job = service.claim()!;
+      assert.equal(job.familyId, familyId);
+      service.complete({
+        id: job.id,
+        failed: false,
+        output: familyId === 'payment-request-fraud' ? paymentPlan() : dataTheftPlan(),
+        inputTokens: 1,
+        outputTokens: 1,
+      });
+      const view = service.get(actor, queued.draft.id);
+      assert.equal(view.draft.status, 'review');
+      assert.equal(view.preview!.injects.length, 11);
+      assert.ok(view.draft.reviews.every((state) => state === 'pending'));
+    }
+  }
 });
 
 test('a plan may use only its own family decisions, updates, actions and notes', () => {

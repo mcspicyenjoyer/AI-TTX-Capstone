@@ -421,7 +421,9 @@ export function validateGeneratedPlan(
   if (targetProblem) throw new Error(targetProblem);
   if (
     plan.scenario.family === 'supplier-access-data-theft' &&
-    !supplierAccess(profile, system.id).some((id) => plan.facilitatorSupplierIds.includes(id))
+    !supplierAccess(profile, system.id, current).some((id) =>
+      plan.facilitatorSupplierIds.includes(id),
+    )
   )
     throw new Error('One facilitator-played supplier must be the supplier with access.');
   if (fingerprint([...plan.objectives].sort()) !== fingerprint([...family.decisions].sort()))

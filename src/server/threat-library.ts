@@ -58,7 +58,7 @@ export const threatFamilies = {
     ],
     entry:
       'Whether an account was taken over is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.',
-    reviewed: false,
+    reviewed: true,
   },
   'supplier-access-data-theft': {
     title: 'Unusual supplier access and a claim about copied data',
@@ -78,7 +78,7 @@ export const threatFamilies = {
     ],
     entry:
       "How the supplier's access was used, and what was taken, is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.",
-    reviewed: false,
+    reviewed: true,
   },
 } as const satisfies Record<
   ThreatFamilyId,
@@ -103,6 +103,12 @@ const accessPredicates: readonly Claim['predicate'][] = ['access-to', 'connects-
 
 function facts(profile: Profile): Claim[] {
   return (profile.environment?.claims ?? []).filter((claim) => claim.status === 'fact');
+}
+function hasConflict(profile: Profile, subjectId: string, predicate: Claim['predicate']): boolean {
+  return !!profile.environment?.claims.some(
+    (other) =>
+      other.status === 'conflict' && other.subjectId === subjectId && other.predicate === predicate,
+  );
 }
 function entities(profile: Profile): Map<string, Entity> {
   return new Map(profile.environment?.entities.map((entity) => [entity.id, entity]));
@@ -183,30 +189,25 @@ export function monitoringFacts(profile: Profile, systemId: string): Claim[] {
 }
 
 // Suppliers with confirmed access to the system (ADR-054, data theft through a supplier).
-export function supplierAccess(profile: Profile, systemId: string): string[] {
+export function supplierAccess(profile: Profile, systemId: string, current = true): string[] {
   const known = entities(profile);
   return facts(profile)
     .filter(
       (claim) =>
         claim.predicate === 'access-to' &&
         claim.objectId === systemId &&
+        (!current || !hasConflict(profile, claim.subjectId, 'access-to')) &&
         known.get(claim.subjectId)?.kind === 'third-party',
     )
     .map((claim) => claim.subjectId);
 }
 
 export function paymentScopeLinks(profile: Profile, systemId: string, serviceId: string) {
-  const claims = profile.environment?.claims ?? [];
   const known = entities(profile);
   const confirmed = facts(profile).filter(
     (link) =>
       (link.predicate === 'payment-request-via' || link.predicate === 'authorises-payments-for') &&
-      !claims.some(
-        (other) =>
-          other.status === 'conflict' &&
-          other.subjectId === link.subjectId &&
-          other.predicate === link.predicate,
-      ),
+      !hasConflict(profile, link.subjectId, link.predicate),
   );
   return {
     channel: confirmed.filter(
@@ -261,9 +262,13 @@ export function familyTargetProblems(
       );
   }
   if (familyId === 'supplier-access-data-theft') {
-    if (!supplierAccess(profile, systemId).length)
+    const current = serviceId !== undefined;
+    if (current && hasConflict(profile, serviceId, 'depends-on'))
+      problems.push('Resolve the conflicting dependency for the affected business service.');
+    if (!supplierAccess(profile, systemId, current).length)
       problems.push('Confirm in the records a supplier with access to the affected system.');
     if (
+      (current && hasConflict(profile, systemId, 'uses-data')) ||
       !facts(profile).some(
         (claim) =>
           claim.predicate === 'uses-data' &&
@@ -309,14 +314,17 @@ export function assessFamily(
     .map((claim) => {
       const systemId = claim.objectId!;
       const nodes = pathwayNodes(profile, systemId, claim.subjectId);
+      const withAccess =
+        familyId === 'supplier-access-data-theft' ? supplierAccess(profile, systemId) : [];
+      const linked = suppliers
+        .filter((supplier) => supplierLinks(profile, supplier.id, nodes).length)
+        .map((supplier) => supplier.id);
       return {
         systemId,
         serviceId: claim.subjectId,
         name: `${known.get(claim.subjectId)!.name} relies on ${known.get(systemId)!.name}`,
-        supplierIds: suppliers
-          .filter((supplier) => supplierLinks(profile, supplier.id, nodes).length)
-          .map((supplier) => supplier.id)
-          .slice(0, 10),
+        // The capped list must include a supplier whose access makes this scenario eligible.
+        supplierIds: [...new Set([...withAccess, ...linked])].slice(0, 10),
       };
     })
     .filter((target) => target.supplierIds.length >= 2)

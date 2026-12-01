@@ -22,6 +22,9 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   // The controlled library states whether its family fits the confirmed profile (ADR-037).
   const family = page.getByLabel('Scenario fit', { exact: true });
   await expect(family).toContainText('Fits this profile');
+  await expect(family.getByText('Wording not yet reviewed')).toHaveCount(0);
+  await expect(family.getByRole('radio', { name: 'Use Fake payment request' })).toBeDisabled();
+  await expect(family.getByRole('radio', { name: /Use Unusual supplier access/ })).toBeDisabled();
   await expect(family).toContainText(
     'Systems and the services that need them: Engineering service relies on TE-FS01',
   );

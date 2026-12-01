@@ -6,7 +6,9 @@ A tabletop exercise (TTX) is a discussion about an incident. The facilitator sha
 
 ## Before you begin
 
-Use only the approved example documents, not company network diagrams, confidential plans, personal details or access codes. This prototype supports one technical exercise about files that cannot be opened and a possible ransomware incident. It has five main updates and three participant roles. There is no industry picker or playable operational exercise.
+Use only the approved example documents, not company network diagrams, confidential plans, personal details or access codes. Choose one scenario per exercise: suspected ransomware, a fake payment request, or unusual supplier access and a claim about copied data. Each needs a suitable confirmed profile. There are five main updates and three participant roles. There is no industry picker or playable operational exercise.
+
+Before choosing a scenario, ask **"What do you want to practise today?"** and, separately, **"Is there a Cyber Trust tier you are aiming for, or are you exploring?"** An SME can use the same incident to get familiar with its plan, practise stakeholder decisions, or review what to change and how it will check that change. These are facilitator questions, not app controls, a certification assessment or a requirement to declare the SME's current tier. See the [tier and evidence guide](research/cyber-trust-exercise-roles.md#choosing-an-exercise-goal-before-play).
 
 The **operator** starts the app, sets up the chosen organisation and supplies access codes. The **facilitator** checks the material, controls each release and reviews decisions. **Participants** represent their assigned functions: in the prepared example these are business leadership, engineering operations and internal IT. Nobody makes real calls or payments, sends notices, or changes a system during play.
 
