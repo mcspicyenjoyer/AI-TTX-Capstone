@@ -216,8 +216,8 @@ export class IntakeService {
     const prior = this.replay(actor, requestHash, input.commandId);
     if (prior) return prior;
     this.current(actor, id, input);
-    if (input.kind === 'network' && !['drawio', 'drawio-svg'].includes(input.format))
-      invalid('Network input must be editable draw.io XML.');
+    if (input.kind === 'network' && !['pdf', 'drawio', 'drawio-svg'].includes(input.format))
+      invalid('Network input must be a text-bearing diagram PDF or editable draw.io XML.');
     if (input.kind !== 'network' && ['drawio', 'drawio-svg'].includes(input.format))
       invalid('Classify diagram sources as network inputs.');
     if (this.busy)
@@ -229,6 +229,10 @@ export class IntakeService {
     this.busy = true;
     try {
       const parsed = await parseInWorker(input);
+      if (input.kind === 'network' && input.format === 'pdf')
+        parsed.warnings.push(
+          'Diagram labels are page-linked text. Check lines, boundaries and relationships against the drawing before recording them; text order does not establish connectivity.',
+        );
       const source: IntakeSource = {
         id: `source-${randomUUID()}`,
         title: input.title,
@@ -453,7 +457,7 @@ export class IntakeService {
         if (
           !draft.sources.some(
             (source) =>
-              source.kind === 'network' && ['drawio', 'drawio-svg'].includes(source.format),
+              source.kind === 'network' && ['pdf', 'drawio', 'drawio-svg'].includes(source.format),
           )
         )
           invalid('A supported network diagram is required before confirmation.');

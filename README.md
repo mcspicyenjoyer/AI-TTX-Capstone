@@ -5,7 +5,7 @@ This platform helps a small or medium-sized business practise decisions about a 
 | Your role | Start here |
 | --- | --- |
 | Taking part | Read the [participant instructions](docs/user-guide.md#participant-instructions). You need your own access code, not Docker or an AI account. |
-| Running the discussion | Follow the [facilitator walkthrough](docs/user-guide.md). The [Teralqen example](docs/organisation/example-sme-01/README.md) lists the four source files to use. |
+| Running the discussion | Follow the [facilitator walkthrough](docs/user-guide.md) using the SME02 network PDF and IRP. The [SME01 example](docs/organisation/example-sme-01/README.md) is retained for compatibility. |
 | Setting up the system | Follow [Setup](#setup). Confirm which exercise and data your group should use before handing out access codes. |
 | Writing or reviewing material | Use [Writing for exercise teams](docs/writing-for-exercise-teams.md) for interface text, scenarios, reports and instructions. |
 
@@ -67,7 +67,7 @@ docker compose exec app node dist/server/show-access.js
 
 Sign in as `facilitator` to review the synthetic profile, expand its source evidence, acknowledge uncertainties and confirm the exact revision. Open **Exercises**, review the starting arrangements, tick the acknowledgement and select **Confirm briefing and start**, then approve the inject's exact revision/recipients, then release it. Approval and release are separate actions. Pause/resume invalidates an unused approval; review and approve again after resuming.
 
-To prepare a new example, open **Organisation sources**. Import an editable, uncompressed draw.io diagram, or its editable SVG export. You can add a document with selectable text (DOCX or PDF), or a UTF-8 Markdown or text file. Keep the originals: the app does not archive them. Check each statement against its source. For example, a plan can set a four-hour recovery target without showing that anyone has met it. Confirm only the version you have checked. Its JSON export does not replace the existing exercise. For changes, create a new draft. See [source limits](docs/architecture.md#bounded-source-intake). AI is off by default.
+To prepare a new example, open **Organisation sources** and import a selectable-text network PDF and the current incident response plan. Keep the originals; the app stores source passages rather than the files. Check each statement against its source. A four-hour target does not show that anyone has met it. Confirm only the version you checked. See [source limits and compatible formats](docs/architecture.md#bounded-source-intake). AI is off by default.
 
 Use `participant` in an isolated browser profile for briefing, inbox and the team response form. `observer` is also an assigned participant: it receives no inject body in this fixture but can see/revise the team's latest agreed response. This is shared team discussion, not permission to read another role's evidence. `operational` opens only the development workspace. None of those three accounts may review the technical profile or private facilitator evidence.
 

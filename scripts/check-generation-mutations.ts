@@ -84,7 +84,9 @@ const mutations: Mutation[] = [
     name: 'preparation plan source exists and is a plan',
     file: content,
     test: 'preparation rejects invalid',
-    edit: removeRule('Preparation requires an existing continuity plan source'),
+    edit: removeRule(
+      'Preparation requires an existing incident response or continuity plan source',
+    ),
   },
   {
     name: 'preparation shared knowledge states',
@@ -269,16 +271,24 @@ const mutations: Mutation[] = [
     file: 'src/server/threat-library.ts',
     test: library,
     // Move the cap ahead of every eligibility filter (ADR-054 added the family filters).
-    edit: (source) =>
-      replaceOnce(
-        '    )\n    .slice(0, 30);\n  const referenceClaimIds',
-        '    );\n  const referenceClaimIds',
-      )(
-        replaceOnce(
-          '    .filter((target) => target.supplierIds.length >= 2)\n',
-          '    .slice(0, 30)\n    .filter((target) => target.supplierIds.length >= 2)\n',
-        )(source),
-      ),
+    edit: replaceOnce(
+      'const candidates = pathways\n',
+      'const candidates = pathways.slice(0, 30)\n',
+    ),
+  },
+  {
+    name: 'internal support is not an unresolved claim',
+    file: 'src/server/threat-library.ts',
+    testFile: familyTests,
+    test: 'direct internal support',
+    edit: replaceOnce("hasConflict(profile, systemId, 'supported-by')", 'false'),
+  },
+  {
+    name: 'internal operator is the cited system support role',
+    file: content,
+    testFile: familyTests,
+    test: 'direct internal support',
+    edit: replaceOnce('it.personIds.includes(link.objectId!)', 'true'),
   },
   {
     name: 'report clock uses the plan reference claim',

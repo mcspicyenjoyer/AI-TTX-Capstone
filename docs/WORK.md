@@ -1,5 +1,11 @@
 # Work and handover
 
+**Current baseline, 9 December 2026:** prepare the final technical demonstration from the **network diagram PDF and current incident response plan only**. SME02/ClassHub is the lead case; SME01 remains the supplier-led compatibility case. No workbook, BCP, guided answers or editable diagram are inputs to the new demonstration. Keep the supported continuity formats and existing cases; do not replace Form B with a tier assessment. The earlier same-day study below is a baseline, not the present generator status.
+
+The [ClassHub rehearsal and draft AAR evidence](evaluation/classhub-rehearsal-2026-12-09.md) records the intake rejection/manual review, subscription generation and image review, all eleven prepared entries, eight releases, five responses, three branch recommendations and the snapshot-bound AAR. Independent usefulness, scoring and endorsement remain open. [ADR-057](DECISIONS.md#adr-057---two-document-baseline-and-internal-support) documents the change.
+
+Verification: `npm run check` passed (302 deterministic tests and production build); all 39 Playwright cases passed on isolated loopback test ports, including the two-PDF upload. All 74 deliberate generation guard removals were detected. The earlier source-withholding experiment still passes. The signed-in extraction retest saved candidates without replacing the completed run. A read-only recompilation of the actual frozen SME01 package matched its complete stored SHA-256. No paid fallback, publication, real participant evaluation or accepted AAR.
+
 9 December 2026: tested the user's preferred Merlion Tampines case for a Tier 2-to-3 stakeholder rehearsal. The user confirmed the company and revised plan are entirely fictional and authored for this project. Copied the 12-page IRP v1.2 separately from the pre-existing three-page procedure. The network PDF and workbook already matched the requested source. Added the matching editable draw.io and a [company BCP](organisation/example-sme-02/business-continuity-plan.md); kept the existing README removal and all evaluation material outside the company pack.
 
 - [Minimum-input study](evaluation/merlion-minimum-inputs-2026-12-09.md): six source combinations, seven fixed reference questions. Drawing alone 1/7; IRP alone or with the drawing 5/7; each of two guided answers added one; both gave 7/7. These are source-backed answers, not model accuracy or human usefulness. A separate reviewed-RPO omission prompted the correct service question and restoring the cited target cleared it.
@@ -253,6 +259,16 @@ Current checkpoint: the 29 October threat-library slice (ADR-037) replaces the g
 Read this file for current status and the next bounded task. Dated handovers through `5513d76` are preserved in the [historical work log](history/WORK-2026-10-05.md); do not reread that archive on every coding run. Requirements remain in [PROJECT](PROJECT.md), design in [architecture](architecture.md), and choices in [DECISIONS](DECISIONS.md).
 
 ## Next milestones
+
+| Remaining work | Finish without an independent reviewer | Leave for independent review |
+| --- | --- | --- |
+| Input sufficiency and traceability | Fix the two source editions. For every objective record the minimum fact, page, acceptable unknown and stop condition. Include the extraction failure and what manual correction cost; do not count the workbook as a success. | Blind comparison of source interpretations and which gaps actually limit usefulness. |
+| Exercise and scoring | Freeze the 11-entry matrix (role, evidence/assumption, question, criterion, alternative trigger). Attach the tested eight-release route, the unplayed alternatives and an AI-unavailable fallback. Use the existing [worksheet](evaluation/merlion-review-worksheet.md) to rate the authored output separately from team decisions. | Independent ratings of realism, branch agreement and usefulness; keep reviewer, signature and score blank. |
+| AAR and submission | Check every finding against the fixed discussion record, separate missing evidence from inadequate actions, and keep recommendations unassigned until an owner accepts them. Index each Form B deliverable to an artefact, version and check. Finish handover, capstone report, slides and timed two-PDF demo. | External prioritisation, SME feedback and assessor acceptance; request a later review or a supervisor-agreed alternative if timing prevents it. |
+
+### Historical milestones
+
+The dated plan below explains earlier work; it is not a second current checklist.
 
 | Order | Milestone | Exit evidence |
 | --- | --- | --- |

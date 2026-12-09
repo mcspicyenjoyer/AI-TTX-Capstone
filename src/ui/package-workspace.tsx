@@ -468,7 +468,7 @@ export function PackageWorkspace({
                 .facilitatorSupplierIds!.map(
                   (id) => entities.find((entity) => entity.id === id)?.name,
                 )
-                .join('; ')}
+                .join('; ') || 'None. Internal IT supports the affected system.'}
             </p>
           </section>
           {view.pathway && (
@@ -539,7 +539,7 @@ export function PackageWorkspace({
                   >
                     <option value="">Select a confirmed source</option>
                     {context?.profile?.sources
-                      .filter((source) => ['bcp', 'drp'].includes(source.kind))
+                      .filter((source) => ['irp', 'bcp', 'drp'].includes(source.kind))
                       .map((source) => (
                         <option key={source.id} value={source.id}>
                           {sourceTitle(source.title)} / {source.version}

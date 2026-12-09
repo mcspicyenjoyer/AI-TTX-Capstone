@@ -13,6 +13,7 @@ export const SourceSchema = Type.Object(
     version: boundedText(30),
     kind: Type.Union([
       Type.Literal('network'),
+      Type.Literal('irp'),
       Type.Literal('bcp'),
       Type.Literal('drp'),
       Type.Literal('bia'),

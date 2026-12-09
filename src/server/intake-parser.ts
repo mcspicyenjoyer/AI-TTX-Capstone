@@ -10,6 +10,9 @@ export async function parseInWorker(
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL(`./intake-parser-worker${extension}`, import.meta.url), {
       workerData: { format: input.format, content: input.content },
+      // Node 24 can load this worker natively. Do not spend its bounded heap loading the
+      // parent's development transpiler (especially when PDF.js starts its text reader).
+      execArgv: [],
       resourceLimits: { maxOldGenerationSizeMb: 128, stackSizeMb: 4 },
     });
     let settled = false;

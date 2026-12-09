@@ -1,6 +1,6 @@
 import { test, expect, login, fits } from './exercise-fixture.js';
 import type { Page } from '@playwright/test';
-import { diagram, docxBase64 } from '../intake-fixtures.js';
+import { diagram, docxBase64, pdfFixture } from '../intake-fixtures.js';
 import type { IntakeView } from '../../src/contracts/intake.js';
 
 async function createDraft(page: Page) {
@@ -37,6 +37,27 @@ async function upload(page: Page, kind: string, name: string, buffer: Buffer) {
   return response.json() as Promise<IntakeView>;
 }
 
+test('the standard two PDFs import as distinct documents without inferred links', async ({
+  page,
+}) => {
+  await createDraft(page);
+  const network = await upload(page, 'network', 'Network.pdf', pdfFixture('Records server'));
+  expect(network.draft.claims).toEqual([]);
+  const both = await upload(
+    page,
+    'irp',
+    'Response.pdf',
+    pdfFixture('The duty manager approves reopening.'),
+  );
+  expect(both.draft.sources.map((s) => [s.kind, s.format])).toEqual([
+    ['network', 'pdf'],
+    ['irp', 'pdf'],
+  ]);
+  await expect(
+    page.locator('.intake-source-row').filter({ hasText: 'Response.pdf' }),
+  ).toContainText('Incident response plan');
+});
+
 test('network and DOCX evidence become a reviewed typed snapshot, export and survive reload on desktop and mobile', async ({
   page,
 }, info) => {
@@ -45,6 +66,7 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
   await expect(page.getByLabel('Source type', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Document type', { exact: true }).locator('option')).toHaveText([
     'Network diagram',
+    'Incident response plan',
     'Business continuity plan',
     'Business impact analysis',
     'Disaster recovery plan',

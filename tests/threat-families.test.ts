@@ -53,6 +53,7 @@ import {
   generationProfile,
   generationTarget,
   paymentPlan,
+  withFollowUps,
 } from './generation-fixture.js';
 import { prepareInterpretationRun } from './interpretation-fixture.js';
 import { fakeAar } from './aar-fixture.js';
@@ -98,6 +99,94 @@ function draft(plan: GeneratedPlan, plain = true): PackageDraft {
     outputTokens: null,
   };
 }
+
+test('direct internal support permits elapsed-time ransomware, not missing, disputed or unrelated support', () => {
+  const profile = structuredClone(generationProfile),
+    plan = withFollowUps(),
+    env = profile.environment!;
+  profile.organisationName = 'North Archive';
+  env.entities.find((e) => e.id === 'fs')!.name = 'Catalogue';
+  env.entities.find((e) => e.id === 'service')!.name = 'Reading room';
+  const link = env.claims.find((c) => c.id === 'fs-support')!;
+  link.objectId = 'imran';
+  env.claims.find((c) => c.id === 'reference')!.value = 'No incident date is supplied.';
+  const it = plan.roles.find((r) => r.roleId === 'internal-it')!;
+  plan.facilitatorSupplierIds = [];
+  plan.scenario.referenceClaimId = null;
+  it.briefingEvidence = [{ claimId: link.id, status: 'fact' }];
+  for (const item of [...plan.positions, ...plan.followUps!])
+    item.facilitatorNotes = item.facilitatorNotes.filter((n) => n !== 'suppliers-by-facilitator');
+  const check = () => validateGeneratedPlan(plan, profile, generationTarget);
+  const fit = () => assessFamily(profile);
+  assert.equal(fit().applicable, true);
+  assert.deepEqual(fit().targets[0]?.internalSupportRoleIds, ['imran']);
+  check();
+  const pkg = compileGeneratedPackage({ ...draft(plan), target: generationTarget }, profile);
+  assert.match(pkg.briefing.common, /elapsed minutes.*No calendar start/);
+  assert.equal(pkg.roles.find((r) => r.id === 'engineering-projects')?.name, 'Service operations');
+  assert.match(pkg.injects[3]!.roleBodies![0]!.body, /The team wants/);
+  const reject = (run: () => void, undo: () => void) => {
+    run();
+    assert.equal(fit().applicable, false);
+    assert.throws(check);
+    undo();
+  };
+  reject(
+    () => {
+      link.status = 'proposal';
+    },
+    () => {
+      link.status = 'fact';
+    },
+  );
+  reject(
+    () => {
+      link.subjectId = 'vpn';
+    },
+    () => {
+      link.subjectId = 'fs';
+    },
+  );
+  for (const disputed of [link, env.claims.find((c) => c.id === 'dependency')!]) {
+    reject(
+      () => {
+        env.claims.push({
+          ...disputed,
+          id: 'unresolved',
+          status: 'conflict',
+          objectId: null,
+          value: null,
+        });
+      },
+      () => {
+        env.claims.pop();
+      },
+    );
+  }
+  for (const wrong of ['ethan', 'soc']) {
+    link.objectId = wrong;
+    assert.throws(check);
+  }
+  link.objectId = 'imran';
+  it.briefingEvidence = [{ claimId: 'dependency', status: 'fact' }];
+  assert.throws(check, /cite/);
+  it.briefingEvidence = [{ claimId: link.id, status: 'fact' }];
+  plan.positions[0]!.facilitatorNotes.push('suppliers-by-facilitator');
+  assert.throws(check, /assign suppliers/);
+  plan.positions[0]!.facilitatorNotes.pop();
+  plan.facilitatorSupplierIds = ['msp'];
+  assert.throws(check);
+  for (const other of [paymentPlan(), dataTheftPlan()]) {
+    other.facilitatorSupplierIds = [];
+    assert.throws(() => valid(other), /Internal support/);
+  }
+  const external = generationPlan();
+  external.scenario.referenceClaimId = null;
+  assert.throws(
+    () => validateGeneratedPlan(external, generationProfile, generationTarget),
+    /reference-time/,
+  );
+});
 
 test('each family applies only where the confirmed profile has the structure it needs', () => {
   const families = assessFamilies(familiesProfile);

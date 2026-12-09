@@ -2,6 +2,12 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-057 - Two-document baseline and internal support
+
+9 December 2026. The final technical demonstration starts with the SME's network PDF and current IRP. PDF is the exchange copy: staff can read the same page the reviewer cites without an editor. Keep existing editable diagrams for maintenance and regression. PDF text order is not a graph, and a scanned page is not a supported substitute. Additional continuity documents and guided questions remain supported Form B capabilities, not a requirement to manufacture extra company records.
+
+Judge applicability by the affected service, not company size, tier or name. For the internally managed ransomware case, require an undisputed dependency and a directly evidenced internal support role assigned to the IT seat. With no calendar start, deliver elapsed-minute updates and keep calendar time unknown. Do not cast unrelated hosting or billing suppliers as IT responders. The original two-supplier, dated route and other families retain their rules. A broad supplier waiver, treating a job title as sufficient evidence, or inventing a time would produce plausible but unsupported packages. This uses the existing worker, profile and release contracts; no new dependency, OCR or general topology extractor.
+
 ## ADR-056 - Evidence-based branches and stakeholder coverage
 
 1 December 2026: after the [playtest](evaluation/branching-playtest-2026-12-01.md), the user requested corrections and authoritative Cyber Trust stakeholder wording. Keep the 11-entry package and separate release approval. In new drafts, bind the branch wording to its version, preserve the five-event evidence order, and use consequences consistent with every response a trigger admits. A hold can be a decision; omissions do not prove what people did. The facilitator can inspect the actual alternatives while the parent is still open for clarification. Previously reviewed wording and frozen packages are not rewritten.

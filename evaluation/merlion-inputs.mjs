@@ -59,7 +59,26 @@ try {
     });
     return view.draft.sources.at(-1);
   };
-  await assert.rejects(upload('Viewing copy', 'network', 'pdf', diagramPdf), /editable draw.io/);
+  // Separate current-format acceptance check; the six historical comparisons below
+  // retain their original input sets and deliberately omit the system support link.
+  const pdfCase = intake.create(actor, {
+    commandId: randomUUID(),
+    organisationName: 'PDF intake comparison',
+    synthetic: true,
+  });
+  const pdfView = await intake.upload(actor, pdfCase.draft.id, {
+    commandId: randomUUID(),
+    expectedHash: pdfCase.contentHash,
+    expectedRevision: pdfCase.draft.revision,
+    synthetic: true,
+    title: 'Network PDF',
+    version: '1',
+    kind: 'network',
+    format: 'pdf',
+    content: diagramPdf,
+  });
+  assert.equal(pdfView.draft.sources[0].units[0].locator, 'page 1; text segment 1');
+  assert.deepEqual(pdfView.draft.claims, []);
   const net = await upload('Tampines network', 'network', 'drawio', xml);
   assert.equal(net.units.filter((u) => u.kind === 'node').length, 24);
   assert.equal(net.units.filter((u) => u.kind === 'edge').length, 14);
@@ -242,7 +261,7 @@ try {
   console.log(
     '24 diagram nodes; 14 links; 12 IRP pages; ' +
       bcp.units.length +
-      ' BCP text lines. ClassHub request refused, no draft.',
+      ' BCP text lines. Negative control: without the direct internal support fact, ClassHub is refused; no draft.',
   );
 } finally {
   store.close();

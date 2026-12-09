@@ -139,11 +139,14 @@ Implemented subset under ADR-029: [intake contracts](../src/contracts/intake.ts)
 
 | Input | Extraction and limits |
 | --- | --- |
+| Network PDF and current IRP (default pair) | Import separately as `network` and `irp`. Both use the bounded PDF text reader. A labelled drawing yields page/segment evidence, not nodes or edges inferred from text order. Review any relationship against the original drawing or an explicit IRP passage. The IRP can be selected as the plan being exercised. |
 | Editable draw.io XML | Up to 10 uncompressed pages, directly or in editable SVG; labels/tooltips and explicit endpoints. Reject compressed pages, ordinary SVG, custom DTD/entities. Strip the fixed SVG declaration without resolving it; never render scripts or follow links. |
 | DOCX | Main-body paragraphs/table rows, including those inside content controls (w:sdt) and custom XML. Other body content that contains text fails explicitly. ZIP max 500 entries / 32 MiB declared total; main XML max 4 MiB actual bytes. Reject encryption, macros and unresolved tracked/alternative content. No header/footer/comment/image/linked-resource interpretation. Tables require visual human review. |
 | Text-based PDF | Page/segment-linked selectable text, max 30 pages. No image-only OCR, visual table reconstruction, actions, attachments or annotations. Missing text fails explicitly. |
 | UTF-8 text / Markdown | Original byte hash and nonblank line locators; no Markdown rendering, link following or instruction execution. Same file/unit/text bounds; reject invalid UTF-8 and binary control characters. |
 | Guided evidence | Attributed statements, max 20,000 characters. |
+
+The ransomware generator accepts either the existing two-supplier pathway with a confirmed calendar reference, or an undisputed service-to-system dependency with a confirmed `system supported-by role` fact for that exact system. On the internal route, the IT seat represents and cites that role, supplier casting is empty and the operations seat represents service operations. A null calendar reference uses relative minutes in delivery and reporting; never substitute upload, approval or host time. Payment and supplier-access gates are unchanged. No organisation name, sector or tier selects the route.
 
 Files: 4 MiB each. Parsed sources: 400 passages, 150,000 text characters, 4,000 per passage. Drafts: 10 sources, 150 entities, 300 claims, 200 saved revisions, 1.5 million serialized characters; 20 drafts per reviewer. One parser/provider operation at a time per application. Parser threads have a ten-second deadline, 128 MiB V8 old-generation and 4 MiB stack bounds. These are resource bounds, **not an OS sandbox or total-memory guarantee**; workers share the container identity. Harden isolation before accepting arbitrary real documents or connecting agent tools.
 

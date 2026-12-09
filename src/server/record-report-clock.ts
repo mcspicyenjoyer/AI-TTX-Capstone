@@ -12,9 +12,10 @@ const bodies = (release: ReleasedText) =>
 // rendered evidence line in a release; its time comes from the claim value, never other text.
 export function planClockReference(
   profile: Profile,
-  claimId: string,
+  claimId: string | null,
   plain = false,
 ): ClockReference | null {
+  if (claimId === null) return null;
   const claim = profile.environment?.claims.find((item) => item.id === claimId);
   if (!claim || !isReferenceTime(claim)) return null;
   const time = parseReferenceTime(String(claim.value));

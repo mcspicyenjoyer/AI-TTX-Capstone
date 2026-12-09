@@ -90,6 +90,63 @@ test('native draw.io extraction retains exact cell locators, metadata and explic
   assert.equal(parsed.units[2]!.to, 'network:cloud_b');
   assert.equal(parsed.units[0]!.locator, 'page network; cell server_a');
 });
+test('a network PDF and IRP can confirm a page-cited profile without inventing diagram edges', async (t) => {
+  const { service } = setup(t);
+  let v = create(service);
+  const add = (kind: 'network' | 'irp', text: string) =>
+    service.upload(actor, v.draft.id, {
+      ...command(v),
+      kind,
+      format: 'pdf',
+      title: kind,
+      version: '1',
+      synthetic: true,
+      content: pdfFixture(text).toString('base64'),
+    });
+  await assert.rejects(add('network', ''), /text|image/i);
+  v = await add('network', 'North office server');
+  const diagram = v.draft.sources[0]!;
+  assert.match(diagram.warnings.join(' '), /text order does not establish connectivity/);
+  assert.deepEqual(v.draft.entities, []);
+  assert.deepEqual(v.draft.claims, []);
+  v = await add('irp', 'The duty officer supports the north office server.');
+  const evidence = [
+    { sourceId: diagram.id, locator: diagram.units[0]!.locator, excerpt: 'North office server' },
+  ];
+  v = service.review(actor, v.draft.id, {
+    ...command(v),
+    organisationName: v.draft.organisationName,
+    entities: [
+      { id: 'north', kind: 'system', name: 'North office server', review: 'accepted', evidence },
+    ],
+    claims: [
+      {
+        id: 'label',
+        subjectId: 'north',
+        predicate: 'description',
+        objectId: null,
+        value: 'North office server',
+        status: 'fact',
+        review: 'accepted',
+        explanation: 'Named on the diagram.',
+        evidence,
+      },
+    ],
+    rationale: 'Source labels reviewed; no topology asserted.',
+  });
+  const result = service.confirm(actor, v.draft.id, {
+    ...command(v),
+    acknowledgeUncertainties: true,
+  });
+  assert.deepEqual(
+    result.profile.profile.sources.map((s) => s.kind),
+    ['network', 'irp'],
+  );
+  assert.equal(
+    result.profile.profile.environment!.claims[0]!.evidence[0]!.locator,
+    'page 1; text segment 1',
+  );
+});
 test('editable SVG uses embedded XML, never rendered script text or hidden executable content', async () => {
   const escaped = diagram
     .replaceAll('&', '&amp;')

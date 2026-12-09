@@ -68,6 +68,9 @@ export const FamilyAssessmentSchema = Type.Object(
           serviceId: IdSchema,
           name: text(330),
           supplierIds: Type.Array(IdSchema, { maxItems: 10 }),
+          internalSupportRoleIds: Type.Optional(
+            Type.Array(IdSchema, { minItems: 1, maxItems: 10 }),
+          ),
         },
         strict,
       ),

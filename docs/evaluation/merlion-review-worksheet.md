@@ -2,6 +2,8 @@
 
 **Status: prepared, not completed.** Use this outside the company input folder. Do not upload it to the generator, show it to exercise participants, or enter author judgements in the independent-review fields. Copy the blank sections for a specific run. Use role codes rather than personal details in school-facing evidence.
 
+The [completed author rehearsal](classhub-rehearsal-2026-12-09.md) supplies the input editions, package matrix, one played route and draft AAR. Use only the network PDF and the IRP as company inputs. This worksheet, the AAR, the earlier BCP and the preparation workbook are not generator inputs. Independent fields below remain blank.
+
 ## What can be finished before a reviewer is available?
 
 | Form B output | Evidence the author can finish now | Evidence that must stay pending |

@@ -1,5 +1,7 @@
 # Merlion: minimum inputs for a useful ClassHub exercise
 
+**Historical baseline.** The PDF refusal and generation block described below were observed before ADR-057. The [subsequent two-PDF rehearsal](classhub-rehearsal-2026-12-09.md) exercised the corrected path. The original withheld-input results are preserved, not reclassified as output accuracy.
+
 **Decision, 9 December 2026:** use Merlion Education's Tampines centre as the candidate assessment case. The sources support a technical tabletop on loss of ClassHub, keeping attendance and collection safe, and deciding when to reopen. They do **not** currently produce a runnable package in the capstone generator. These are different tests. Merlion is an authored company case; its operational documents are written in the company's voice. No reviewer, centre staff or live AI took part in this check.
 
 ## What is the minimum?

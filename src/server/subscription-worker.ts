@@ -20,7 +20,7 @@ import { readStored } from './validation.js';
 import { Type } from '@sinclair/typebox';
 import { IdSchema } from '../contracts/profile.js';
 import { GeneratedPlanOutputSchema, GenerationJobSchema } from '../contracts/generation.js';
-import { generationPrompt, generationPromptVersions } from './generation-content.js';
+import { generationPrompt, generationPromptVersionFor } from './generation-content.js';
 import {
   InterpretationJobSchema,
   InterpretationFamilyFollowUpOutputSchema,
@@ -261,9 +261,7 @@ try {
               : 'input' in job
                 ? job.promptVersion
                 : 'profile' in job
-                  ? generationPromptVersions[
-                      job.familyId ?? 'suspected-ransomware-file-unavailability'
-                    ]
+                  ? generationPromptVersionFor(job.profile, job.familyId)
                   : PROMPT_VERSION,
           at: new Date().toISOString(),
           elapsedMs: Date.now() - started,

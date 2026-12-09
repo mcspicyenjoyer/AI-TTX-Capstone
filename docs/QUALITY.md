@@ -2,6 +2,8 @@
 
 Status: acceptance plan; [WORK](WORK.md) records executed results. The five-position workflow, reviewed follow-ups, facilitator control and snapshot-bound AAR have software checks. Independent human branch agreement, AAR acceptance and SME usefulness still require evidence.
 
+**Current acceptance case:** use only the versioned network PDF and IRP for SME02. Check page-linked intake, internal support on the exact system, decision authority, five source-answerable reference questions, and two unanswered ones. Negative controls remove or dispute direct support, substitute an unrelated support role, or remove the clock from the supplier-led route. Compare SME01's stored package hash; distinguish exact compatibility from a second live playthrough. The [ClassHub rehearsal](evaluation/classhub-rehearsal-2026-12-09.md) and [review worksheet](evaluation/merlion-review-worksheet.md) separate the author's measurable results from ratings a reviewer has not provided.
+
 After approval of the payment and supplier wordings, verify **approval and fit separately**: an otherwise eligible family can reach package review, but an unsuitable or disputed confirmed profile must still be refused, with no job queued. The supplier scenario needs undisputed supplier access and recorded data on the affected system; support of the business alone is insufficient. For [Merlion Tampines](evaluation/merlion-minimum-inputs-2026-12-09.md), compare what decision the sources support as inputs are withheld. Use the [review worksheet](evaluation/merlion-review-worksheet.md) to separate source coverage, actual generated output, observed stakeholder rehearsal and later independent judgement. A tier target is not an evaluation result.
 
 ## Form B acceptance sequence

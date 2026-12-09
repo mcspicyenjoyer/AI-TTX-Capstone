@@ -4,6 +4,8 @@ Reconciled on 5 October 2026 with the laptop's 29 September source review and th
 
 ## Source and authorised interpretation
 
+- 9 December 2026: the user's standard input pack is the network PDF and current IRP. Demonstrate Objective 4 with that pair; retain separate compatibility tests for the text-based BCP/BIA/DRP and missing-information capabilities. The user changed the demonstration pack, not Form B's assessment requirements. SME02 is the current technical case; SME01 is a regression case.
+
 - Source: `references/GPT_ICT4011_Form_B_AI_Assisted_TTX.docx` in the primary checkout, supplied locally in the ignored references folder. Source title: *AI-Assisted Technical TTX-in-a-Box*. The neutral product name remains TTX Platform.
 - SHA-256 of the reviewed source: `df83c3f0d4f5daeca5b3eb72e778f75627a94aecbee839be92b1972416a462ea`.
 - Reviewed the complete ordered body/table text, including Project Overview, all twelve Project Objectives, Industry Relevancy, Project Scope, all deliverables and training/review expectations. No tracked changes were present. The source was not edited; personal/contact details and administrative comments are not reproduced here.

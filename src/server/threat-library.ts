@@ -29,8 +29,8 @@ export const threatFamilies = {
     ],
     rules: [
       'The records must show which part of the business relies on the affected system.',
-      shared.start,
-      shared.suppliers,
+      'Use a confirmed starting date and time for supplier-led exercises. Internally supported systems may use elapsed time from the first report.',
+      'Confirm two linked suppliers or the internal role directly responsible for supporting the affected system.',
       shared.people,
       'Only use the note about a missing security alert where monitoring of that system is not confirmed.',
       'Knowing who has access does not tell us how the incident started. Possible explanations stay with the facilitator.',
@@ -182,6 +182,26 @@ export function supplierLinks(profile: Profile, supplierId: string, nodes: Set<s
   );
 }
 
+export function internalSupportLinks(
+  profile: Profile,
+  systemId: string,
+  serviceId: string,
+): Claim[] {
+  if (
+    hasConflict(profile, systemId, 'supported-by') ||
+    hasConflict(profile, serviceId, 'depends-on')
+  )
+    return [];
+  const known = entities(profile);
+  return facts(profile).filter(
+    (c) =>
+      c.subjectId === systemId &&
+      c.predicate === 'supported-by' &&
+      c.objectId !== null &&
+      known.get(c.objectId)?.kind === 'role',
+  );
+}
+
 export function monitoringFacts(profile: Profile, systemId: string): Claim[] {
   return facts(profile).filter(
     (claim) => claim.predicate === 'monitored-by' && claim.subjectId === systemId,
@@ -310,7 +330,7 @@ export function assessFamily(
       kind(claim.objectId, 'system'),
   );
   // Eligibility is decided over every pathway; only the reported list is capped.
-  const targets = pathways
+  const candidates = pathways
     .map((claim) => {
       const systemId = claim.objectId!;
       const nodes = pathwayNodes(profile, systemId, claim.subjectId);
@@ -319,55 +339,58 @@ export function assessFamily(
       const linked = suppliers
         .filter((supplier) => supplierLinks(profile, supplier.id, nodes).length)
         .map((supplier) => supplier.id);
+      const internalRoles =
+        familyId === ransomwareFamily.id
+          ? [
+              ...new Set(
+                internalSupportLinks(profile, systemId, claim.subjectId).map((c) => c.objectId!),
+              ),
+            ]
+          : [];
       return {
         systemId,
         serviceId: claim.subjectId,
         name: `${known.get(claim.subjectId)!.name} relies on ${known.get(systemId)!.name}`,
         // The capped list must include a supplier whose access makes this scenario eligible.
         supplierIds: [...new Set([...withAccess, ...linked])].slice(0, 10),
+        ...(internalRoles.length ? { internalSupportRoleIds: internalRoles.slice(0, 10) } : {}),
       };
     })
-    .filter((target) => target.supplierIds.length >= 2)
+    .filter((target) => target.supplierIds.length >= 2 || target.internalSupportRoleIds?.length);
+  const referenceClaimIds = (profile.environment?.claims ?? [])
+    .filter(isReferenceTime)
+    .map((claim) => claim.id)
+    .slice(0, 20);
+  const eligible = candidates
     .filter((target) => !familyTargetProblem(profile, familyId, target.systemId, target.serviceId))
     .filter(
       (target) =>
         familyId !== 'supplier-access-data-theft' ||
         supplierAccess(profile, target.systemId).some((id) => target.supplierIds.includes(id)),
-    )
+    );
+  const targets = eligible
+    .filter((t) => referenceClaimIds.length || t.internalSupportRoleIds?.length)
     .slice(0, 30);
-  const referenceClaimIds = (profile.environment?.claims ?? [])
-    .filter(isReferenceTime)
-    .map((claim) => claim.id)
-    .slice(0, 20);
   const people = [...known.values()].filter((entity) => entity.kind === 'role').length;
   const unmet: string[] = [];
-  const linked = pathways.filter(
-    (claim) =>
-      suppliers.filter(
-        (supplier) =>
-          supplierLinks(
-            profile,
-            supplier.id,
-            pathwayNodes(profile, claim.objectId!, claim.subjectId),
-          ).length,
-      ).length >= 2,
-  );
   if (!pathways.length) unmet.push('Confirm which business service relies on the affected system.');
-  else if (!linked.length)
+  else if (!candidates.length)
     unmet.push(
-      'Identify two suppliers that support, monitor or can access the systems involved, and confirm this in the records.',
+      familyId === ransomwareFamily.id
+        ? 'Confirm the internal role directly supporting the affected system, or identify two suppliers linked to the systems involved.'
+        : 'Identify two suppliers that support, monitor or can access the systems involved, and confirm this in the records.',
     );
-  else if (!targets.length) {
+  else if (!eligible.length) {
     // Report what is missing on the pathway that comes closest to fitting.
-    const closest = linked
-      .map((claim) => familyTargetProblems(profile, familyId, claim.objectId!, claim.subjectId))
+    const closest = candidates
+      .map((t) => familyTargetProblems(profile, familyId, t.systemId, t.serviceId))
       .sort((a, b) => a.length - b.length)[0]!;
     unmet.push(
       closest[0] ??
         'One of the two suppliers linked to the affected system must be the one with access.',
     );
   }
-  if (!referenceClaimIds.length)
+  if (!referenceClaimIds.length && !eligible.some((t) => t.internalSupportRoleIds?.length))
     unmet.push(
       'Record a confirmed starting date and time with its time zone (for example, 09:00 +08:00).',
     );

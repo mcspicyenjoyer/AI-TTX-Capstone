@@ -36,7 +36,7 @@ test('objective-coverage labels cover singular, range and missing coverage witho
   );
   assert(
     display.includes(
-      'Updates 2-3 (keeping essential work going): check whether the team can check which people, systems and services are needed or tell a recovery target from a supplier estimate.',
+      'Updates 2-3 (keeping essential work going): check whether the team can check which people, systems and services are needed or distinguish a recovery target from an estimate.',
     ),
   );
   assert(display.includes('No update checks whether the team can find out what is affected.'));
@@ -54,10 +54,11 @@ test('objective-coverage labels cover singular, range and missing coverage witho
 });
 
 test('document types share display labels while preserving stored kind values', () => {
-  const kinds = ['network', 'bcp', 'bia', 'drp', 'setup'] as const;
+  const kinds = ['network', 'irp', 'bcp', 'bia', 'drp', 'setup'] as const;
   const original = JSON.stringify(kinds);
   assert.deepEqual(kinds.map(documentTypeLabel), [
     'Network diagram',
+    'Incident response plan',
     'Business continuity plan',
     'Business impact analysis',
     'Disaster recovery plan',

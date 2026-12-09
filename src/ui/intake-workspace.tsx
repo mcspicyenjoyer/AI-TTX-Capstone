@@ -555,11 +555,13 @@ export function IntakeWorkspace({
                               setSourceKind(event.target.value as UploadSource['kind'])
                             }
                           >
-                            {(['network', 'bcp', 'bia', 'drp', 'setup'] as const).map((kind) => (
-                              <option key={kind} value={kind}>
-                                {documentTypeLabel(kind)}
-                              </option>
-                            ))}
+                            {(['network', 'irp', 'bcp', 'bia', 'drp', 'setup'] as const).map(
+                              (kind) => (
+                                <option key={kind} value={kind}>
+                                  {documentTypeLabel(kind)}
+                                </option>
+                              ),
+                            )}
                           </select>
                         </label>
                       </div>

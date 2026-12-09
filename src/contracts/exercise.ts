@@ -75,7 +75,12 @@ export const PackageSchema = Type.Object(
     objectives: Type.Optional(Type.Array(text(700), { minItems: 3, maxItems: 3 })),
     scenario: Type.Optional(text(3000)),
     sourceReviewHash: Type.Optional(hash),
-    facilitatorSupplierIds: Type.Optional(Type.Array(IdSchema, { minItems: 2, maxItems: 2 })),
+    facilitatorSupplierIds: Type.Optional(
+      Type.Union([
+        Type.Array(IdSchema, { maxItems: 0 }),
+        Type.Array(IdSchema, { minItems: 2, maxItems: 2 }),
+      ]),
+    ),
     briefing: Type.Object(
       {
         revisionId: IdSchema,

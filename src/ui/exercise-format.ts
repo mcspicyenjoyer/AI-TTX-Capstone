@@ -5,6 +5,7 @@ import type { ProfileView } from '../contracts/profile.js';
 type DocumentType = ProfileView['profile']['sources'][number]['kind'];
 const documentTypeLabels: Record<DocumentType, string> = {
   network: 'Network diagram',
+  irp: 'Incident response plan',
   bcp: 'Business continuity plan',
   bia: 'Business impact analysis',
   drp: 'Disaster recovery plan',
@@ -56,9 +57,9 @@ const actionLabels: Record<string, string> = {
   'select-minimum-working-set': 'Choose the files and tools needed to keep working',
   'check-dependencies': 'Check which people, systems and services are needed',
   'assess-deadline': 'Check which deadlines are at risk',
-  'distinguish-target-and-estimate': 'Tell a recovery target from a supplier estimate',
+  'distinguish-target-and-estimate': 'Distinguish a recovery target from an estimate',
   'verify-recovery-source': 'Check that the backup or other copy can be used',
-  'validate-engineering-integrity': 'Check that the drawings and calculations are correct',
+  'validate-engineering-integrity': 'Check that the recovered work is fit to use',
   'obtain-restoration-authority': 'Get permission to bring the service back',
   'record-owner-and-review-time': 'Record who is responsible and when to check again',
 };
