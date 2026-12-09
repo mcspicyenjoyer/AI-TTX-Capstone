@@ -33,6 +33,8 @@ Requirement IDs refer to [PROJECT's requirements](PROJECT.md#requirements); work
 
 ## Deliverable coverage
 
+9 December 2026: the preferred assessment case is Merlion, not a second required SME. The [source-withholding check](evaluation/merlion-minimum-inputs-2026-12-09.md) supports FB-03/04/11; six tested input combinations establish coverage of seven case-specific reference questions, not AI accuracy or end-user usefulness. No Merlion package was generated. The [pre-review evidence matrix](evaluation/merlion-review-worksheet.md) separates author work from results still requiring people.
+
 The source's Project Outputs and Deliverables table defines the following outputs. This table assigns them to work items without treating a document describing a feature as its implementation.
 
 | Form B deliverable | Work and remaining evidence |

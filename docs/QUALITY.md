@@ -2,7 +2,7 @@
 
 Status: acceptance plan; [WORK](WORK.md) records executed results. The five-position workflow, reviewed follow-ups, facilitator control and snapshot-bound AAR have software checks. Independent human branch agreement, AAR acceptance and SME usefulness still require evidence.
 
-After approval of the payment and supplier wordings, verify **approval and fit separately**: an otherwise eligible family can reach package review, but an unsuitable or disputed confirmed profile must still be refused, with no job queued. The supplier scenario needs undisputed supplier access and recorded data on the affected system; support of the business alone is insufficient. When evaluating [Merlion Tampines](organisation/example-sme-02/README.md), report familiarity, observed stakeholder rehearsal and applied improvement review separately. A tier target is not an evaluation result.
+After approval of the payment and supplier wordings, verify **approval and fit separately**: an otherwise eligible family can reach package review, but an unsuitable or disputed confirmed profile must still be refused, with no job queued. The supplier scenario needs undisputed supplier access and recorded data on the affected system; support of the business alone is insufficient. For [Merlion Tampines](evaluation/merlion-minimum-inputs-2026-12-09.md), compare what decision the sources support as inputs are withheld. Use the [review worksheet](evaluation/merlion-review-worksheet.md) to separate source coverage, actual generated output, observed stakeholder rehearsal and later independent judgement. A tier target is not an evaluation result.
 
 ## Form B acceptance sequence
 

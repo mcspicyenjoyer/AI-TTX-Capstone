@@ -4,7 +4,7 @@
 
 ## What was sent
 
-The facilitator condensed the [Tampines source pack](../organisation/example-sme-02/README.md) into the following test input. These are four evaluator paraphrases, not four verbatim passages from the original files. The only uploaded source in this isolated intake was the 585-byte digest (paragraphs separated by one blank line; SHA-256 `213e1884e68020b6f314093e4d8fa78f6bab4a57f5b18fbfc93288bc5ff13a44`). No original upload, participant record, real contact detail, credential or saved demo was transmitted.
+The facilitator condensed the [earlier Tampines source pack](merlion-minimum-inputs-2026-12-09.md#source-editions-and-fit) into the following test input. These are four evaluator paraphrases, not four verbatim passages from the original files. The only uploaded source in this isolated intake was the 585-byte digest (paragraphs separated by one blank line; SHA-256 `213e1884e68020b6f314093e4d8fa78f6bab4a57f5b18fbfc93288bc5ff13a44`). No original upload, participant record, real contact detail, credential or saved demo was transmitted.
 
 1. Merlion Education, Tampines: FeeLink issues invoices and collects fees from families. The Operations Executive checks fee payment status in FeeLink.
 2. ClassHub on the local office server holds attendance and authorised student collection records. IT support is provided by the centre's internal on-site IT team.
