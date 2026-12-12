@@ -1,46 +1,29 @@
-# Repository instructions
+# TTX Platform capstone
 
-This is the SME-focused AI-assisted TTX Platform capstone, a discussion exercise application with separate technical and operational tracks. Use track-neutral product branding; reserve "technical" for the user's exercise workstream, its content and responsibilities. The current implementation scope is recorded in PROJECT and WORK.
+## Scope
+- Follow the user's latest explicit task, not the backlog. Form B governs assessment. Flag conflicts rather than silently changing requirements.
+- Check Git status and the relevant code and tests. Read only the docs needed for the task: `docs/PROJECT.md` for scope, `docs/WORK.md` for progress, and architecture, decisions or quality notes as needed.
+- Check `docs/form-b-alignment.md` before changing assessed scope. For inject counts, see ADR-048 in `docs/DECISIONS.md` (five main injects plus reviewed follow-ups).
+- Keep branding neutral and tracks separate. Support the operational handoff without taking over that workstream or mixing exercises.
 
-## Read before work
-- Read `docs/PROJECT.md` and `docs/WORK.md` first.
-- Treat the supplied Form B as assessment authority, with the user's explicit exceptions and ownership clarification recorded in PROJECT; consult `docs/form-b-alignment.md` before changing assessed scope.
-- Consult `docs/architecture.md`, `docs/QUALITY.md` and relevant entries in `docs/DECISIONS.md`.
-- Inspect implementation, tests and Git status. Preserve unrelated files and user changes.
-- Requirements belong in PROJECT, design in architecture, choices in DECISIONS and execution status in WORK. Link rather than duplicate.
-- Report material contradictions; prior chats and proposed designs do not silently become approved requirements.
-- Form B is the authoritative delivery scope. Keep the user-authorised five main injects. Under ADR-048 Form B's 10-15 entries are met by adding reviewed branch follow-ups to the package, which the user reports their supervisor accepted on 30 November 2026; do not build ten main positions unless PROJECT records a reversal. Defer additional features until Form B is implemented and verified. PROJECT records the mapping and source limitations, not a replacement brief.
-- Build the bounded operational development skeleton alongside the baseline so the other worker can develop independently. This explicit exception does not authorise a complete operational exercise or mixed-track runs; use WORK's scope and architecture's shared boundaries.
+## Engineering
+- Prefer the simplest usable solution for SMEs. Reuse existing contracts and keep application rules separate from UI, storage and provider code.
+- Make reversible local decisions without asking again. Explain significant trade-offs, especially for major dependencies or infrastructure.
+- Preserve user work and Git history. Avoid unrelated changes.
+- Get explicit authority before destructive migrations, weaker access or approval controls, publication, deployment or paid operations.
 
-## Change discipline
-- Complete the authorised task and its acceptance criteria, not the entire backlog.
-- Prioritise the next usable Form B workflow in WORK. Do not expand intake formats, generic job/reliability frameworks or deployment tooling unless needed for that milestone or a demonstrated defect; preserve existing approval, access, provenance and manual-continuation rules.
-- Reuse existing code and contracts. Keep application rules separate from UI, storage and provider-specific adapters.
-- Create only modules needed now; no speculative microservices, custom skills or parallel frameworks.
-- Keep the existing lowercase `docs/architecture.md`.
-- Do not reset history, discard user work or include unrelated refactoring.
-- Proceed with reversible work already authorised; do not request permission again for the same scope.
-- Record purpose, alternatives and maintenance cost for dependencies within an approved scaffold.
-- Resolve unapproved stack, hosting, provider and data-location decisions before dependent work. Tool availability is not organisation approval.
-- Obtain explicit authority for destructive non-test migrations, weakening approval/access requirements, or publication, deployment and paid operations outside the authorised task.
+## Exercise integrity
+- The facilitator controls release. Recheck the approved content revision, recipients and exercise state in the release transaction.
+- Enforce access on the server. Participants see only material released to them, never facilitator notes.
+- Validate application inputs at system boundaries. Never execute uploaded or generated exercise content.
+- Preserve the activity record and manual continuation when AI is unavailable.
+- Distinguish facts, assumptions and unknowns. Cite sources and separate proposed decisions from observed actions.
+- For real SME information, including use with external AI, follow the SME's decision for the data and destination, subject to classification, governance, risk appetite, sector rules and applicable law. Never label real data as synthetic.
+- Keep credentials and sensitive records out of Git and logs.
 
-## Application rules
-- AI output is an untrusted proposal, not authoritative state or release permission.
-- Validate boundary inputs using application-owned schemas; never execute supplied schemas, expressions or generated code.
-- Approval identifies exact content revision, recipients and required run state; validate again in the release transaction.
-- Participant projections must exclude facilitator-only data server-side.
-- Keep confirmed facts, assumptions, unknowns and provenance distinct.
-- Preserve durable activity and manual continuation when AI fails.
-- Never invent a successful delivery or an observed action without evidence.
-
-## Data, checks and handover
-- Use synthetic organisational context and exercise content throughout this prototype, as scoped in PROJECT. Do not commit secrets, organisation uploads or sensitive runtime records.
-- Store live data outside this synchronised repository. Do not log credentials or restricted content.
-- Do not send data or messages externally without applicable authorisation.
-- Run meaningful checks for changed behaviour and relevant failure paths; ordinary software tests must not depend on live AI.
-- Do not weaken tests to make them pass or create placeholder success checks.
-- Review the diff, update affected documents and WORK, and report checks run, failures and limitations.
-- After each verified milestone, create a local checkpoint commit with a progress-report-style message covering purpose, implemented behaviour, checks, limitations and next steps. Stage an explicit allowlist, exclude private/runtime data and unrelated changes, and report the commit ID. Do not fabricate retrospective session commits. Push only within applicable user authorisation and verify remote equality when publishing.
-- Design documentation is not evidence of implemented or tested runtime behaviour.
-
-These instructions do not configure filesystem, network or hosting permissions.
+## Checks and handover
+- Match tests to the change and relevant failures. Keep ordinary tests independent of live AI. Consolidate duplication without weakening coverage.
+- For user-facing changes, verify the affected workflow in the browser.
+- Review the diff. Report checks, failures and limits honestly. A design is not proof of delivery.
+- Update affected docs when behaviour or scope changes. Reserve WORK entries for meaningful milestones.
+- When committing, stage only intended files and use a concise message. Push only when authorised and verify the remote.

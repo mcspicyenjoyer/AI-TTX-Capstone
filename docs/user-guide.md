@@ -10,7 +10,7 @@ Use only the approved example documents, not company network diagrams, confident
 
 Before choosing a scenario, ask **"What do you want to practise today?"** and, separately, **"Is there a Cyber Trust tier you are aiming for, or are you exploring?"** An SME can use the same incident to get familiar with its plan, practise stakeholder decisions, or review what to change and how it will check that change. These are facilitator questions, not app controls, a certification assessment or a requirement to declare the SME's current tier. See the [tier and evidence guide](research/cyber-trust-exercise-roles.md#choosing-an-exercise-goal-before-play).
 
-The **operator** starts the app, sets up the chosen organisation and supplies access codes. The **facilitator** checks the material, controls each release and reviews decisions. **Participants** represent their assigned functions: in the prepared example these are business leadership, engineering operations and internal IT. Nobody makes real calls or payments, sends notices, or changes a system during play.
+The **operator** starts the app, sets up the chosen organisation and supplies access codes. The **facilitator** checks the material, controls each release and reviews decisions. **Participants** represent their assigned functions: in ClassHub these are leadership, service operations and internal IT. The earlier SME01 example uses engineering operations instead of service operations. Nobody makes real calls or payments, sends notices, or changes a system during play.
 
 ## 1. Check the organisation
 
