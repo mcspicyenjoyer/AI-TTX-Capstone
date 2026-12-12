@@ -117,6 +117,7 @@ export function IntakeWorkspace({
   const [acknowledged, setAcknowledged] = useState(false);
   const [mode, setMode] = useState<'file' | 'guided'>('file');
   const [sourceKind, setSourceKind] = useState<UploadSource['kind']>('network');
+  const sourceForm = useRef<HTMLFormElement>(null);
   const [published, setPublished] = useState<ProfileView | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -222,11 +223,20 @@ export function IntakeWorkspace({
         const result = await request(IntakeViewSchema, command.path, command.body);
         if (!alive.current) return;
         accept(result);
-        setNotice(
-          result.extractionJob?.status === 'queued'
-            ? 'AI suggestions requested. You decide what to keep.'
-            : 'Source review draft saved.',
-        );
+        // A retry may be the first confirmed success. Keep the selection until then.
+        const imported = command.path.endsWith('/sources') && result.draft.sources.at(-1);
+        if (imported) {
+          sourceForm.current?.reset();
+          setSourceId(imported.id);
+          setUnitId(imported.units[0]?.id ?? '');
+          setNotice(`Imported ${sourceTitle(imported.title)}.`);
+        } else {
+          setNotice(
+            result.extractionJob?.status === 'queued'
+              ? 'AI suggestions requested. You decide what to keep.'
+              : 'Source review draft saved.',
+          );
+        }
       }
       setPending(null);
     } catch (cause) {
@@ -507,9 +517,14 @@ export function IntakeWorkspace({
             <div className="intake-content">
               {tab === 'sources' && (
                 <>
-                  <form className="intake-form" onSubmit={(event) => void upload(event)}>
+                  <form
+                    key={edit.id}
+                    ref={sourceForm}
+                    className="intake-form"
+                    onSubmit={(event) => void upload(event)}
+                  >
                     <fieldset disabled={locked || dirty}>
-                      <legend>Add source</legend>
+                      <legend>Add a source for this fictional organisation</legend>
                       <div className="page-tabs" role="tablist" aria-label="Source mode">
                         <button
                           type="button"
@@ -565,14 +580,31 @@ export function IntakeWorkspace({
                           </select>
                         </label>
                       </div>
+                      <label className="acknowledgement">
+                        <input type="checkbox" key={mode} required />
+                        This source contains exercise material only, not real company or personal
+                        information.
+                      </label>
                       {mode === 'file' ? (
                         <label>
                           Source file
+                          <span className="muted" id="source-formats">
+                            {sourceKind === 'network'
+                              ? 'PDF with selectable text or editable draw.io diagram'
+                              : 'PDF, Word (.docx), Markdown or plain text'}{' '}
+                            (up to 4 MiB)
+                          </span>
                           <input
                             name="file"
                             type="file"
+                            aria-label="Source file"
+                            aria-describedby="source-formats"
                             required
-                            accept=".drawio,.xml,.svg,.docx,.pdf,.md,.txt"
+                            accept={
+                              sourceKind === 'network'
+                                ? '.drawio,.xml,.svg,.pdf'
+                                : '.docx,.pdf,.md,.txt'
+                            }
                           />
                         </label>
                       ) : (
@@ -581,11 +613,6 @@ export function IntakeWorkspace({
                           <textarea name="guided" required maxLength={20000} rows={6} />
                         </label>
                       )}
-                      <label className="acknowledgement">
-                        <input type="checkbox" required />
-                        This source contains exercise material only, not real company or personal
-                        information.
-                      </label>
                       <button className="primary" type="submit">
                         {busy ? (
                           <LoaderCircle className="spinner" size={17} />
@@ -601,7 +628,8 @@ export function IntakeWorkspace({
                       <strong>{sourceTitle(item.title)}</strong>
                       <span>Document type: {documentTypeLabel(item.kind)}</span>
                       <span>
-                        Version {item.version} / {item.units.length} source passages
+                        Version {item.version} / {item.units.length} source{' '}
+                        {item.units.length === 1 ? 'passage' : 'passages'}
                       </span>
                       <details>
                         <summary>File details</summary>

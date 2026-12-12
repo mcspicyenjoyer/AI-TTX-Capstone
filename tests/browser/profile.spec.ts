@@ -141,6 +141,8 @@ test('facilitator reviews evidence, filters, confirms, reloads and sees durable 
 test('participant cannot see facilitator context in UI or direct API', async ({ page }) => {
   await login(page, 'participant');
   await expect(page.getByRole('heading', { name: 'Your exercise' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Workspace' })).toHaveCount(0);
+  await expect(page.getByLabel('Organisation to review')).toHaveCount(0);
   await expect(page.getByRole('banner')).toContainText('TTX Platform');
   await expect(page.getByText('Example SME 01', { exact: true })).toHaveCount(0);
   const response = await page.request.get('/api/profiles/example-sme-01/revisions/profile-r1');

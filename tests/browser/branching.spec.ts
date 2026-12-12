@@ -107,13 +107,19 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
     store.close();
   }
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1366, height: 768 });
   await login(page, 'facilitator');
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
   await page.getByLabel('Exercise', { exact: true }).selectOption(`technical/${runId}`);
   const conditions = page.getByRole('region', { name: 'Follow-up conditions', exact: true });
+  await expect(
+    page.getByRole('button', { name: 'Save facilitator review', exact: true }),
+  ).toBeInViewport({ ratio: 0.5 });
+  await expect(page.getByRole('heading', { name: 'Exercise briefing' })).toHaveCount(0);
+  await expect(conditions.locator('ul')).toBeHidden();
+  await conditions.locator('summary').click();
   expect(triggers).toHaveLength(2);
-  for (const trigger of triggers) await expect(conditions).toContainText(trigger);
+  for (const trigger of triggers) await expect(conditions.getByText(trigger)).toBeVisible();
   const choice = page.getByRole('region', { name: 'Choose the follow-up', exact: true });
   await expect(choice).toHaveCount(0);
   const close = page.getByRole('button', { name: 'Close update', exact: true });
@@ -182,6 +188,9 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
     await expect(panel).toContainText('Update 1 follow-up');
     await expect(panel).toContainText('FOLLOW_UP_1B');
     await expect(panel).toContainText('For information only. No team response is needed.');
+    await expect(panel.getByRole('complementary', { name: 'Team response' })).toHaveCount(0);
+    expect(await panel.innerText()).not.toContain('No team response is needed for this update.');
+    expect(await panel.innerText()).not.toContain('Open');
     await expect(
       panel.getByLabel('What will the team do, and who will do it?', { exact: true }),
     ).toHaveCount(0);
@@ -191,6 +200,7 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
     expect(text).not.toContain('FOLLOW_UP_1A');
     expect(text).not.toContain('Containment scope and authority');
     await participant.setViewportSize({ width: 390, height: 900 });
+    await expect(panel.getByRole('button', { name: 'Jump to response' })).toHaveCount(0);
     await fits(participant);
   } finally {
     await participantContext.close();
@@ -199,6 +209,12 @@ test('facilitator chooses a follow-up, participants see only that one, and it is
   // An information-only follow-up is acknowledged, not reviewed as an unanswered update.
   const outcome = page.getByRole('region', { name: 'Update 1 follow-up', exact: true });
   await expect(outcome).toContainText('For information only. No team response is needed.');
+  await expect(page.locator('.outcomes .response-review').first()).toHaveAccessibleName(
+    'Update 1 follow-up',
+  );
+  await expect(
+    page.getByRole('region', { name: 'Update 1', exact: true }).locator('.saved-response'),
+  ).toBeHidden();
   await expect(outcome.getByLabel('Review decision', { exact: true })).toHaveCount(0);
   const acknowledge = outcome.getByRole('button', { name: 'Acknowledge and close', exact: true });
   await expect(acknowledge).toBeDisabled();

@@ -22,6 +22,8 @@ import { FamilyAssessmentView, ThreatPathwayView } from './threat-pathway.js';
 import { ArtefactImageEditor, EvidenceImages } from './artefact-images.js';
 import { RoleMessages } from './exercise-blocks.js';
 import { FollowUpReview } from './follow-up-review.js';
+import { DraftFields } from './draft-fields.js';
+import './prep.css';
 import {
   coverageText,
   date,
@@ -209,11 +211,21 @@ export function PackageWorkspace({
     if (!claim) return undefined;
     const subject = entities.find((item) => item.id === claim.subjectId)?.name ?? claim.subjectId;
     const object = entities.find((item) => item.id === claim.objectId)?.name ?? claim.objectId;
+    if (
+      claim.predicate === 'restore-tested' &&
+      claim.status === 'unknown' &&
+      claim.value === null &&
+      claim.objectId === null
+    )
+      return `To confirm: Restore test for ${subject}. ${claim.explanation.trim()}`.trim();
     return claimWording(claim, subject, object);
   };
   const claimLabel = (id: string) => {
     const claim = claims.find((item) => item.id === id);
-    return claim ? `${label(claim.status)}: ${claimDescription(id)}` : id;
+    if (!claim) return id;
+    // Non-factual wording already carries its status.
+    const description = claimDescription(id)!;
+    return claim.status === 'fact' ? `${label(claim.status)}: ${description}` : description;
   };
   const steps: { id: Step; name: string; note: string }[] = [
     { id: 'profile', name: 'Profile', note: '' },
@@ -500,8 +512,12 @@ export function PackageWorkspace({
               hidden={shown !== 'preparation'}
             >
               <h2>Briefing for participants</h2>
-              <details>
-                <summary>Cyber Trust stakeholder coverage</summary>
+              <details className="briefing-coverage">
+                <summary>Who decides, who advises and who shares updates?</summary>
+                <p>
+                  Check who covers each relevant role in the plan. Note any gaps and record who
+                  actually took part separately.
+                </p>
                 <p>
                   <a href="https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf#page=107">
                     Cyber Trust B.21.3
@@ -513,13 +529,33 @@ export function PackageWorkspace({
                     <li key={group}>{group}</li>
                   ))}
                 </ul>
-                <p>
-                  Whom do the confirmed records identify for each relevant function? Distinguish who
-                  advises, decides or communicates. Leave missing cover unknown. These are not four
-                  additional player seats; a named contact is not proof of participation.
-                </p>
+                <p>These are responsibilities to cover, not four extra participants.</p>
               </details>
-              <fieldset disabled={!editable || disabled || dirty}>
+              {!editable && (
+                <>
+                  <h3>Situation</h3>
+                  <p className="preserve-lines">{exerciseText(view.preview.briefing.common)}</p>
+                  <h3>Role briefings</h3>
+                  <dl className="approved-roles">
+                    {view.preview.roles.map((role) => (
+                      <div key={role.id}>
+                        <dt>{role.name}</dt>
+                        <dd className="preserve-lines">{exerciseText(role.briefing)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {preparation.storyline && (
+                    <details className="briefing-coverage">
+                      <summary>Attacker background (facilitator only)</summary>
+                      <p>
+                        <strong>{preparation.storyline.threatActor.name}</strong>
+                      </p>
+                      <p>{preparation.storyline.threatActor.profile}</p>
+                    </details>
+                  )}
+                </>
+              )}
+              <DraftFields editable={editable} disabled={disabled || dirty}>
                 <legend>What each role should know before play</legend>
                 <label>
                   Plan being exercised
@@ -689,7 +725,7 @@ export function PackageWorkspace({
                     ))}
                   </>
                 )}
-              </fieldset>
+              </DraftFields>
               {editable && (
                 <div className="package-review-actions">
                   <button
@@ -738,14 +774,16 @@ export function PackageWorkspace({
                   <li key={reference}>{exerciseText(reference)}</li>
                 ))}
               </ul>
-              <h3>What is missing or uncertain</h3>
-              <ul>
-                {view.preview.briefing.gaps.map((gap) => (
-                  <li key={gap.id}>
-                    <strong>{label(gap.disposition)}:</strong> {gap.description}
-                  </li>
-                ))}
-              </ul>
+              <details className="briefing-coverage">
+                <summary>Assumptions and open questions</summary>
+                <ul>
+                  {view.preview.briefing.gaps.map((gap) => (
+                    <li key={gap.id}>
+                      <strong>{label(gap.disposition)}:</strong> {gap.description}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </section>
           )}
           <div
@@ -780,8 +818,18 @@ export function PackageWorkspace({
             {edit && inject && (
               <section className="run-section">
                 <h2>{inject.title}</h2>
-                <div className="package-editor-grid">
-                  <fieldset disabled={!editable || disabled || preparationDirty || followUpDirty}>
+                <div className={editable ? 'package-editor-grid' : 'approved-update'}>
+                  {!editable && (
+                    <p className="muted">
+                      {edit.elapsedMinutes === 0
+                        ? 'First report'
+                        : `${edit.elapsedMinutes} min after the first report`}
+                    </p>
+                  )}
+                  <DraftFields
+                    editable={editable}
+                    disabled={disabled || preparationDirty || followUpDirty}
+                  >
                     <legend>Details of this exercise update</legend>
                     <label>
                       Minutes from the start of the story
@@ -1034,7 +1082,7 @@ export function PackageWorkspace({
                         </label>
                       ),
                     )}
-                  </fieldset>
+                  </DraftFields>
                   <div>
                     <h3>What each role will see</h3>
                     <EvidenceImages images={inject.images} />
@@ -1115,10 +1163,10 @@ export function PackageWorkspace({
           <section className="run-section">
             <h2>Package approval</h2>
             {view.draft.status === 'frozen' ? (
-              <p>
-                This version is locked. Open Exercises to brief the team and release updates.
-                Exercise ID: <code>{view.draft.runId}</code>.
-              </p>
+              <details>
+                <summary>Approved exercise reference</summary>
+                <code>{view.draft.runId}</code>
+              </details>
             ) : (
               <>
                 {view.coverage.length > 0 && (

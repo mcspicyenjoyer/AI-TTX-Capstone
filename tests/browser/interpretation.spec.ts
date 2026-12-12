@@ -19,6 +19,11 @@ test('facilitator reviews interpretations on a completed run without changing it
     await login(page, 'facilitator');
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
+    const firstReview = page.getByRole('region', { name: 'Update 1', exact: true });
+    await expect(
+      firstReview.getByRole('region', { name: 'Assessment of the team response' }),
+    ).toHaveCount(0);
+    await firstReview.locator('summary').first().click();
     const panel = page
       .getByRole('region', { name: 'Assessment of the team response', exact: true })
       .first();
@@ -87,6 +92,7 @@ test('facilitator reviews interpretations on a completed run without changing it
     await page.reload();
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
+    await firstReview.locator('summary').first().click();
     await expect(
       page
         .getByRole('region', { name: 'Assessment of the team response', exact: true })

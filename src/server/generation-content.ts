@@ -711,6 +711,43 @@ export function legacyReadingBody(
   return readable.length <= 9000 ? readable : undefined;
 }
 
+function roleQuestion(draft: PackageDraft, internal: boolean, key: ActionKind) {
+  if (internal && key === 'assess-deadline')
+    return 'What is time-critical, and what timing still needs confirmation?';
+  if (!draft.wordingVersion) return legacyActions[key]![0];
+  const questions =
+    draft.branchWordingVersion === 'decision-evidence-1' ? decisionEvidenceActions : plainActions;
+  return questions[key][0];
+}
+
+// Only the compiler-owned suffix may move. A quoted "Discussion:" inside a message is literal.
+export function releasedPromptStart(
+  draft: PackageDraft,
+  inject: ExercisePackage['injects'][number],
+  roleId: string,
+  body: string,
+  readingBody?: string,
+) {
+  const plan = draft.plan;
+  if (!plan) return;
+  const branch = inject.followUpOf;
+  const update = branch
+    ? plan.followUps?.find((f) => f.parent === inject.position && f.option === branch.option)
+    : plan.positions.find((p) => p.position === inject.position);
+  const message = update?.messages.find((m) => m.roleId === roleId);
+  if (!message) return;
+  const internal = plan.facilitatorSupplierIds.length === 0;
+  const questions = message.questions.map((key) =>
+    readingBody ? plainActions[key][0] : roleQuestion(draft, internal, key),
+  );
+  const prompt =
+    branch?.response === 'information-only'
+      ? noResponseLine
+      : 'Discussion:\n' + questions.join('\n');
+  const shown = readingBody ?? body;
+  if (shown.endsWith('\n\n' + prompt)) return shown.length - prompt.length;
+}
+
 export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): ExercisePackage {
   const revisedBranches = draft.branchWordingVersion === 'decision-evidence-1';
   const plan = validateGeneratedPlan(draft.plan, profile, draft.target, revisedBranches);
@@ -725,12 +762,7 @@ export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): 
   // Older drafts keep their original wording; only ransomware keys have it (ADR-054).
   const actions = revisedBranches ? decisionEvidenceActions : plainActions;
   const objectiveText = revisedBranches ? decisionEvidenceObjectives : plainObjectives;
-  const question = (key: ActionKind) =>
-    internal && key === 'assess-deadline'
-      ? 'What is time-critical, and what timing still needs confirmation?'
-      : plain
-        ? actions[key][0]
-        : legacyActions[key]![0];
+  const question = (key: ActionKind) => roleQuestion(draft, internal, key);
   const expected = (key: ActionKind) => (plain ? actions[key][1] : legacyExpected[key]!);
   const criterion = (key: ActionKind) => (plain ? actions[key][2] : legacyActions[key]![1]);
   const note = (key: NoteKind) => (plain ? plainNotes[key] : legacyNotes[key]!);

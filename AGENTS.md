@@ -2,12 +2,14 @@
 
 ## Scope
 - Follow the user's latest explicit task, not the backlog. Form B governs assessment. Flag conflicts rather than silently changing requirements.
+- Use `docs/cyber-trust.md` alongside Form B for exercises. Help SMEs work towards Promoter. Advocate is out of scope. The SME owns its self-assessment, including AI risk.
 - Check Git status and the relevant code and tests. Read only the docs needed for the task: `docs/PROJECT.md` for scope, `docs/WORK.md` for progress, and architecture, decisions or quality notes as needed.
 - Check `docs/form-b-alignment.md` before changing assessed scope. For inject counts, see ADR-048 in `docs/DECISIONS.md` (five main injects plus reviewed follow-ups).
 - Keep branding neutral and tracks separate. Support the operational handoff without taking over that workstream or mixing exercises.
 
 ## Engineering
 - Prefer the simplest usable solution for SMEs. Reuse existing contracts and keep application rules separate from UI, storage and provider code.
+- For wording changes, follow `docs/writing-for-exercise-teams.md`. Lead with the business impact and decision, express uncertainty once and keep exact sources available.
 - Make reversible local decisions without asking again. Explain significant trade-offs, especially for major dependencies or infrastructure.
 - Preserve user work and Git history. Avoid unrelated changes.
 - Get explicit authority before destructive migrations, weaker access or approval controls, publication, deployment or paid operations.

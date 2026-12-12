@@ -47,7 +47,7 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
         name: 'After-action review workspace',
         exact: true,
       });
-      const draft = workspace.locator(':scope > label > select');
+      const draft = workspace.getByLabel('Report draft', { exact: true });
       const snapshots = page.getByLabel('Saved exercise record', { exact: true });
       await expect(draft).toHaveValue(ready.record.id);
       await workspace.getByRole('button', { name: 'Edit draft', exact: true }).click();
@@ -60,6 +60,8 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
       const ownerId = await owner.inputValue();
       await due.fill('2026-11-30');
       await rationale.fill('Unsaved reviewer rationale.');
+      if (['manual', 'ai', 'capture'].includes(action))
+        await workspace.getByText('New report draft', { exact: true }).click();
       if (action === 'refresh') {
         const current = service.get(context.actor, context.runId, ready.record.id);
         service.review(context.actor, context.runId, ready.record.id, {
@@ -324,6 +326,17 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
       draft.getByRole('heading', { name: 'Proposed improvement actions', exact: true }),
     ).toBeVisible();
     await expect(draft).toContainText('Unreviewed draft');
+    const summary = draft.getByRole('region', { name: 'Executive summary' });
+    const citedResponse = output.objectives.at(-1)!.strengths[0]!.evidence[0]!;
+    const citedGap = output.objectives.at(-1)!.areasForImprovement[0]!.evidence[0]!;
+    await expect(summary).toContainText(citedResponse.quote);
+    await expect(summary).toContainText(citedGap.quote);
+    await expect(summary.locator('.record-citation').first()).toHaveAttribute(
+      'href',
+      '#record-' + citedResponse.recordId,
+    );
+    await expect(draft.locator('.aar-findings')).toHaveJSProperty('open', false);
+    await draft.getByText(/Supporting findings \(/).click();
     await expect(draft.locator('.aar-finding')).toHaveCount(6);
     expect(
       await draft
@@ -343,7 +356,10 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
     await expect(target).toHaveJSProperty('open', true);
     await expect(target).toBeInViewport();
     await page.getByRole('tab', { name: 'After-action review', exact: true }).click();
-    await expect(draft.getByRole('cell', { name: 'Unassigned owner', exact: true })).toHaveText('');
+    await expect(draft.getByRole('cell', { name: 'Unassigned owner', exact: true })).toHaveText(
+      'Unassigned',
+    );
+    await expect(draft.getByText('Not set', { exact: true })).toBeVisible();
     await draft.getByRole('button', { name: 'Edit draft', exact: true }).click();
     await draft
       .getByLabel('Improvement proposal 1', { exact: true })
@@ -364,15 +380,20 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
     await expect(actions).toContainText('Imran');
     await expect(actions).toContainText('2026-11-30');
     await expect(actions).toContainText('Assigned');
+    await expect(actions).toContainText('0 of 1 unassigned');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 960 });
       await draft.scrollIntoViewIfNeeded();
       await fits(page);
       await page.screenshot({ path: testInfo.outputPath('aar-' + width + '.png') });
-      await draft
-        .getByRole('region', { name: 'Proposed improvement actions' })
-        .scrollIntoViewIfNeeded();
-      await fits(page);
+      await actions.scrollIntoViewIfNeeded();
+      // A table may clip the assignment behind its own scrollbar even when the page fits.
+      const table = actions.locator('.aar-table-wrap');
+      expect(await table.evaluate((wrapper) => wrapper.scrollWidth <= wrapper.clientWidth)).toBe(
+        true,
+      );
+      await expect(actions.getByText('Imran', { exact: true })).toBeInViewport();
+      await expect(actions.getByText('2026-11-30', { exact: true })).toBeInViewport();
       await page.screenshot({ path: testInfo.outputPath('aar-actions-' + width + '.png') });
     }
     expect(context.outcomes.review(context.actor, 'technical', context.runId)).toEqual(before);

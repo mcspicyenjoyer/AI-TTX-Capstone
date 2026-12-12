@@ -1,8 +1,23 @@
 // Run through Figma's use_figma API in the existing storyboard file, not Node.js.
-// A fresh page preserves the September concepts. Stop rather than overwrite on retry.
-const pageName = '10 November 2026 - Implemented workflow';
-if (figma.root.children.some((page) => page.name === pageName)) {
-  throw new Error('Current storyboard already exists; inspect it before retrying.');
+// One-time refresh: retain the public link and archive the previous native layers.
+const pageName = '13 December 2026 - ClassHub exercise';
+const page = await figma.getNodeByIdAsync('13:2');
+if (!page || page.type !== 'PAGE' || page.name !== '10 November 2026 - Implemented workflow') {
+  throw new Error('Check the storyboard page before updating. This migration runs once.');
+}
+await figma.setCurrentPageAsync(page);
+const current = await figma.getNodeByIdAsync('13:3');
+if (
+  !current ||
+  current.type !== 'FRAME' ||
+  current.parent?.id !== page.id ||
+  page.children.length !== 1 ||
+  current.width !== 3344 ||
+  current.layoutMode !== 'VERTICAL' ||
+  current.children.map((item) => item.id).join(',') !==
+    '13:4,13:5,13:6,13:7,13:8,13:189,13:357,13:518'
+) {
+  throw new Error('Existing figure changed. Inspect its contents before refreshing.');
 }
 const created = [];
 const mutated = [];
@@ -34,13 +49,6 @@ const paint = (hex) => ({
 for (const style of ['Regular', 'Medium', 'Semi Bold', 'Bold']) {
   await figma.loadFontAsync({ family: 'Inter', style });
 }
-const oldPage = await figma.getNodeByIdAsync('0:1');
-if (!oldPage || oldPage.type !== 'PAGE') throw new Error('Historical page is missing.');
-oldPage.name = 'Archive - September 2026 concepts';
-mutated.push(oldPage.id);
-const page = keep(figma.createPage());
-page.name = pageName;
-await figma.setCurrentPageAsync(page);
 
 function stack(parent, name, width, gap = 12, background, direction = 'VERTICAL') {
   const node = keep(figma.createAutoLayout(direction));
@@ -105,7 +113,7 @@ function actions(parent, labels, primary = 0) {
     const button = stack(
       row,
       label,
-      Math.min(width, Math.max(130, label.length * 8 + 28)),
+      Math.min(width, Math.max(130, label.length * 8.5 + 32)),
       0,
       index === primary ? palette.green : palette.white,
     );
@@ -141,27 +149,26 @@ function entry(parent, title, detail, status) {
   if (detail) text(row, detail, 14, 'Regular', palette.muted);
   if (status) text(row, status, 13, 'Medium', palette.green);
 }
-const root = stack(page, 'TTX Platform - current nine-screen storyboard', 3344, 28, '#edf2f1');
-root.x = 80;
-root.y = 80;
+const root = stack(page, 'ClassHub storyboard in progress', 3344, 28, '#edf2f1');
+root.x = current.x + current.width + 200;
+root.y = current.y;
 pad(root, 64);
-root.placeholder = true;
-text(root, 'TTX Platform / Implemented workflow', 44, 'Bold');
+text(root, 'TTX Platform / Can ClassHub reopen?', 44, 'Bold');
 text(
   root,
-  '10 November 2026  |  Technical exercise workstream  |  Five-position prototype',
+  'Merlion Education   /   Technical tabletop exercise   /   13 December 2026',
   22,
   'Medium',
   palette.green,
 );
 text(
   root,
-  'Simplified editable UI states, not screenshots or live results. Illustrative synthetic content. Separate facilitator and participant sign-ins are assumed. Read left to right within each row.',
+  'Read left to right. These are editable examples from a synthetic exercise, not screenshots or an assessment of readiness. Facilitators and participants sign in separately.',
   18,
   'Regular',
   palette.muted,
 );
-text(root, 'PREPARE: 01-04     RUN: 05-07     REVIEW: 08-09', 17, 'Semi Bold');
+text(root, 'PREPARE   01-04             RUN   05-07             REVIEW   08-09', 17, 'Semi Bold');
 const screens = [];
 let row;
 function screen(number, title, nav, heading, subtitle, note, participant = false) {
@@ -175,17 +182,16 @@ function screen(number, title, nav, heading, subtitle, note, participant = false
   const header = stack(shell, 'Application header', 1040, 8, palette.white, 'HORIZONTAL');
   pad(header, 18);
   text(header, 'TTX Platform', 20, 'Semi Bold', palette.ink, 704);
-  text(header, participant ? 'Internal IT' : 'Facilitator', 15, 'Medium', palette.muted, 250);
+  text(header, participant ? 'Local demo' : 'Demo facilitator', 15, 'Medium', palette.muted, 250);
   const body = stack(shell, 'Workspace', 1040, 0, palette.background, 'HORIZONTAL');
   if (!participant) {
     const sidebar = stack(body, 'Navigation', 180, 16, '#eef3f2');
     pad(sidebar, 16);
-    text(sidebar, 'PREPARATION', 11, 'Semi Bold', palette.muted);
+    text(sidebar, 'WORKSPACE', 11, 'Semi Bold', palette.muted);
     for (const name of [
-      'Source intake',
+      'Organisation sources',
       'Organisation profile',
-      'Activity',
-      'Package generation',
+      'Prepare the exercise',
       'Exercises',
     ]) {
       const item = stack(sidebar, name, 148, 0, name === nav ? palette.pale : undefined);
@@ -218,252 +224,347 @@ function screen(number, title, nav, heading, subtitle, note, participant = false
   return main;
 }
 
+const prepare = 'Prepare the exercise';
+const steps = ['Profile', 'Scenario', 'Business impact', 'Briefing', 'Exercise updates'];
+const recordTabs = ['Debrief', 'Records', 'After-action review'];
+const situation = 'Merlion Education: shared files unavailable';
+const proposal =
+  'Hold normal use. IT should show the restore checks. Operations and front desk would reconcile paper attendance and authorised collection details. Only the Director should decide on reopening after those checks.';
 let main = screen(
   1,
-  'Import organisation sources',
-  'Source intake',
-  'Source intake',
-  'Teralqen Engineering / Preparation draft',
-  'Native import or optional AI extraction. Source quotations, versions and uncertainty remain reviewable.',
+  'Start with two documents',
+  'Organisation sources',
+  'Organisation sources',
+  'Merlion Education   /   Source review draft',
+  'The facilitator checks each source. AI suggestions are optional and use all imported sources in this draft.',
 );
-tabs(main, ['Sources (4)', 'Entities', 'Claims', 'Review'], 'Sources (4)');
-tabs(main, ['Document', 'Guided evidence'], 'Document');
-field(main, 'Source title', 'Business continuity plan');
-const inputs = stack(main, 'Source metadata', 812, 16, undefined, 'HORIZONTAL');
-field(stack(inputs, 'Version', 240, 8), 'Version', 'draft-1');
-field(stack(inputs, 'Document type', 556, 8), 'Document type', 'BCP');
-field(main, 'Source file', 'business-continuity-plan.md');
-text(main, "[x] This source meets the prototype's data requirements.", 14);
-actions(main, ['Import source', 'Extract candidates']);
-entry(main, 'network-diagram.drawio.svg', 'Document type: Network diagram / Version draft-1');
-entry(main, 'business-continuity-plan.md', 'Document type: BCP / Version draft-1');
+tabs(main, ['Sources (2)', 'People and resources', 'Statements', 'Review'], 'Sources (2)');
+entry(main, 'Network diagram', 'Merlion Education   /   PDF');
+entry(main, 'Incident response plan', 'Merlion Education   /   Version 1.2   /   PDF');
+text(main, 'Add a source', 19, 'Semi Bold');
+tabs(main, ['Document', 'Written account'], 'Document');
+field(main, 'Document type', 'Network diagram');
+band(main, 'This demo uses synthetic exercise documents only.', 'blue');
+actions(main, ['Import source', 'Suggest items with AI']);
 
 main = screen(
   2,
-  'Reconcile and confirm',
-  'Source intake',
-  'Teralqen Engineering',
-  'Preparation draft / Human review',
-  'Knowledge status and review decision are separate. In Review, resolve pending decisions and select Confirm profile snapshot. This creates an immutable profile, not a capability certification.',
+  'Check the profile',
+  'Organisation profile',
+  'Organisation profile',
+  'Merlion Education   /   Confirmed profile',
+  'Accepting a target does not make it a tested result. The profile selector changes what is displayed, not which version will be used for generation.',
 );
-tabs(main, ['Sources', 'Entities', 'Claims', 'Review'], 'Claims');
-field(main, 'Knowledge status', 'Proposal');
-field(main, 'Value', '4');
-field(main, 'Decision', 'Accepted');
-band(main, 'Source evidence: proposed minimum-service recovery target.', 'blue');
-entry(main, 'Conflicts and unknowns retained', 'A target is not a measured recovery result.');
-field(
+tabs(main, ['Profile review', 'Activity'], 'Profile review');
+text(main, 'Attendance and authorised pick-up', 21, 'Semi Bold');
+entry(
   main,
-  'Review rationale',
-  'Reviewed source meaning and retained the feasibility uncertainty.',
+  'ClassHub office server',
+  'The centre relies on its shared files for attendance and collection records.',
+  'Network diagram',
 );
-text(main, '[x] I reviewed the source evidence, proposals, assumptions and remaining gaps.', 14);
-actions(main, ['Save review']);
+entry(
+  main,
+  'Time to resume the service',
+  'The plan sets a four-hour target. The exercise does not measure recovery time.',
+  'Incident response plan   /   v1.2',
+);
+entry(
+  main,
+  'Who can approve a return to normal use?',
+  'Director',
+  'Incident response plan   /   v1.2',
+);
+band(
+  main,
+  'To confirm: The plan calls for an annual restore test. No test result was supplied.',
+  'amber',
+);
 
 main = screen(
   3,
-  'Bind the confirmed profile',
-  'Package generation',
-  'Package generation',
-  'Five positions / Three player roles',
-  'Operator handoff: package-target.json binds the confirmed ID, revision and hash. The profile page is not an automatic generation selector.',
+  'Identify the work at risk',
+  prepare,
+  prepare,
+  situation,
+  'The operator first selects the confirmed version and starts the required workers. The facilitator checks the scenario and its business impact.',
 );
-tabs(main, ['Profile', 'Scenario', 'Pathway', 'Preparation', 'Injects'], 'Profile');
-text(main, 'Confirmed profile binding', 20, 'Semi Bold');
-entry(main, 'Teralqen Engineering', 'Immutable profile revision / SHA-256 checked at generation');
+tabs(main, steps, 'Business impact');
+text(main, 'Business impact', 21, 'Semi Bold');
+entry(main, 'What is at risk?', 'Attendance and authorised pick-up');
+entry(main, 'What does it depend on?', 'ClassHub office server   /   Shared files');
 entry(
   main,
-  'Threat library applicability',
-  'Suspected ransomware: shared files unavailable',
-  'Applicable',
+  'What could be interrupted?',
+  'Staff may be unable to check the current attendance and collection records.',
 );
-entry(
+band(
   main,
-  'Engineering service -> File server',
-  'Entry-point hypotheses and recovery gaps remain explicit.',
+  'To confirm: Restore test for ClassHub office server. An annual test is required; no test result is supplied.',
+  'amber',
 );
-band(main, 'AI output remains a proposal. Facilitator review is required.', 'amber');
-actions(main, ['Generate draft']);
-field(main, 'Package draft', 'Reviewed synthetic preparation example');
+entry(main, 'Who can make decisions', 'Director   /   Centre Manager');
+text(main, 'Approved exercise references', 15, 'Medium', palette.green);
 
 main = screen(
   4,
-  'Review and freeze the package',
-  'Package generation',
-  'Package generation',
-  'Facilitator review / Five injects accepted',
-  'Save preparation before final acceptance. Optional images need review and explicit attachment. Freeze creates a new unplayed run.',
+  'Check who makes each decision',
+  prepare,
+  prepare,
+  situation + '   /   Locked',
+  'The facilitator reviews 5 main updates and 6 follow-up options before locking the package. Locking creates the run. It does not start it.',
 );
-tabs(main, ['Profile', 'Scenario', 'Pathway', 'Preparation', 'Injects'], 'Injects');
-tabs(main, ['1 / Files', '2 / Scope', '3 / Service', '4 / Recovery', '5 / Restore'], '1 / Files');
-text(main, 'Shared engineering files unavailable', 20, 'Semi Bold');
-field(main, 'Elapsed minutes', '0');
-field(main, 'Decision point', 'Containment authority');
-text(main, 'Saved role-specific messages', 17, 'Semi Bold');
-tabs(main, ['Business leadership', 'Engineering', 'Internal IT'], 'Internal IT');
-band(
+tabs(main, steps, 'Briefing');
+text(main, 'Briefing for participants', 20, 'Semi Bold');
+band(main, 'Exercise only. Do not contact real people or change systems.', 'blue');
+text(main, 'Role briefings', 18, 'Semi Bold');
+entry(
   main,
-  'Helpdesk ticket from Project team: Working files unavailable\nThe shared working files cannot be opened.',
-  'blue',
+  'Business leadership',
+  'Centre Manager and Director   /   Decide when normal use can resume.',
 );
-text(main, 'Expected actions / Evaluation criteria / Facilitator notes', 16, 'Semi Bold');
-actions(main, ['Save edit', 'Accept inject', 'Reject inject'], 1);
-entry(main, 'Package approval', '5/5 accepted; objective coverage resolved');
-actions(main, ['Approve and freeze package']);
+entry(
+  main,
+  'Service operations',
+  'Operations Executive   /   Check how staff can keep attendance and collection records.',
+);
+entry(
+  main,
+  'Internal IT',
+  'IT Executive   /   Explain what has been checked and what is still unclear.',
+);
+text(main, 'Who decides, who advises and who shares updates?', 16, 'Semi Bold', palette.green);
 
 main = screen(
   5,
-  'Prepare and start the run',
+  'Approve the audience before sending',
   'Exercises',
-  'Facilitator workspace',
-  'Technical exercise / Draft run',
-  'Confirm the briefing, then start. After start: Approve inject, then Release to inbox. Pausing freezes new writes; resume needs current context.',
+  'Exercises',
+  situation + '   /   In progress   /   0 of 8 updates sent',
+  'First confirm the briefing and start. Approving an update and sending it to the selected inboxes are separate decisions. Nothing is sent by a timer.',
 );
-tabs(main, ['Run', 'Record report'], 'Run');
-text(main, 'Starting arrangements', 20, 'Semi Bold');
-text(main, 'Common context, selected references and role-specific knowledge.', 16);
-text(main, '[x] Briefing and permitted actions acknowledged.', 15);
-actions(main, ['Confirm briefing and start']);
+text(main, 'Briefing and roles', 16, 'Medium', palette.green);
+text(main, 'Update 1   /   Shared files will not open', 21, 'Semi Bold');
+entry(main, 'Recipients', 'Business leadership   /   Service operations   /   Internal IT');
+tabs(main, ['Business leadership', 'Service operations', 'Internal IT'], 'Business leadership');
+band(main, 'What have we observed? What is still unclear?');
+entry(
+  main,
+  'Attendance and authorised pick-up',
+  'Staff cannot open the shared files. The cause is not yet clear.',
+);
+text(
+  main,
+  'Exercise only. Do not contact real people or change systems.',
+  15,
+  'Regular',
+  palette.muted,
+);
+actions(main, ['Approve update']);
 
 main = screen(
   6,
-  'Read and respond by inject',
-  'Exercises',
-  'Participant workspace',
-  'Internal IT / Active / Inject 1 released',
-  'Only assigned releases appear. One agreed team response per position, with revisions. Tabs and refreshes retain local drafts; page reload is not durable storage.',
+  'Put the decision beside the response',
+  '',
+  'Your exercise',
+  'Business leadership   /   In progress   /   ' + situation,
+  'The role sees only updates sent to its inbox. On a larger display the reading text and response area grow together. Information-only follow-ups have no response form.',
   true,
 );
-tabs(main, ['Briefing', '1 / Files'], '1 / Files');
-const columns = stack(main, 'Inject beside team response', 992, 24, undefined, 'HORIZONTAL');
-const reading = stack(columns, 'Released inject', 584, 14, palette.white);
+text(
+  main,
+  'Exercise only. Do not contact real people or change systems.',
+  14,
+  'Medium',
+  palette.muted,
+);
+tabs(main, ['Briefing', '1', '2', 'Follow-up 2', '3', 'Follow-up 3', '4', '5'], '5');
+const columns = stack(main, 'Decision and response', 992, 24, undefined, 'HORIZONTAL');
+const reading = stack(columns, 'Released update', 584, 18, palette.white);
 pad(reading, 18);
-text(reading, 'Shared engineering files unavailable', 22, 'Semi Bold');
-text(reading, '+0 min / Released to Internal IT', 14, 'Medium', palette.green);
+text(reading, 'Update 5    /    3 h 10 min after the first report', 14, 'Medium', palette.muted);
+text(reading, 'Is it time to restart?', 22, 'Semi Bold');
+band(
+  reading,
+  'Discuss\nWho can approve restarting the service, and what do they need to see first?',
+);
 text(
   reading,
-  'Helpdesk ticket from Project team: Working files unavailable\nThe shared working files cannot be opened.\n\nDiscussion:\nWhat evidence and authority do you need before disruptive action?',
-  17,
+  'The team has been asked whether Attendance and authorised pick-up can restart. No one has confirmed that it is safe to do so.',
 );
-entry(reading, 'Attached image', 'Optional reviewed evidence image');
-actions(reading, ['Enlarge image', 'Download'], -1);
+text(reading, 'Chat message from Director', 15, 'Semi Bold');
+text(
+  reading,
+  'The four-hour target is getting closer. What recovery evidence and record checks should I see before deciding whether ClassHub can return to normal use?',
+);
+text(reading, 'Original update', 15, 'Medium', palette.green);
 const response = stack(columns, 'Team response', 384, 14, palette.white);
 pad(response, 18);
-text(response, 'Team response', 20, 'Semi Bold');
-field(response, 'Agreed actions', 'Preserve evidence and confirm the authorised scope.', 2);
-field(response, 'Team rationale', 'Avoid unsupported disruption or recovery claims.', 2);
-field(response, 'Information requests', 'What is known about the affected service?', 2);
+text(response, 'Team response', 19, 'Semi Bold');
+field(response, 'What will the team do, and who will do it?', '', 2);
+field(response, 'Why did you choose this?', '', 2);
+field(response, 'What else do you need to know? (optional)', '', 2);
 actions(response, ['Submit team response']);
 
 main = screen(
   7,
-  'Review the response and close',
+  'Review the current response first',
   'Exercises',
-  'Facilitator workspace',
-  'Run / Position 1 / Team response revision 1',
-  'Interpretation, disposition and closure are separate. Repeat the release/response/review/closure loop through five positions, then Complete run.',
+  'Exercises',
+  situation + '   /   In progress   /   7 of 8 updates sent',
+  'After closure the facilitator chooses one applicable follow-up, records why, then approves and sends it. In this example all three follow-ups are information only.',
 );
-text(main, 'Response interpretation', 20, 'Semi Bold');
-actions(main, ['Interpret response']);
-entry(main, 'Containment authority', 'Present / supported by an exact team-response quotation');
-entry(main, 'Recovery evidence', 'Missing / not mentioned; no executed failure is inferred');
-field(main, 'Review rationale', 'Checked the assessment and its exact quoted evidence.');
-actions(main, ['Accept interpretation', 'Edit assessment'], 0);
-text(main, 'Facilitator review', 20, 'Semi Bold');
-field(main, 'Disposition', 'Reviewed');
-actions(main, ['Record disposition', 'Close position']);
+text(main, 'Responses and outcomes', 20, 'Semi Bold');
+band(main, 'Update 5    /    Is it time to restart?    /    Response received', 'amber');
+const review = stack(main, 'Current response and review', 812, 24, undefined, 'HORIZONTAL');
+const saved = stack(review, 'Saved team response', 440, 12);
+text(saved, 'Agreed actions', 16, 'Semi Bold');
+text(saved, proposal);
+entry(
+  saved,
+  'Why the team chose this',
+  'A running server is not enough to trust collection records.',
+);
+entry(
+  saved,
+  'What the team needed to know',
+  'When can IT and Operations report their checks to the Director?',
+);
+text(saved, 'Follow-up conditions', 15, 'Medium', palette.green);
+const decision = stack(review, 'Facilitator review', 348, 12);
+text(decision, 'Facilitator review', 16, 'Semi Bold');
+field(decision, 'Review decision', 'Reviewed');
+field(decision, 'What did the team decide?', '', 2);
+field(decision, 'What is still unresolved?', '', 2);
+actions(decision, ['Save facilitator review']);
 
 main = screen(
   8,
-  'Debrief and capture the record',
+  'Capture the debrief',
   'Exercises',
-  'Facilitator workspace',
-  'Completed run / Record report',
-  'Record debrief feedback first, then capture. New entries affect only later snapshots. Immutable records remain cited and facilitator-only.',
+  'Exercises',
+  situation + '   /   Completed',
+  'Facilitator only. Record the debrief, then save a new copy to include later notes in the record used for a report. Older copies do not change.',
 );
-actions(main, ['Capture record snapshot']);
-field(main, 'Snapshot', 'Completed five-position example / immutable hash');
-tabs(main, ['Debrief', 'Records', 'After-action review'], 'Records');
-tabs(main, ['By objective', 'Timeline'], 'By objective');
-text(main, 'Containment authority', 20, 'Semi Bold');
-entry(main, '> Release', 'Shared engineering files unavailable / [release ab12]');
-entry(main, '> Team response', 'Agreed actions and rationale / [response cd34]');
-entry(main, '> Facilitator disposition', 'Reviewed / [disposition ef56]');
-actions(main, ['Expand all', 'Collapse all'], -1);
+tabs(main, ['Exercise', 'Exercise record'], 'Exercise record');
+actions(main, ['Save a new copy'], -1);
+tabs(main, recordTabs, 'Debrief');
+text(main, 'New debrief entry', 18, 'Semi Bold');
+field(main, 'What the facilitator observed', '', 2);
+field(main, 'What the exercise could not test', '', 2);
+entry(
+  main,
+  'Whose feedback are you summarising?',
+  'Business leadership   /   Service operations   /   Internal IT',
+);
+actions(main, ['Record debrief']);
+
+main = screen(
+  9,
+  'Separate proposals from open questions',
+  'Exercises',
+  'Exercise record',
+  situation + '   /   Saved exercise record',
+  'Facilitator only. Check the linked evidence, then accept, edit or reject the draft. A proposed action is not an assignment or proof that the work was done.',
+);
+tabs(main, recordTabs, 'After-action review');
+text(main, 'After-action review    /    Unreviewed draft', 20, 'Semi Bold');
 text(
   main,
-  'Open a record for its full fields, Identifiers and exact citations.',
+  'This review covers the discussion, not actions taken or services restored.',
   14,
   'Regular',
   palette.muted,
 );
-
-main = screen(
-  9,
-  'Review the after-action report',
-  'Exercises',
-  'After-action review',
-  'Selected immutable snapshot / Unreviewed draft',
-  'AI or manual draft, then accept/edit/reject with rationale. Findings cite saved records; proposed actions are not completed actions.',
+const summary = stack(main, 'Cited excerpts', 812, 20, undefined, 'HORIZONTAL');
+const team = stack(summary, 'Team response', 450, 8);
+text(team, 'What the team proposed', 16, 'Semi Bold');
+text(team, proposal, 15);
+text(team, 'Update 5   /   Team response', 14, 'Medium', palette.green);
+const open = stack(summary, 'Unresolved item', 342, 8);
+text(open, 'For follow-up', 16, 'Semi Bold', palette.amber);
+text(
+  open,
+  'Proposed paper attendance and a safe collection check. No one was assigned to check the printed list.',
+  15,
 );
-actions(main, ['Draft AAR', 'New manual AAR']);
-text(main, 'Objective review', 20, 'Semi Bold');
-entry(main, 'Strengths', 'Authority checks were included in the agreed response. [response cd34]');
+text(open, 'Update 3   /   Facilitator review', 14, 'Medium', palette.green);
+text(main, 'Supporting findings (9) and evidence', 15, 'Medium', palette.green);
+text(main, 'Proposed improvement actions    /    4 of 4 unassigned', 17, 'Semi Bold');
 entry(
   main,
-  'Areas for improvement',
-  'The response did not identify the required recovery evidence. [response cd34]',
+  'Decide who will check that the printed list is current before staff rely on it, and record the check.',
+  'Owner: Unassigned     Due: Not set     Status: Proposed',
+  'Update 3   /   Facilitator review',
 );
-text(main, 'Proposed improvement actions', 20, 'Semi Bold');
-entry(
-  main,
-  'Clarify the recovery-evidence checklist',
-  'Owner: Unassigned / Due: Not assigned / Status: Proposed',
-);
-field(main, 'Review rationale', 'Check attribution, quoted evidence and the proposed follow-up.');
-actions(main, ['Accept AAR', 'Edit draft', 'Reject AAR']);
+actions(main, ['Edit draft'], -1);
 
 for (const item of screens) {
   const body = item.main.parent;
-  const desired = Math.max(740, item.main.height);
-  body.resize(1040, desired);
-  body.counterAxisSizingMode = 'FIXED';
+  if (!body || body.type !== 'FRAME') throw new Error('Missing workspace');
+  body.minHeight = 740;
 }
-const footer = stack(root, 'Delivery boundaries', 3216, 10, palette.white);
+const footer = stack(root, 'How to read the example', 3216, 10, palette.white);
 pad(footer, 24);
-text(footer, 'Implemented scope and remaining work', 23, 'Semi Bold');
 text(
   footer,
-  'Implemented: synthetic source intake and confirmation; controlled five-position generation; reviewed role delivery; responses, interpretation, debrief, snapshots and AAR.',
+  '11 entries prepared     /     8 updates sent     /     5 team responses',
+  23,
+  'Semi Bold',
+);
+text(
+  footer,
+  'ClassHub illustrates practice towards Cyber Trust Promoter. The SME owns its self-assessment. No workbook answer, certification or live service recovery is inferred.',
   18,
 );
 text(
   footer,
-  'Still outstanding: approved response-dependent branching and recommendations, generated ten-position workflow, independent human evaluation and final Form B acceptance.',
-  18,
-  'Medium',
-  palette.amber,
-);
-text(
-  footer,
-  'Separate operational ownership: development skeleton only. No mixed-track run. No coaching retry, real incident execution, deployment or measured workload-saving claim.',
+  'The example uses a scripted rehearsal. Independent evaluation and Form B acceptance remain separate.',
   17,
   'Regular',
   palette.muted,
 );
-text(
-  footer,
-  'Operator profile binding and local worker management remain required. Assistant-led rehearsal is not independent human evaluation or evidence of actual recovery.',
-  17,
-  'Regular',
-  palette.muted,
-);
-root.placeholder = false;
+
+// Build beside the original. Publish only when the draft fits, then retain all old layers.
+function inspect(frame, issues) {
+  let end = 0;
+  const vertical = frame.layoutMode === 'VERTICAL';
+  for (const child of frame.children) {
+    const start = vertical ? child.y : child.x;
+    if (
+      start < end - 1 ||
+      child.x < -1 ||
+      child.y < -1 ||
+      child.x + child.width > frame.width + 1 ||
+      child.y + child.height > frame.height + 1 ||
+      (child.type === 'TEXT' && (child.textAutoResize !== 'HEIGHT' || child.height < 1))
+    ) {
+      issues.push({ id: child.id, name: child.name, parent: frame.id });
+    }
+    end = start + (vertical ? child.height : child.width);
+    if (child.type === 'FRAME') inspect(child, issues);
+  }
+}
+const issues = [];
+inspect(root, issues);
+if (issues.length)
+  return { createdNodeIds: created, mutatedNodeIds: mutated, draftId: root.id, issues };
+const replacement = [...root.children];
+for (const item of [...current.children]) {
+  root.appendChild(item);
+  mutated.push(item.id);
+}
+for (const item of replacement) current.appendChild(item);
+root.name = 'Archive - 10 November 2026 workflow';
+page.name = pageName;
+mutated.push(page.id, current.id);
+inspect(current, issues);
 return {
   createdNodeIds: created,
   mutatedNodeIds: mutated,
   pageId: page.id,
-  rootId: root.id,
+  rootId: current.id,
+  archiveId: root.id,
   screens: screens.map(({ number, title, panelId, screenId, contentId }) => ({
     number,
     title,
@@ -471,7 +572,8 @@ return {
     screenId,
     contentId,
   })),
-  textCount: root.findAllWithCriteria({ types: ['TEXT'] }).length,
-  frameCount: root.findAllWithCriteria({ types: ['FRAME'] }).length,
-  size: { width: root.width, height: root.height },
+  textCount: current.findAllWithCriteria({ types: ['TEXT'] }).length,
+  frameCount: current.findAllWithCriteria({ types: ['FRAME'] }).length,
+  size: { width: current.width, height: current.height },
+  issues,
 };

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Clock, FileText, Inbox, RefreshCw, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { ArrowDown, Clock, FileText, Inbox, RefreshCw, TriangleAlert } from 'lucide-react';
 import type { Actor } from '../contracts/profile.js';
 import type { ExerciseWorkspaceModel } from './use-exercise-workspace.js';
 import { useOutcomes, type OutcomeModel } from './use-outcomes.js';
@@ -12,8 +12,10 @@ import {
   updateName,
 } from './exercise-format.js';
 import { Blocks } from './exercise-blocks.js';
+import { ImageThumbnail } from './artefact-images.js';
 import { ResponseForm } from './response-form.js';
 import { SavedResponse } from './outcome-workspace.js';
+import './participant.css';
 
 type InboxItem = ExerciseWorkspaceModel['inbox'][number];
 // `order` is the release order; `number` and `name` show a follow-up under its parent's number.
@@ -61,10 +63,12 @@ function BriefingPanel({
 }
 
 function TeamResponsePanel({
+  ref,
   model,
   releaseId,
   blocked,
 }: {
+  ref: Ref<HTMLElement>;
   model: OutcomeModel;
   releaseId: string;
   blocked: boolean;
@@ -73,32 +77,31 @@ function TeamResponsePanel({
   const position = view?.positions.find((item) => item.releaseId === releaseId);
   const disabled = blocked || busy || !!pending || !!error;
   return (
-    <aside className="team-response" aria-label="Team response">
+    <aside ref={ref} tabIndex={-1} className="team-response" aria-label="Team response">
       <div className="section-heading">
         <h3>Team response</h3>
-        {position && (
-          <span className={`badge ${position.closed ? 'confirmed' : 'pending'}`}>
-            {position.closed ? 'Closed' : 'Open'}
-          </span>
-        )}
+        {position?.closed && <span className="badge confirmed">Closed</span>}
+        <button
+          className="icon-button"
+          title="Refresh team responses"
+          aria-label="Refresh team responses"
+          disabled={busy || !!pending}
+          onClick={() => void model.reload()}
+        >
+          <RefreshCw size={17} />
+        </button>
       </div>
       {!view ? (
         <p className="muted">{error ? 'Responses are unavailable.' : 'Loading responses...'}</p>
       ) : !position ? (
         <p className="muted">No team response is available for this update.</p>
-      ) : !position.responseExpected ? (
-        <p className="muted">For information only. No team response is needed.</p>
       ) : (
         <>
           {position.response ? (
             <SavedResponse response={position.response} />
-          ) : (
-            <p className="muted">
-              {position.closed
-                ? 'No team response was recorded.'
-                : 'No one has submitted a team response yet.'}
-            </p>
-          )}
+          ) : position.closed ? (
+            <p className="muted">No team response was recorded.</p>
+          ) : null}
           {!position.closed && view.run.state !== 'completed' && (
             <ResponseForm
               key={`${releaseId}/${saved}`}
@@ -114,6 +117,14 @@ function TeamResponsePanel({
   );
 }
 
+function storyTime(minutes: number) {
+  if (!minutes) return 'First report';
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  const duration = [hours && `${hours} h`, remainder && `${remainder} min`].filter(Boolean);
+  return `${duration.join(' ')} after the first report`;
+}
+
 function InjectPanel({
   entry,
   outcomes,
@@ -124,42 +135,81 @@ function InjectPanel({
   blocked: boolean;
 }) {
   const item = entry.item;
-  const parsed = item ? parseExerciseText(exerciseText(item.readingBody ?? item.body)) : null;
+  const responsePanel = useRef<HTMLElement>(null);
+  const position = outcomes?.view?.positions.find((slot) => slot.releaseId === entry.id);
+  const informationOnly = position?.responseExpected === false;
+  const showResponse = outcomes && !informationOnly;
+  const body = item?.readingBody ?? item?.body ?? '';
+  // Never look for a heading in a flattened email or transcript. Only the server can
+  // identify the prompt for this exact recipient and this released version.
+  const tail = item?.promptStart !== undefined ? body.slice(item.promptStart) : '';
+  const heading = 'Discussion:\n';
+  const questions = tail.startsWith(heading) ? tail.slice(heading.length).split('\n') : null;
+  const content =
+    item?.promptStart && (questions || informationOnly)
+      ? body.slice(0, item.promptStart - 2)
+      : body;
+  const parsed = item ? parseExerciseText(exerciseText(content)) : null;
   return (
-    <div className={`inject-view${outcomes ? ' with-response' : ''}`}>
+    <div className={`inject-view${showResponse ? ' with-response' : ''}`}>
       <article className="inbox-item" aria-labelledby={`inject-title-${entry.id}`}>
         <header className="inject-head">
-          <p className="inject-number">{entry.name}</p>
-          <h3 id={`inject-title-${entry.id}`}>{entry.title}</h3>
           <p className="inject-meta">
+            <span className="inject-number">{entry.name}</span>
             {parsed?.elapsedMinutes != null && (
               <span className="story-clock">
                 <Clock size={14} />
-                {parsed.elapsedMinutes} min into the exercise
+                {storyTime(parsed.elapsedMinutes)}
               </span>
             )}
-            {entry.item && (
-              <time dateTime={entry.item.releasedAt}>Sent {date(entry.item.releasedAt)}</time>
-            )}
           </p>
+          <h3 id={`inject-title-${entry.id}`}>{entry.title}</h3>
         </header>
+        {informationOnly && (
+          <p className="information-only">For information only. No team response is needed.</p>
+        )}
+        {questions && <Blocks blocks={[{ kind: 'list', title: 'Discussion', items: questions }]} />}
+        {position?.responseExpected &&
+          !position.closed &&
+          outcomes?.view?.run.state === 'active' && (
+            <button
+              className="jump-response"
+              onClick={() => {
+                responsePanel.current?.focus({ preventScroll: true });
+                responsePanel.current?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              <ArrowDown size={16} aria-hidden="true" />
+              Jump to response
+            </button>
+          )}
         {parsed ? (
-          <Blocks
-            blocks={parsed.blocks}
-            images={entry.item!.images}
-            factTitle="Organisation records"
-          />
+          <Blocks blocks={parsed.blocks} factTitle="Organisation records" />
         ) : (
           <p className="muted">Your role did not receive a message for this update.</p>
         )}
-        {item?.readingBody !== undefined && (
-          <details className="facilitator-note">
+        {item?.images?.map((image) => (
+          <details className="update-source" key={image.id}>
+            <summary>View image: {image.title}</summary>
+            <ImageThumbnail image={image} />
+          </details>
+        ))}
+        {item && (
+          <details className="update-source">
             <summary>Original update</summary>
+            <time dateTime={item.releasedAt}>Sent {date(item.releasedAt)}</time>
             <p className="preserve-lines">{item.body}</p>
           </details>
         )}
       </article>
-      {outcomes && <TeamResponsePanel model={outcomes} releaseId={entry.id} blocked={blocked} />}
+      {showResponse && (
+        <TeamResponsePanel
+          ref={responsePanel}
+          model={outcomes}
+          releaseId={entry.id}
+          blocked={blocked}
+        />
+      )}
     </div>
   );
 }
@@ -167,7 +217,9 @@ function InjectPanel({
 function label(position: Position | undefined, order: number) {
   if (!position) return { number: String(order), name: `Update ${order}` };
   return {
-    number: position.injectPosition + (position.followUp ? '+' : ''),
+    number: position.followUp
+      ? `Follow-up ${position.injectPosition}`
+      : String(position.injectPosition),
     name: updateName(position),
   };
 }
@@ -249,31 +301,17 @@ export function ParticipantExercise({
   return (
     <div className="participant-run">
       <div className="participant-summary">
-        <div>
-          <p className="summary-role">{roleName}</p>
-          <p className="muted">
-            {inbox.length
-              ? `${inbox.length} ${inbox.length === 1 ? 'update' : 'updates'} sent to you`
-              : 'Waiting for your first update'}
-            {clock !== null && ` · ${clock} min into the exercise`}
-          </p>
-        </div>
+        <p className="summary-role">{roleName}</p>
         <span className={`badge ${briefing.state === 'active' ? 'confirmed' : 'pending'}`}>
           {optionLabel(briefing.state)}
         </span>
-        {outcomes && (
-          <button
-            className="icon-button"
-            title="Refresh team responses"
-            aria-label="Refresh team responses"
-            disabled={outcomes.busy || !!outcomes.pending}
-            onClick={() => void outcomes.reload()}
-          >
-            <RefreshCw size={18} />
-          </button>
+        {active !== newest && clock !== null && (
+          <p className="muted">Latest update: {storyTime(clock)}</p>
         )}
+        <p className="exercise-reminder">
+          Exercise only. Do not contact real people or change systems.
+        </p>
       </div>
-      <p className="muted">Exercise only. Do not contact real people or change systems.</p>
       {outcomes?.error && (
         <p className="error" role="alert">
           <TriangleAlert size={18} />
@@ -293,7 +331,7 @@ export function ParticipantExercise({
         </p>
       )}
       <div
-        className="workspace-tabs inject-tabs"
+        className={`workspace-tabs inject-tabs${entries.length > 4 ? ' compact-tabs' : ''}`}
         role="tablist"
         aria-label="Exercise inbox"
         onKeyDown={keys}

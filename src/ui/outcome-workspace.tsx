@@ -75,7 +75,7 @@ export function OutcomeWorkspace({
   );
   return (
     <section className="run-section outcomes" aria-label="Responses and outcomes">
-      <div className="section-heading">
+      <div className="outcome-heading">
         <h2>Responses and outcomes</h2>
         <button
           className="icon-button"
@@ -86,6 +86,7 @@ export function OutcomeWorkspace({
         >
           <RefreshCw size={18} />
         </button>
+        {actor.role === 'facilitator' && <InterpretationStatus model={interpretations} />}
       </div>
       {error && (
         <p className="error" role="alert">
@@ -100,7 +101,6 @@ export function OutcomeWorkspace({
         </button>
       )}
       {!view && !error && <p role="status">Loading team responses...</p>}
-      {actor.role === 'facilitator' && <InterpretationStatus model={interpretations} />}
       {view && (
         <>
           {view.run.state === 'paused' && (
@@ -110,120 +110,6 @@ export function OutcomeWorkspace({
             </p>
           )}
           {!view.positions.length && <p className="muted">No exercise updates have been sent.</p>}
-          {view.positions.map((position) => (
-            <section
-              key={position.releaseId}
-              className="run-section"
-              aria-label={updateName(position)}
-            >
-              <div className="section-heading">
-                <h3>{updateName(position)}</h3>
-                <span className={`badge ${position.closed ? 'confirmed' : 'pending'}`}>
-                  {position.closed ? 'Closed' : 'Open'}
-                </span>
-              </div>
-              {position.response ? (
-                <SavedResponse response={position.response} />
-              ) : !position.responseExpected ? (
-                <p className="muted">For information only. No team response is needed.</p>
-              ) : (
-                <p className="muted">No team response recorded.</p>
-              )}
-              {'responses' in position && (
-                <>
-                  {position.responses.length > 1 && (
-                    <details>
-                      <summary>Earlier team responses ({position.responses.length})</summary>
-                      {position.responses.map((response) => (
-                        <SavedResponse key={response.id} response={response} />
-                      ))}
-                    </details>
-                  )}
-                  {position.dispositions.map((disposition) => (
-                    <div className="run-gap" key={disposition.id}>
-                      <strong>
-                        {
-                          {
-                            reviewed: 'Reviewed',
-                            'clarification-required': 'More information requested',
-                            hold: 'Kept open',
-                          }[disposition.decision]
-                        }{' '}
-                        / {date(disposition.recordedAt)}
-                      </strong>
-                      <p className="inject-body">{disposition.observations}</p>
-                      <p className="inject-body">{disposition.unresolvedGaps}</p>
-                    </div>
-                  ))}
-                  {position.closure && (
-                    <p className="run-notice">
-                      Reason for closing this update: {position.closure.rationale}
-                    </p>
-                  )}
-                  {position.response && (
-                    <InterpretationPanel
-                      model={interpretations}
-                      releaseId={position.releaseId}
-                      responseId={position.response.id}
-                      blocked={blocked || view.run.state === 'paused'}
-                    />
-                  )}
-                  {!position.closed &&
-                    position.releaseId === release?.id &&
-                    !!followUps?.length && (
-                      <section aria-label="Follow-up conditions">
-                        <h4>Follow-up conditions</h4>
-                        <ul>
-                          {followUps.map(({ option, trigger }) => (
-                            <li key={option}>
-                              <strong>{option.toUpperCase()}:</strong> {trigger}
-                            </li>
-                          ))}
-                        </ul>
-                        <p>
-                          If both or neither fit, keep the update open and ask what the team
-                          decided. A missing detail is not evidence that an action happened.
-                        </p>
-                      </section>
-                    )}
-                  {!position.closed &&
-                    view.run.state !== 'completed' &&
-                    !position.responseExpected && (
-                      <AcknowledgeForm
-                        key={`${position.releaseId}/${saved}`}
-                        position={position}
-                        run={view.run}
-                        disabled={disabled}
-                        submit={submit}
-                      />
-                    )}
-                  {!position.closed &&
-                    view.run.state !== 'completed' &&
-                    position.responseExpected && (
-                      <DispositionForm
-                        key={`${position.releaseId}/${saved}`}
-                        position={position}
-                        run={view.run}
-                        disabled={disabled}
-                        submit={submit}
-                      />
-                    )}
-                </>
-              )}
-              {actor.role === 'participant' &&
-                !position.closed &&
-                position.responseExpected &&
-                view.run.state !== 'completed' && (
-                  <ResponseForm
-                    key={`${position.releaseId}/${saved}`}
-                    position={position}
-                    run={view.run}
-                    disabled={disabled}
-                    submit={submit}
-                  />
-                )}
-            </section>
-          ))}
           {'completion' in view && view.completion && (
             <p className="run-notice" role="status">
               Exercise completed: {date(view.completion.recordedAt)}. {view.completion.rationale}
@@ -252,6 +138,146 @@ export function OutcomeWorkspace({
               </button>
             </fieldset>
           )}
+          {view.positions
+            .map((position) => (
+              <section
+                key={position.releaseId}
+                className="response-review"
+                aria-label={updateName(position)}
+              >
+                <details open={!position.closed}>
+                  <summary>
+                    <h3>{updateName(position)}</h3>
+                    <span>
+                      {review?.releases.find((item) => item.id === position.releaseId)?.title}
+                    </span>
+                    <span className={`badge ${position.closed ? 'confirmed' : 'pending'}`}>
+                      {position.closed
+                        ? 'Closed'
+                        : !position.responseExpected
+                          ? 'To acknowledge'
+                          : position.response
+                            ? 'Response received'
+                            : 'Awaiting response'}
+                    </span>
+                  </summary>
+                  <div className={position.closed ? undefined : 'review-columns'}>
+                    <div>
+                      {position.response ? (
+                        <SavedResponse response={position.response} />
+                      ) : !position.responseExpected ? (
+                        <p className="muted">For information only. No team response is needed.</p>
+                      ) : (
+                        <p className="muted">No team response recorded.</p>
+                      )}
+                      {'responses' in position && (
+                        <>
+                          {position.responses.length > 1 && (
+                            <details>
+                              <summary>
+                                Earlier team responses ({position.responses.length})
+                              </summary>
+                              {position.responses.map((response) => (
+                                <SavedResponse key={response.id} response={response} />
+                              ))}
+                            </details>
+                          )}
+                          {position.dispositions.map((disposition) => (
+                            <div className="run-gap" key={disposition.id}>
+                              <strong>
+                                {
+                                  {
+                                    reviewed: 'Reviewed',
+                                    'clarification-required': 'More information requested',
+                                    hold: 'Kept open',
+                                  }[disposition.decision]
+                                }{' '}
+                                / {date(disposition.recordedAt)}
+                              </strong>
+                              <p className="inject-body">{disposition.observations}</p>
+                              <p className="inject-body">{disposition.unresolvedGaps}</p>
+                            </div>
+                          ))}
+                          {position.closure && (
+                            <p className="run-notice">
+                              Reason for closing this update: {position.closure.rationale}
+                            </p>
+                          )}
+                          {!position.closed &&
+                            position.releaseId === release?.id &&
+                            !!followUps?.length && (
+                              <section aria-label="Follow-up conditions">
+                                <details>
+                                  <summary>Follow-up conditions</summary>
+                                  <ul>
+                                    {followUps.map(({ option, trigger }) => (
+                                      <li key={option}>
+                                        <strong>{option.toUpperCase()}:</strong> {trigger}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                  <p>
+                                    If both or neither fit, keep the update open and ask what the
+                                    team decided. A missing detail is not evidence that an action
+                                    happened.
+                                  </p>
+                                </details>
+                              </section>
+                            )}
+                        </>
+                      )}
+                    </div>
+                    {'responses' in position && (
+                      <>
+                        {!position.closed &&
+                          view.run.state !== 'completed' &&
+                          !position.responseExpected && (
+                            <AcknowledgeForm
+                              key={`${position.releaseId}/${saved}`}
+                              position={position}
+                              run={view.run}
+                              disabled={disabled}
+                              submit={submit}
+                            />
+                          )}
+                        {!position.closed &&
+                          view.run.state !== 'completed' &&
+                          position.responseExpected && (
+                            <DispositionForm
+                              key={`${position.releaseId}/${saved}`}
+                              position={position}
+                              run={view.run}
+                              disabled={disabled}
+                              submit={submit}
+                            />
+                          )}
+                      </>
+                    )}
+                    {actor.role === 'participant' &&
+                      !position.closed &&
+                      position.responseExpected &&
+                      view.run.state !== 'completed' && (
+                        <ResponseForm
+                          key={`${position.releaseId}/${saved}`}
+                          position={position}
+                          run={view.run}
+                          disabled={disabled}
+                          submit={submit}
+                        />
+                      )}
+                  </div>
+                  {'responses' in position && position.response && (
+                    <InterpretationPanel
+                      model={interpretations}
+                      releaseId={position.releaseId}
+                      responseId={position.response.id}
+                      blocked={blocked || view.run.state === 'paused'}
+                    />
+                  )}
+                </details>
+              </section>
+            ))
+            .reverse()}
         </>
       )}
     </section>

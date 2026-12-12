@@ -43,6 +43,9 @@ test('the standard two PDFs import as distinct documents without inferred links'
   await createDraft(page);
   const network = await upload(page, 'network', 'Network.pdf', pdfFixture('Records server'));
   expect(network.draft.claims).toEqual([]);
+  await expect(page.getByLabel('Source title', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Source file', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel(/^This source contains exercise material only/)).not.toBeChecked();
   const both = await upload(
     page,
     'irp',
@@ -56,6 +59,12 @@ test('the standard two PDFs import as distinct documents without inferred links'
   await expect(
     page.locator('.intake-source-row').filter({ hasText: 'Response.pdf' }),
   ).toContainText('Incident response plan');
+  await expect(page.getByLabel('Evidence source', { exact: true })).toHaveValue(
+    both.draft.sources[1]!.id,
+  );
+  await expect(page.locator('.intake-source-pane pre')).toContainText(
+    'The duty manager approves reopening.',
+  );
 });
 
 test('network and DOCX evidence become a reviewed typed snapshot, export and survive reload on desktop and mobile', async ({
@@ -164,6 +173,18 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export confirmed profile' }).click();
   expect((await download).suggestedFilename()).toBe(`${imported.draft.id}.json`);
+  // The new profile is reviewable immediately, independently of the generation target.
+  await page.getByRole('button', { name: 'Organisation profile', exact: true }).click();
+  const organisation = page.getByLabel('Organisation to review', { exact: true });
+  await expect(organisation).toHaveValue('example-sme-01');
+  await page.getByLabel('Search profile').fill('unrelated');
+  await page.getByRole('checkbox').check();
+  await organisation.selectOption(ref.profileId);
+  await expect(page.getByRole('heading', { name: 'Synthetic intake demonstration' })).toBeVisible();
+  await expect(page.getByLabel('Search profile')).toHaveValue('');
+  await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();
+  await organisation.selectOption('example-sme-01');
+  await expect(page.getByRole('button', { name: 'Confirm profile' })).toBeDisabled();
   await page.reload();
   await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
   await page.getByLabel('Source review draft', { exact: true }).selectOption(imported.draft.id);

@@ -10,6 +10,8 @@ Use only the approved example documents, not company network diagrams, confident
 
 Before choosing a scenario, ask **"What do you want to practise today?"** and, separately, **"Is there a Cyber Trust tier you are aiming for, or are you exploring?"** An SME can use the same incident to get familiar with its plan, practise stakeholder decisions, or review what to change and how it will check that change. These are facilitator questions, not app controls, a certification assessment or a requirement to declare the SME's current tier. See the [tier and evidence guide](research/cyber-trust-exercise-roles.md#choosing-an-exercise-goal-before-play).
 
+For a Cyber Trust exercise, use the [clause and Excel map](cyber-trust.md#incident-response) to pick the decision to observe. Keep the [facilitator evidence sheet](evaluation/merlion-review-worksheet.md#cyber-trust-evidence) outside the app. Do not upload the assessment workbook or turn a team response into a Yes answer.
+
 The **operator** starts the app, sets up the chosen organisation and supplies access codes. The **facilitator** checks the material, controls each release and reviews decisions. **Participants** represent their assigned functions: in ClassHub these are leadership, service operations and internal IT. The earlier SME01 example uses engineering operations instead of service operations. Nobody makes real calls or payments, sends notices, or changes a system during play.
 
 ## 1. Check the organisation
@@ -22,11 +24,11 @@ The **operator** starts the app, sets up the chosen organisation and supplies ac
 
 <a id="step-3-ask-the-operator-to-select-the-confirmed-profile"></a>
 
-**Operator handoff:** A newly confirmed profile does not automatically become the one used for exercise preparation. Give the operator the exact confirmed version. Ask them to configure it before play, protect saved work and restart the app and required workers. Sign in again and check the organisation and version under **Prepare the exercise**. If they do not match, stop. The **Organisation profile** landing page is not a selector for all uploads.
+**Operator handoff:** If several profiles are available, use the organisation selector in **Organisation profile** to review one and its activity. Selecting or confirming a profile does not change which one the app uses to prepare exercises. Give the operator the exact confirmed version. Ask them to protect saved work, configure that version and restart the app and required workers. Sign in again and check the organisation and version under **Prepare the exercise**. If they do not match, stop.
 
 ## 2. Prepare the exercise
 
-In **Briefing**, open **Cyber Trust stakeholder coverage** and compare the [CSA functions](research/cyber-trust-exercise-roles.md) with the people and source claims available for this exercise. A legal adviser need not be a fourth participant; a privacy lead is not automatically legal counsel. Distinguish requesting advice, approving a message and speaking for the company.
+In **Briefing**, open **Who decides, who advises and who shares updates?** Compare the [CSA functions](research/cyber-trust-exercise-roles.md) with the responsibilities in the plan. A legal adviser need not be a fourth participant; a privacy lead is not automatically legal counsel. Distinguish requesting advice, approving a message and speaking for the company.
 
 1. In **Prepare the exercise**, choose a scenario and check whether it fits this organisation. Scenarios marked "Wording not yet reviewed" cannot be used yet. Resolve missing information with the operator or leave it recorded as unknown. Do not change facts simply to pass a check.
 2. Choose an existing editable draft, or use **Generate draft** to request a new one. A generated draft is a suggestion; it has not been sent to anyone. A locked package or completed exercise is not an editable draft.
@@ -34,7 +36,7 @@ In **Briefing**, open **Cyber Trust stakeholder coverage** and compare the [CSA 
 4. Read each of the five **Exercise updates** from the intended role's point of view. What changed? What decision is needed now? Check the message, sender, exercise time and recipients. Preview the saved role messages. Keep the expected answers and your evaluation notes private. Use [Writing for exercise teams](writing-for-exercise-teams.md) when a label needs a plain explanation.
 5. An image is optional. Generate one only from a saved exercise message. Check its words, dates and intended recipients before attaching it. If it is wrong, use the text alone. Attaching an image makes that update due for review again.
 6. Each of the three decision updates has two **follow-ups**. Read each condition alongside what the team would see. A and B are not scores: each message must remain true for the response that selects it. If a team's answer does not clearly fit, clarify it before closing the main update. You send only the chosen follow-up. In a new draft the five events have a fixed order, and a decision with attached follow-ups cannot be moved. You can review, correct or reject the proposed content; changing a decision update puts both follow-ups back to review. Make a follow-up require a response only if it asks for a genuinely new decision.
-7. Save changes and accept each suitable update and follow-up. If it is wrong, reject or correct it and review it again. Once all five updates and six follow-ups are accepted and the required decisions are covered, select **Approve and lock package**. This locks this version and creates a run. It does not start play or send a message.
+7. Save changes and accept each suitable update and follow-up. If it is wrong, reject or correct it and review it again. Once all five updates and six follow-ups are accepted and the required decisions are covered, select **Approve and lock package**. The approved briefings and updates become read-only. This creates a run but does not start play or send a message.
 
 ## 3. Brief the team and send one update
 
@@ -46,36 +48,38 @@ In **Briefing**, open **Cyber Trust stakeholder coverage** and compare the [CSA 
 
 ## 4. Record the team's decision
 
-Nominate one person to submit the team's response. The response is shared; different roles do not need to submit three separate answers. Ask the team what it would do next, why and what information it needs.
+Nominate one person to submit the team's shared response. Ask what the team would do next, why and what information it needs. In **Responses and outcomes**, the current update opens first with the response and review together. Expand a closed update to check an earlier decision.
 
 Example: "Hold the customer review for now. We know the drawings will not open, but we do not know why. Ask IT to check who else is affected before we shut anything down." This records a proposed action, not a completed check.
 
 - **Questions:** Answer during the discussion. To keep a question in the record, log the actual question and a source-supported answer before closing the update. If nobody knows, record that. A facilitator's private clarification does not send a message; tell the team the answer as well.
 - **Optional AI review:** Compare any proposed interpretation with the team's exact words. Accept, edit or reject it, or record your own assessment. An AI interpretation cannot close an update. Check the latest response version if the team edits its answer.
-- **Facilitator review:** On an open decision update, compare the team's response with the two **Follow-up conditions**. If both or neither fit, ask a neutral question about what the team decided and keep the update open. An interpretation that recommends neither is not an instruction to choose B. Record the decision, the reason and anything unresolved. If there was no response, say so; do not invent a reply. Save the review before closing the update.
+- **Facilitator review:** On an open decision update, expand **Follow-up conditions** and compare both options with the team's response. If both or neither fit, ask a neutral question about what the team decided and keep the update open. An interpretation that recommends neither is not an instruction to choose B. Record the decision, the reason and anything unresolved. If there was no response, say so; do not invent a reply. Save the review before closing the update.
 - **Information-only follow-up:** The team reads it and does not answer. Note what the team said about it under **Acknowledge follow-up** and select **Acknowledge and close**. It is recorded as information delivered, not as an unanswered update.
 - **Finish:** Repeat for all five updates and the three chosen follow-ups, then record why the discussion is complete. Completing a run does not mean the service was restored. A justified decision to keep it offline is a valid final outcome.
 
 ## 5. Debrief and review the report
 
-Ask what helped the team decide and what was missing. Record participant feedback separately from facilitator observations. Attribute feedback only to people who actually gave it.
+After completing the run, open **Exercise record**. Only the facilitator can access **Debrief**, **Records** and **After-action review**. Ask what helped the team decide and what was missing. In **Debrief**, record feedback separately from facilitator observations. Attribute feedback only to people who actually gave it.
 
-In the completed run, select **Save a copy of the exercise record**. This fixed copy is sometimes called a snapshot. Choose that record when preparing an after-action report (AAR). Later feedback or reviews do not change an existing copy. Save a new one if those changes belong in the report.
+Select **Save a copy of the exercise record**. Choose this fixed copy when preparing an after-action report (AAR). Later feedback or reviews do not change it. Select **Save a new copy** if those changes belong in the report.
 
-In **After-action review**, select **Write report yourself** to draft without AI. **Draft report with AI** sends the selected exercise record when you request it; check permission and the subscription allowance first. For each finding, open the cited record, check the speaker and copy the supporting words exactly. Do not turn a suggestion into a completed action or an incomplete source document into a participant failure. If you are not ready to approve the report, leave the draft unreviewed.
+In **After-action review**, open **New report draft** and select **Write report yourself** to draft without AI. **Draft report with AI** sends the selected exercise record when you request it; check permission and the subscription allowance first.
+
+Start with **What the team proposed** and **For follow-up**. These highlights do not cover every finding. Expand the supporting findings and evidence to check each citation, speaker and exact wording. Do not turn a suggestion into a completed action or an incomplete source document into a participant failure. If you are not ready to approve the report, leave the draft unreviewed.
 
 Agree improvement owners and due dates outside the app before assigning them. An assigned action is not a completed action. There is no participant report download or completed-action tracker in this version. Share only reviewed findings with the team; a backup is not a report.
 
 ## Participant instructions
 
 1. Sign in with your own access code. Choose the exercise named by the facilitator and read your role briefing.
-2. Open the numbered update when the facilitator sends it. Other roles may receive different messages. Do not run a command or contact a real supplier. A follow-up appears as, for example, **Update 1 follow-up**. If it says it is for information only, read it and discuss it; there is nothing to submit.
-3. Discuss three things: What would we do now? Why? What do we still need to know? If you recommend waiting, say what evidence would change the decision.
-4. Choose one person to record the agreed answer. Submit it and check the saved response. To change it, agree a correction and edit the existing response.
+2. Open the numbered update when the facilitator sends it. Other roles may receive different messages. Do not run a command or contact a real supplier. For an information-only follow-up, read and discuss the message; there is nothing to submit.
+3. Look for **Discuss** and read the message before answering. What would we do now? Why? What do we still need to know? If you recommend waiting, say what evidence would change the decision.
+4. Choose one person to record the agreed answer under **Team response**. On a narrow screen, use **Jump to response**. Submit it and check the saved response. To change it, agree a correction and edit the existing response.
 5. Ask the facilitator about missing information. The form does not contact anyone. If play pauses, do not reload a page that holds unsaved work.
 6. After the last update, say which decision was hardest and what would have helped. Ask the facilitator for the reviewed findings. Private notes and the report are not participant screens.
 
-On some older updates, select **Original update** to see the exact words the team received. The reading view explains the app's labels and questions. It keeps quoted messages as written. Use the saved original when you cite an earlier exercise.
+Open **Original update** to check the exact message your role received and when it was sent. The time beside the update title is part of the scenario, measured from the first report. It is not the time spent discussing the exercise.
 
 ## When something does not work
 

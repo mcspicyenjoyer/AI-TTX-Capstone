@@ -1074,7 +1074,7 @@ test('legacy inbox derives a reading copy only for the exact released role witho
   const inbox = async (username: string) => {
     const res = await query(run + '/inbox', undefined, username);
     assert.equal(res.statusCode, 200, res.body);
-    return res.json() as { body: string; readingBody?: string }[];
+    return res.json() as { body: string; readingBody?: string; promptStart?: number }[];
   };
   const initial = await review();
   await write('start', {
@@ -1116,6 +1116,10 @@ test('legacy inbox derives a reading copy only for the exact released role witho
     assert.ok(item!.body.includes('UNKNOWN / TE-FS01 / restore-tested:'));
     const reading = item!.readingBody;
     assert.ok(reading);
+    assert.equal(
+      reading.slice(item!.promptStart),
+      'Discussion:\nWhat stopped working? What still works? What would confirm the cause?',
+    );
     assert.ok(reading.includes(story));
     assert.ok(reading.includes('Engineering service depends on TE-FS01.'));
     assert.ok(
@@ -1157,6 +1161,7 @@ test('legacy inbox derives a reading copy only for the exact released role witho
     const [item] = await inbox('player-engineering');
     assert.equal(item!.body, delivery.body);
     assert.equal(Object.hasOwn(item!, 'readingBody'), false);
+    assert.equal(Object.hasOwn(item!, 'promptStart'), false);
   } finally {
     db.close();
   }

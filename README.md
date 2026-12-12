@@ -28,9 +28,9 @@ Use SME02's [network PDF and incident response plan](docs/user-guide.md#1-check-
 
 Historical design references: the [five-inject workflow](docs/diagrams/ttx-five-inject-workflow.svg), [editable scene](docs/diagrams/ttx-five-inject-workflow.excalidraw) and [PNG](docs/diagrams/ttx-five-inject-workflow.png) include deferred coaching/readiness features. The [nine-screen storyboard](docs/diagrams/ttx-screen-concepts.svg), [editable scene](docs/diagrams/ttx-screen-concepts.excalidraw) and [PNG](docs/diagrams/ttx-screen-concepts.png) also predate current scope. They are layout/design references, not baseline acceptance or implemented behaviour; use PROJECT and WORK for current direction.
 
-The [current editable Figma storyboard](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=13-3), refreshed at the 10 November parser checkpoint, covers the implemented five-position intake-to-AAR workflow, participant tabs, facilitator review/report sections and literal story presentation. It predates the later ADR-047 label cleanup. The September page is preserved as an archive. The new page uses native editable text/frame layers, not screenshots or an interactive prototype; the historical local exports above are not synchronised. See [maintenance notes](docs/diagrams/current-storyboard.md).
+The [editable ClassHub storyboard](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=13-3) shows the current nine screens, from the two source documents to the facilitator's after-action review. Panel 06 shows the leadership decision and shared response side by side. These are editable examples, not screenshots or an interactive prototype. See [figure notes and archives](docs/diagrams/current-storyboard.md).
 
-The archived September Figma page and HTML component illustration retain the older design. Follow PROJECT for baseline scope; neither they nor the current storyboard are automatically updated when repository plans change.
+The September and November designs are archived. The older local exports and HTML illustration do not synchronise with Figma. Use PROJECT for current scope.
 
 ## Start here
 | Document | Authoritative purpose |
@@ -42,6 +42,7 @@ The archived September Figma page and HTML component illustration retain the old
 | [Work](docs/WORK.md) | Current state, verification evidence and next bounded task |
 | [Quality](docs/QUALITY.md) | Acceptance cases, software tests and AI evaluation |
 | [Form B matrix](docs/form-b-alignment.md) | All twelve objectives and fourteen deliverables, linked to requirements and current gaps |
+| [Cyber Trust map](docs/cyber-trust.md) | CSA clauses, self-assessment rows, exercise evidence and what the SME must verify |
 | [Threat-pathway template](THREAT_PATHWAY_TEMPLATE.md) | Authoring aid for grounded scenario preparation, not an approved scenario or generator |
 | [Operational handoff](docs/operational-handoff.md) | Runnable entry, shared API, contribution boundaries and local workflow |
 | [Agent instructions](AGENTS.md) | Repository working rules |

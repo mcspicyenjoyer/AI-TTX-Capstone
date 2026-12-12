@@ -26,7 +26,7 @@ import { Store } from './storage.js';
 import { AppError } from './errors.js';
 import { checkRunBinding } from './exercise-validation.js';
 import { fingerprint } from './integrity.js';
-import { legacyReadingBody } from './generation-content.js';
+import { legacyReadingBody, releasedPromptStart } from './generation-content.js';
 import { readStored } from './validation.js';
 
 function conflict(message: string): never {
@@ -227,12 +227,10 @@ export class ExerciseService {
       definition.kind === 'generated-five-inject'
         ? this.store.generation.get(definition.id)?.draft
         : undefined;
+    const frozen =
+      draft?.status === 'frozen' && draft.runId === runId && draft.frozenPackageHash === hash;
     const source =
-      draft &&
-      !draft.wordingVersion &&
-      draft.status === 'frozen' &&
-      draft.runId === runId &&
-      draft.frozenPackageHash === hash
+      frozen && !draft.wordingVersion
         ? this.store.profile(definition.profileId, definition.profileRevisionId)
         : undefined;
     return releases.map((release) => {
@@ -242,16 +240,25 @@ export class ExerciseService {
         (item) => item.id === release.injectId && item.revisionId === release.injectRevisionId,
       );
       const approvedRoleBody = inject?.roleBodies?.find((item) => item.roleId === member.roleId);
-      const readingBody =
-        draft &&
-        source &&
-        source.contentHash === definition.profileHash &&
+      let readingBody: string | undefined;
+      let promptStart: number | undefined;
+      if (
+        frozen &&
         member.roleId &&
         inject?.position !== undefined &&
         delivery &&
         approvedRoleBody?.body === body
-          ? legacyReadingBody(draft, source.profile, inject.position, member.roleId, body)
-          : undefined;
+      ) {
+        if (source?.contentHash === definition.profileHash)
+          readingBody = legacyReadingBody(
+            draft,
+            source.profile,
+            inject.position,
+            member.roleId,
+            body,
+          );
+        promptStart = releasedPromptStart(draft, inject, member.roleId, body, readingBody);
+      }
       return {
         id: release.id,
         runId,
@@ -261,6 +268,7 @@ export class ExerciseService {
         body,
         releasedAt: release.releasedAt,
         ...(readingBody ? { readingBody } : {}),
+        ...(promptStart !== undefined ? { promptStart } : {}),
         ...(delivery?.images ? { images: delivery.images } : {}),
       };
     });

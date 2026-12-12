@@ -365,16 +365,38 @@ export function RecordReportWorkspace({
 
   return (
     <section className="record-report-workspace" aria-label="Exercise record workspace">
-      <div className="run-actions">
+      <div className="report-controls">
+        {!!list.length && (
+          <label>
+            Saved exercise record
+            <select
+              aria-label="Saved exercise record"
+              value={view?.report.id ?? ''}
+              disabled={busy || !!pending}
+              onChange={(event) => {
+                if (event.target.value !== view?.report.id && aarGuard.canLeave())
+                  void load(event.target.value);
+              }}
+            >
+              {!view && <option value="">Select a saved record</option>}
+              {list.map((item, i) => (
+                <option key={item.id} value={item.id}>
+                  {i + 1}. {date(item.createdAt)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button
-          className="primary"
+          className={list.length ? 'secondary' : 'primary'}
+          aria-label="Save a copy of the exercise record"
           disabled={busy || !!pending}
           onClick={() => {
             if (aarGuard.canLeave()) void load(undefined, crypto.randomUUID());
           }}
         >
           <Camera size={18} />
-          Save a copy of the exercise record
+          {list.length ? 'Save a new copy' : 'Save a copy of the exercise record'}
         </button>
         <button
           className="icon-button"
@@ -404,27 +426,6 @@ export function RecordReportWorkspace({
       {busy && <p role="status">Loading the saved exercise record...</p>}
       {!busy && !list.length && !error && (
         <p className="muted">No exercise record has been saved yet.</p>
-      )}
-      {!!list.length && (
-        <label className="exercise-picker">
-          Saved exercise record
-          <select
-            aria-label="Saved exercise record"
-            value={view?.report.id ?? ''}
-            disabled={busy || !!pending}
-            onChange={(event) => {
-              if (event.target.value !== view?.report.id && aarGuard.canLeave())
-                void load(event.target.value);
-            }}
-          >
-            {!view && <option value="">Select a saved record</option>}
-            {list.map((item, i) => (
-              <option key={item.id} value={item.id}>
-                {i + 1}. {date(item.createdAt)}
-              </option>
-            ))}
-          </select>
-        </label>
       )}
       <div className="workspace-tabs report-sections" role="tablist" aria-label="Report sections">
         {sections.map(([id, label, Icon]) => (

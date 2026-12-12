@@ -11,14 +11,11 @@ function ClaimLines({ claims, describe }: { claims: PathwayClaim[]; describe: De
         const description = describe?.(claim.claimId);
         return (
           <li key={claim.claimId}>
-            <span className={claim.status === 'fact' ? 'badge' : 'badge pending'}>
-              {optionLabel(claim.status)}
-            </span>{' '}
             {description ?? claim.text}
             <details>
               <summary>Profile record</summary>
               <p>
-                {claim.text} <code>{claim.claimId}</code>
+                {claim.text} <code>{claim.claimId}</code> ({optionLabel(claim.status)})
               </p>
             </details>
           </li>
@@ -125,46 +122,36 @@ export function ThreatPathwayView({
       <p className="muted">{pathway.title}. For the facilitator only.</p>
       <ol className="pathway-route" aria-label="Possible business impact">
         <li>
-          <span>How it started</span>
-          {pathway.entryHypotheses.length
-            ? `${pathway.entryHypotheses.length} possible ${pathway.entryHypotheses.length === 1 ? 'route' : 'routes'}, not confirmed`
-            : 'Unknown; no access link recorded'}
+          <span>Work at risk</span>
+          {scenarioServices.map((service) => service.name).join('; ') || 'None selected'}
         </li>
         <li>
           <span>System at risk</span>
           {pathway.target.name}
         </li>
         <li>
-          <span>Work that depends on it</span>
-          {scenarioServices.map((service) => service.name).join('; ') || 'None selected'}
-        </li>
-        <li>
           <span>Unconfirmed details</span>
           {pathway.gaps.length}
         </li>
       </ol>
-      <h3>How might someone have gained access?</h3>
-      <p>
-        The starting point is unknown. An access link shows a possible route, not proof anyone used
-        it.
-      </p>
-      {pathway.entryHypotheses.length ? (
-        pathway.entryHypotheses.map((node) => (
-          <details key={node.entityId}>
-            <summary>
-              {node.name} <span className="badge pending">Possible route</span>
-            </summary>
-            <ClaimLines claims={node.claims} describe={describeClaim} />
-          </details>
-        ))
-      ) : (
-        <p className="muted">No confirmed access link to the target is recorded.</p>
-      )}
       <h3>What is still uncertain?</h3>
-      <p className="muted">
-        These details are not confirmed facts. Leave them open for discussion.
-      </p>
       <ClaimLines claims={pathway.gaps} describe={describeClaim} />
+      <h3>How might someone have gained access?</h3>
+      {pathway.entryHypotheses.length ? (
+        <>
+          <p>The starting point is unknown. A possible route does not mean anyone used it.</p>
+          {pathway.entryHypotheses.map((node) => (
+            <details key={node.entityId}>
+              <summary>
+                {node.name} <span className="badge pending">Possible route</span>
+              </summary>
+              <ClaimLines claims={node.claims} describe={describeClaim} />
+            </details>
+          ))}
+        </>
+      ) : (
+        <p>The records do not show how anyone might have gained access to {pathway.target.name}.</p>
+      )}
       <h3>What the profile says</h3>
       <details>
         <summary>

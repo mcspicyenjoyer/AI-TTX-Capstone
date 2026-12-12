@@ -9,6 +9,7 @@ import {
   type StorylineArtefact,
 } from '../contracts/generation.js';
 import { RoleMessages } from './exercise-blocks.js';
+import { DraftFields } from './draft-fields.js';
 import { exerciseText, optionLabel as label } from './exercise-format.js';
 
 type Pending = { url: string; body: object };
@@ -143,8 +144,9 @@ export function FollowUpReview({
         })}
       </div>
       {edit && inject && (
-        <div className="package-editor-grid">
-          <fieldset disabled={!editable || disabled}>
+        <div className={editable ? 'package-editor-grid' : 'approved-update'}>
+          {!editable && <p className="muted">{edit.elapsedMinutes} min after the first report</p>}
+          <DraftFields editable={editable} disabled={disabled}>
             <legend>{prefix} details</legend>
             <label>
               Team response
@@ -344,7 +346,7 @@ export function FollowUpReview({
                 </select>
               </label>
             ))}
-          </fieldset>
+          </DraftFields>
           <div>
             <h4>What each role will see if you choose it</h4>
             <RoleMessages roles={view.preview!.roles} bodies={inject.roleBodies!} />

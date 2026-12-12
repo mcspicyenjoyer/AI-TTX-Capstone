@@ -10,7 +10,7 @@ The [completed author rehearsal](classhub-rehearsal-2026-12-09.md) supplies the 
 | --- | --- | --- |
 | FB-01/02: requirements, boundaries and guidance | Map each requirement to a source, test or demonstration point. Distinguish the Tier 3 exercise objective from certification and from the Form B AAR. | Supervisor or subject-matter feedback on the interpretation. |
 | FB-03/04/05: reference pack, intake and validated profile | Freeze the source editions, expected facts, missing facts and conflicts. Run known-answer and withheld-input tests; record omissions, unsupported additions and time spent correcting them. Preserve exact profile version and source locators. | Independent comparison with source documents. An author's operational confirmation is not an independent rating. |
-| FB-06/07: pathway, MSEL and role artefacts | Resolve the documented internal-IT case-fit issue. Generate from the confirmed profile, review each entry, and freeze five main updates plus six alternatives. Map each to a source **or an explicit scenario assumption**, recipient, decision, expected action and criterion. Inspect all eight possible routes for coherent consequences. | Review of realism, appropriateness and whether alternatives still make sense after an ambiguous or deferred decision. |
+| FB-06/07: pathway, MSEL and role artefacts | Verify the internal support route for the chosen system. Generate from the confirmed profile, review each entry, and freeze five main updates plus six alternatives. Map each to a source **or an explicit scenario assumption**, recipient, decision, expected action and criterion. Inspect all eight possible routes for coherent consequences. | Review of realism, appropriateness and whether alternatives still make sense after an ambiguous or deferred decision. |
 | FB-08/09: play, interpretation and branch choice | Rehearse the frozen case with separate role views. Save actual responses, recommendations, reasons, manual overrides and refusals. Show a pause, stale approval and manual continuation with AI unavailable on disposable records. Mark scripted or AI-played responses as such. | Blind human branch choices and interpretation judgements; actual end-user experience. |
 | FB-10/11: record, AAR and validation report | Draft the AAR from that run's snapshot. Audit each finding against its citation. Record failures, corrections and limitations, including which incomplete inputs still supported a useful decision and which did not. | Independent judgement of accuracy, usefulness and prioritisation of actions. |
 | FB-12: handover and assessment | Rehearse setup from clean data; verify a school-safe input-to-AAR demonstration. Finish operating/troubleshooting notes, report and slides. Index the [14 deliverables](../form-b-alignment.md#deliverable-coverage) by exact artefact and version. | Independent handover feedback or assessor acceptance. If academic timing does not allow later feedback, seek an agreed alternative or record the limitation; do not backdate a review. |
@@ -65,4 +65,38 @@ Complete only after a run. Start from the immutable exercise record; distinguish
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |
 
-Keep the raw proposal, the author's corrected draft and any later human-reviewed version distinct. Leave attendance, action owners, dates, signatures and review decisions blank until evidenced. The current Merlion source test stopped before package generation and has no exercise findings to enter here.
+Keep the raw proposal, the author's corrected draft and any later human-reviewed version distinct. Leave attendance, action owners, dates, signatures and review decisions blank until evidenced. The source-withholding study stopped before generation. The later ClassHub rehearsal is author evidence only; it does not fill these independent review fields.
+
+## Cyber Trust evidence
+
+Facilitator use only. Keep a separate copy for each run outside the repository. The [clause map](../cyber-trust.md) identifies the workbook cells. This is a working record, not an extra participant form or a condition for starting the app.
+
+**Before play.** Agree the exercise goal, service, pillar, plan edition and the decision to observe. Record a plan locator, a reported practice, a conflict or an unknown separately. Do not infer a defect just because a file or a participant did not supply an answer.
+
+| Item | Reference or observation |
+| --- | --- |
+| Case, date, run ID, facilitator and mode (scripted or independent) | |
+| Service, scope, exercise goal, CTM clause and workbook edition/row | |
+| A.9.4(a): roles and limits of authority | |
+| A.9.4(a): detection, response and recovery steps | |
+| A.9.4(a): escalation audiences, triggers and timelines | |
+| A.9.4(b-d): distribution, prior lessons and last plan review, if checked | |
+| B.21.3: date and evidence of a separate verified contact check, if available | |
+
+**During play (B.21.4).** For each relevant function, distinguish present, represented, simulated and absent. Include management, technical response, legal advice, communications and service operations where relevant. A person may represent several functions. Use neutral prompts: "Who makes that call?", "What would you check first?", "Who needs an update, and when?" Do not record personal contact details or presume everyone understood a single submitted answer.
+
+| Function and attendance | Inject / record ID | What the person explained or decided | Authority or evidence cited | Unresolved point or assistance needed |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+**After play (B.21.5).** Tie each proposed change to an observed decision and a plan reference. Distinguish a plan gap, a briefing gap, an incomplete answer and a point that needs verification. Use the finding table above. Record the human decision, what changed, and the later check separately. A proposed investigation is not an investigation result (B.21.6).
+
+| Finding ID | Reviewer and decision date | Agreed change or reason to retain current practice | Evidence of implementation | Retest date, result and evidence |
+| --- | --- | --- | --- | --- |
+| | | | | |
+
+**Optional handoff to the SME.** Only cross-reference a suitable risk in `CS Risk Assessment`. Leave it unmatched if the scenario differs materially. Do not overwrite a prefilled risk or use the assessment workbook as a log of every exercise action. A reviewer can propose N; only the SME can confirm M and O:Q. Use R for a permitted record reference, not private evidence.
+
+| Pillar, risk ref and row | M: decision | N: suggested activity | O: owner | P: target date | Q: actual status | R: remarks / evidence ID |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |

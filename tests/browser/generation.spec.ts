@@ -103,7 +103,7 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await expect(pathway.getByText(/The starting point is unknown/)).toBeVisible();
   await pathway.getByText('Original incident mapping note', { exact: true }).click();
   await expect(pathway.getByText(/How this started is not known\./)).toBeVisible();
-  await pathway.getByText('TE-VPN01', { exact: false }).first().click();
+  await pathway.locator('summary').filter({ hasText: 'TE-VPN01' }).click();
   await expect(pathway.getByText('Possible route', { exact: true })).toBeVisible();
   const access = pathway
     .getByRole('listitem')
@@ -118,7 +118,9 @@ test('generated package review edit reject freeze at desktop and mobile widths',
     .getByRole('listitem')
     .filter({ hasText: 'Restore test for TE-FS01' })
     .first();
-  await expect(restore.getByText('Not known', { exact: true })).toBeVisible();
+  await expect(restore).toBeVisible();
+  await expect(restore).toContainText(/^To confirm: Restore test for TE-FS01/);
+  await expect(restore).not.toContainText('Not known', { useInnerText: true });
   await restore.getByText('Profile record', { exact: true }).click();
   await expect(restore.locator('details p')).toContainText(
     'Not confirmed in the records: Restore test for TE-FS01.',
@@ -211,7 +213,7 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await expect(page.getByRole('tab', { name: /^Exercise updates/ })).toContainText('11/11');
   await expect(freeze).toBeEnabled();
   await step('Briefing');
-  await page.getByText('Cyber Trust stakeholder coverage', { exact: true }).click();
+  await page.getByText('Who decides, who advises and who shares updates?', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Cyber Trust B.21.3' })).toBeVisible();
   for (const group of [
     'senior management',
@@ -289,6 +291,16 @@ test('generated package review edit reject freeze at desktop and mobile widths',
     }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save edit', exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('What happens', { exact: true })).toHaveCount(0);
+  await step('Briefing');
+  const locked = page.getByRole('tabpanel', { name: /^Briefing/ });
+  await expect(locked.locator('select, input, textarea')).toHaveCount(0);
+  await expect(locked.getByText(/^You represent Imran\./)).toBeVisible();
+  await expect(locked.getByText(/^You represent Ethan\./)).toBeVisible();
+  await expect(locked).toContainText('EDITED_BACKGROUND: a client moved');
+  await expect(locked).toContainText('Use Synthetic draft BCP');
+  await expect(locked).toContainText('IT_ONLY: no current TE-FS01 agent');
+  expect(await locked.evaluate((panel) => panel.scrollWidth <= panel.clientWidth)).toBe(true);
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
   await expect(
     page

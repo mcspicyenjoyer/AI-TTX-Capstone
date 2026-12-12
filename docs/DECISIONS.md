@@ -2,6 +2,18 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-059 - Show the decision first and retain the original
+
+13 December 2026. For a released role message, put the discussion question next to the response rather than after the narrative. Extend ADR-046's reading view with an optional `promptStart` offset. The server supplies it only for the matching frozen run, package and delivered role body when the generated suffix matches exactly. Never split a story on a quoted label or infer an instruction from a question mark. Without a match, keep the message together. The original release remains available and unchanged.
+
+Show the current decision and review together. Use the extra width on presentation displays for larger reading text and fields rather than longer lines. A facilitator's report leads with cited excerpts from the selected record, not a new generated summary. Keep the full evidence accessible and distinguish proposals from work done. This changes neither release approval nor who can see or sign off a report.
+
+## ADR-058 - Practice towards Promoter
+
+12 December 2026. The user narrowed ADR-022's audience: help SMEs work towards Promoter through stakeholder practice (B.21.4). Keep the role briefing. Advocate is outside project scope. Writing clearly for senior management is an audience need, not a board reporting deliverable. The Form B after-action review remains useful without requiring an SME to pursue Performer.
+
+The SME decides how to assess and manage its AI use. The [workbook map](cyber-trust.md) identifies relevant questions; it does not impose a score, a new approval step or repeated risk warnings. Existing facilitator control over exercise releases is separate.
+
 ## ADR-057 - Two-document baseline and internal support
 
 9 December 2026. The final technical demonstration starts with the SME's network PDF and current IRP. PDF is the exchange copy: staff can read the same page the reviewer cites without an editor. Keep existing editable diagrams for maintenance and regression. PDF text order is not a graph, and a scanned page is not a supported substitute. Additional continuity documents and guided questions remain supported Form B capabilities, not a requirement to manufacture extra company records.

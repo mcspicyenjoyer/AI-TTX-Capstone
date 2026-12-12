@@ -1,0 +1,218 @@
+.record-report-workspace {
+  container-type: inline-size;
+}
+.report-controls,
+.aar-draft-picker,
+.aar-heading,
+.aar-actions-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.report-controls label,
+.aar-draft-picker label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #445b57;
+  font-size: 13px;
+  min-width: 0;
+}
+.report-controls select,
+.aar-draft-picker label select {
+  width: auto;
+  flex: 1;
+}
+.record-report-workspace .report-sections {
+  margin: 8px 0 14px;
+  padding: 0;
+}
+.record-report-workspace .aar-workspace {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.aar-options {
+  float: right;
+}
+.aar-options[open] {
+  float: none;
+}
+.aar-options summary,
+.aar-findings > summary {
+  color: #215f50;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.aar-options[open] > summary {
+  border-bottom: 1px solid #d8e0de;
+}
+.aar-heading {
+  clear: both;
+  padding-top: 14px;
+}
+.aar-heading h2 {
+  font-size: 20px;
+}
+.aar-heading strong,
+.aar-actions-heading span {
+  color: #4c625c;
+  font-size: 13px;
+  font-weight: 500;
+}
+.aar-heading button {
+  margin-left: auto;
+}
+.aar-scope {
+  color: #526764;
+  font-size: 13px;
+  margin: 4px 0 12px;
+}
+.aar-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 18px;
+  padding: 16px 0;
+  border-block: 1px solid #d8e0de;
+}
+.aar-summary > div {
+  border-left: 3px solid #267359;
+  padding-left: 14px;
+}
+.aar-summary > div + div {
+  border-color: #a86e19;
+}
+.aar-summary h3,
+.aar-actions-heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.aar-summary p {
+  margin: 8px 0 0;
+}
+.aar-summary .record-citation,
+.aar-actions .record-citation,
+.aar-scope .record-citation {
+  color: #205e54;
+  font: inherit;
+  font-size: 13px;
+  white-space: normal;
+  margin: 0;
+  text-underline-offset: 3px;
+}
+.aar-findings[open] {
+  border-bottom: 1px solid #d8e0de;
+}
+.aar-actions-heading {
+  margin: 10px 0;
+  justify-content: space-between;
+}
+.aar-editor textarea {
+  padding: 10px;
+  border: 1px solid #cbd4d3;
+  border-radius: 4px;
+  font: inherit;
+  resize: vertical;
+}
+.aar-actions .aar-table {
+  min-width: 0;
+}
+.aar-actions .aar-table th {
+  background: #eaf0ee;
+  font-size: 13px;
+}
+.aar-actions .aar-table th:first-child {
+  width: 36%;
+}
+.aar-actions .aar-table th:nth-child(2) {
+  width: 23%;
+}
+.aar-actions .aar-table th:nth-child(3) {
+  width: 16%;
+}
+.aar-actions .aar-table th:nth-child(4) {
+  width: 14%;
+}
+.aar-actions input[type='date'] {
+  width: 100%;
+}
+.aar-actions:has(textarea) .aar-table th:first-child {
+  width: 27%;
+}
+.aar-actions:has(textarea) .aar-table th:nth-child(4) {
+  width: 17%;
+}
+@container (max-width: 870px) {
+  .aar-actions .aar-table,
+  .aar-actions tbody {
+    display: block;
+  }
+  .aar-actions thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .aar-actions tr {
+    display: block;
+    border-top: 1px solid #cbd4d3;
+    padding: 10px 0;
+  }
+  .aar-actions .aar-table td {
+    border: none;
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    padding: 5px 0;
+    gap: 4px;
+  }
+  .aar-actions td::before {
+    content: attr(data-label);
+    font-size: 13px;
+    font-weight: 600;
+    color: #455d57;
+  }
+  .aar-actions td > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .aar-actions td > button {
+    justify-self: start;
+  }
+}
+@container (max-width: 660px) {
+  .aar-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aar-options {
+    float: none;
+  }
+  .report-controls label {
+    flex-basis: 100%;
+  }
+  .report-controls label,
+  .aar-draft-picker label {
+    display: grid;
+    gap: 4px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aar-draft-picker label {
+    flex: 1;
+  }
+  .report-controls select,
+  .aar-draft-picker label select {
+    width: 100%;
+  }
+  .aar-heading button {
+    margin-left: 0;
+  }
+  .record-report-workspace .report-sections button {
+    padding: 7px 6px;
+    font-size: 13px;
+  }
+  .record-report-workspace .report-sections svg {
+    display: none;
+  }
+}

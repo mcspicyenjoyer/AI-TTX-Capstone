@@ -33,12 +33,31 @@ export function ExerciseWorkspace({
     loading,
     review,
   } = vm;
+  const participant = actor.role === 'participant';
   return (
     <section className="exercise-workspace">
-      <div className="page-heading">
-        <div>
-          <h1>{actor.role === 'participant' ? 'Your exercise' : 'Exercises'}</h1>
-        </div>
+      <div className="exercise-heading">
+        <h1>{participant ? 'Your exercise' : 'Exercises'}</h1>
+        {runs.length > 0 && (
+          <select
+            aria-label="Exercise"
+            className="exercise-picker"
+            value={selected}
+            disabled={disabled}
+            onChange={(event) => {
+              if (!canLeave()) return;
+              setTab('run');
+              void reload(event.target.value);
+            }}
+          >
+            {runs.map((run) => (
+              <option key={run.id} value={`${run.track}/${run.id}`}>
+                {run.track === 'technical' ? 'Technical' : 'Operational'}:{' '}
+                {demoName(run.kind, run.title)}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           className="icon-button"
           title="Refresh exercises"
@@ -66,28 +85,6 @@ export function ExerciseWorkspace({
           <RefreshCw size={16} />
           Retry the last action
         </button>
-      )}
-      {runs.length > 0 && (
-        <label className="exercise-picker">
-          Exercise
-          <select
-            aria-label="Exercise"
-            value={selected}
-            disabled={disabled}
-            onChange={(event) => {
-              if (!canLeave()) return;
-              setTab('run');
-              void reload(event.target.value);
-            }}
-          >
-            {runs.map((run) => (
-              <option key={run.id} value={`${run.track}/${run.id}`}>
-                {run.track === 'technical' ? 'Technical' : 'Operational'}:{' '}
-                {demoName(run.kind, run.title)}
-              </option>
-            ))}
-          </select>
-        </label>
       )}
       {loading ? (
         <div className="empty-inline" role="status">
@@ -126,14 +123,7 @@ export function ExerciseWorkspace({
         )}
       <div hidden={tab !== 'run'}>
         {!loading && review && <FacilitatorExercise vm={vm} />}
-        {!loading && review?.package.kind === 'generated-five-inject' && (
-          <ClarificationWorkspace
-            key={'clarifications-' + selected}
-            review={review}
-            onSessionExpired={onSessionExpired}
-          />
-        )}
-        {actor.role === 'participant' &&
+        {participant &&
           (selected.startsWith('technical/') ? (
             <ParticipantTechnicalExercise
               key={selected}
@@ -147,7 +137,7 @@ export function ExerciseWorkspace({
           ) : (
             <ParticipantExercise key={selected} vm={vm} />
           ))}
-        {selected.startsWith('technical/') && actor.role !== 'participant' && (
+        {selected.startsWith('technical/') && !participant && (
           <OutcomeWorkspace
             key={selected}
             actor={actor}
@@ -155,6 +145,13 @@ export function ExerciseWorkspace({
             selected={selected}
             blocked={disabled}
             onChanged={() => void reload()}
+            onSessionExpired={onSessionExpired}
+          />
+        )}
+        {!loading && review?.package.kind === 'generated-five-inject' && (
+          <ClarificationWorkspace
+            key={'clarifications-' + selected}
+            review={review}
             onSessionExpired={onSessionExpired}
           />
         )}

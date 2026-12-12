@@ -43,7 +43,7 @@ test('generate review attach freeze and release a PowerShell image with reload a
   page.on('dialog', (dialog) => dialog.accept());
   try {
     await login(page, 'facilitator');
-    await expect(page.locator('.sidebar-bottom')).not.toContainText('Synthetic');
+    await expect(page.locator('.sidebar')).not.toContainText('Synthetic');
     await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
     await expect(
       page.locator('.preserve-lines').filter({ hasText: /^SIMULATED SCENARIO:/ }),
@@ -192,10 +192,19 @@ test('generate review attach freeze and release a PowerShell image with reload a
           .selectOption(`technical/${runId}`);
         const inbox = participant.getByRole('region', { name: 'Released inbox', exact: true });
         const literal = inbox.locator('.exercise-text');
-        await expect(inbox.getByRole('img')).toHaveCount(username === 'player-engineering' ? 1 : 0);
+        await expect(inbox.locator('.image-thumb img')).toHaveCount(
+          username === 'player-engineering' ? 1 : 0,
+        );
         if (username === 'player-engineering') {
-          await expect(literal).toHaveJSProperty('textContent', literalBody);
-          await expect(inbox.locator('.story-message, .fact-section, .discussion')).toHaveCount(0);
+          const closing = literalBody.lastIndexOf('\n\nDiscussion:\n');
+          expect(closing).toBeGreaterThan(literalBody.indexOf(transcript) + transcript.length);
+          await expect(literal).toHaveJSProperty('textContent', literalBody.slice(0, closing));
+          await expect(inbox.locator('.story-message, .fact-section')).toHaveCount(0);
+          const questions = inbox.getByRole('region', { name: 'Discussion questions' });
+          await expect(questions).toBeInViewport({ ratio: 1 });
+          await expect(questions).not.toContainText('quoted command output');
+          await expect(literal).toContainText(transcript);
+          await inbox.getByText('View image: Story update 1', { exact: true }).click();
           await expect(inbox.locator('.image-thumb').getByRole('img')).toHaveCount(1);
           await inbox.getByRole('button', { name: 'Enlarge image', exact: true }).click();
           const dialog = participant.getByRole('dialog');
@@ -206,7 +215,7 @@ test('generate review attach freeze and release a PowerShell image with reload a
           await expect(inbox.locator('.story-message')).toHaveCount(0);
           await expect(inbox).not.toContainText(transcript);
         }
-        await expect(inbox).not.toContainText('SIMULATION');
+        expect(await inbox.innerText()).not.toContain('SIMULATION');
         const stored = store.exercises.releases(runId)[0]!;
         expect(stored.deliveries!.find((delivery) => delivery.body === savedBody)?.body).toBe(
           savedBody,

@@ -30,6 +30,7 @@ import {
   ProfileViewSchema,
   type Activity,
   type Actor,
+  type ProfileList,
   type ProfileView,
 } from '../contracts/profile.js';
 import { ApiError, request, signOut } from './api.js';
@@ -63,6 +64,7 @@ const message = (error: unknown) =>
 function App() {
   const [actor, setActor] = useState<Actor | null>(null);
   const [view, setView] = useState<ProfileView | null>(null);
+  const [profiles, setProfiles] = useState<ProfileList>([]);
   const [activity, setActivity] = useState<Activity>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -97,21 +99,30 @@ function App() {
     guard.clear();
     setError('');
     setTab(next);
+    if (next === 'profile' && tab === 'intake' && actor) {
+      void changeProfile(actor, view?.profile.profileId);
+    }
   }
 
-  async function loadProfile(currentActor: Actor) {
+  async function loadProfile(currentActor: Actor, profileId?: string) {
     setView(null);
+    setProfiles([]);
     setActivity([]);
     setAcknowledged(false);
     setExpanded(new Set());
+    setSearch('');
+    setCategory('all');
+    setStatus('all');
+    setSource('all');
     if (currentActor.role !== 'facilitator') {
       setTab('exercises');
       return;
     }
-    const profiles = await request(ProfileListSchema, '/api/profiles');
-    const selected = profiles[0];
+    const available = await request(ProfileListSchema, '/api/profiles');
+    const selected = profileId ? available.find((p) => p.profileId === profileId) : available[0];
     if (!selected) {
       setTab('exercises');
+      if (profileId) setError('This organisation profile is no longer available.');
       return;
     }
     const [snapshot, events] = await Promise.all([
@@ -121,8 +132,22 @@ function App() {
       ),
       request(ActivitySchema, `/api/profiles/${selected.profileId}/activity`),
     ]);
+    setProfiles(available);
     setView(snapshot);
     setActivity(events);
+  }
+
+  async function changeProfile(currentActor: Actor, profileId?: string) {
+    setLoading(true);
+    setError('');
+    try {
+      await loadProfile(currentActor, profileId);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) expireSession();
+      else setError(message(error));
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function restoreSession() {
@@ -266,11 +291,11 @@ function App() {
         </div>
         {actor && (
           <div className="account">
-            <span>{actor.displayName}</span>
+            {actor.role !== 'participant' && <span>{actor.displayName}</span>}
             <button
               className="icon-button"
               aria-label="Sign out"
-              title="Sign out"
+              title={`Sign out (${actor.displayName})`}
               onClick={() => void logout()}
               disabled={saving}
             >
@@ -292,7 +317,7 @@ function App() {
             </div>
             <p className="eyebrow">EXERCISE WORKSPACE</p>
             <h1>Workspace sign-in</h1>
-            <p className="muted">Discussion exercise for business teams</p>
+            <p className="muted">Tabletop exercise for business teams</p>
             {error && (
               <div className="error" role="alert">
                 <TriangleAlert size={18} />
@@ -324,57 +349,57 @@ function App() {
           </form>
         </main>
       ) : (
-        <div className="workspace">
-          <nav className="sidebar" aria-label="Workspace">
-            <p className="nav-heading">PREPARATION</p>
-            {actor.role === 'facilitator' && (
-              <button
-                className={tab === 'intake' ? 'nav-item selected' : 'nav-item'}
-                onClick={() => navigate('intake')}
-              >
-                <FileUp size={18} />
-                Organisation sources
-              </button>
-            )}
-            {actor.role === 'facilitator' && view ? (
-              <>
+        <div className={actor.role === 'participant' ? 'workspace participant-shell' : 'workspace'}>
+          {actor.role !== 'participant' && (
+            <nav className="sidebar" aria-label="Workspace">
+              <p className="nav-heading">WORKSPACE</p>
+              {actor.role === 'facilitator' && (
                 <button
-                  className={tab === 'profile' ? 'nav-item selected' : 'nav-item'}
+                  className={tab === 'intake' ? 'nav-item selected' : 'nav-item'}
+                  aria-label="Organisation sources"
+                  onClick={() => navigate('intake')}
+                >
+                  <FileUp size={18} />
+                  <span>
+                    <span className="wide-label">Organisation </span>sources
+                  </span>
+                </button>
+              )}
+              {actor.role === 'facilitator' && view && (
+                <button
+                  className={
+                    tab === 'profile' || tab === 'activity' ? 'nav-item selected' : 'nav-item'
+                  }
+                  aria-label="Organisation profile"
                   onClick={() => navigate('profile')}
                 >
                   <FileText size={18} />
-                  Organisation profile
+                  <span>
+                    <span className="wide-label">Organisation </span>profile
+                  </span>
                 </button>
+              )}
+              {actor.role === 'facilitator' && (
                 <button
-                  className={tab === 'activity' ? 'nav-item selected' : 'nav-item'}
-                  onClick={() => navigate('activity')}
+                  className={tab === 'packages' ? 'nav-item selected' : 'nav-item'}
+                  aria-label="Prepare the exercise"
+                  onClick={() => navigate('packages')}
                 >
-                  <ActivityIcon size={18} />
-                  Activity
+                  <ShieldCheck size={18} />
+                  <span>
+                    Prepare<span className="wide-label"> the exercise</span>
+                  </span>
                 </button>
-              </>
-            ) : null}
-            {actor.role === 'facilitator' && (
+              )}
               <button
-                className={tab === 'packages' ? 'nav-item selected' : 'nav-item'}
-                onClick={() => navigate('packages')}
+                className={tab === 'exercises' ? 'nav-item selected' : 'nav-item'}
+                onClick={() => navigate('exercises')}
               >
-                <ShieldCheck size={18} />
-                Prepare the exercise
+                <Inbox size={18} />
+                <span>Exercises</span>
               </button>
-            )}
-            <button
-              className={tab === 'exercises' ? 'nav-item selected' : 'nav-item'}
-              onClick={() => navigate('exercises')}
-            >
-              <Inbox size={18} />
-              {actor.role === 'participant' ? 'Participant workspace' : 'Exercises'}
-            </button>
-            <div className="sidebar-bottom">
-              <span className="status-dot" />
-              Human approval required
-            </div>
-          </nav>
+            </nav>
+          )}
           <main className="main-content">
             {error && (
               <div className="error" role="alert">
@@ -419,6 +444,20 @@ function App() {
                   Preparation
                   <ChevronRight size={14} />
                   {tab === 'profile' ? 'Organisation profile' : 'Activity'}
+                  {profiles.length > 1 && (
+                    <select
+                      aria-label="Organisation to review"
+                      value={profile.profileId}
+                      disabled={saving}
+                      onChange={(event) => void changeProfile(actor, event.target.value)}
+                    >
+                      {profiles.map((item) => (
+                        <option key={item.profileId} value={item.profileId}>
+                          {item.organisationName}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div className="page-heading">
                   <div>
@@ -711,8 +750,8 @@ function App() {
                                 disabled={saving}
                               />
                               <span>
-                                I have reviewed this revision, including its assumptions, unknowns
-                                and conflicts.
+                                I reviewed {profile.organisationName}, including assumptions,
+                                missing information and differences between sources.
                               </span>
                             </label>
                             <button

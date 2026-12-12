@@ -11,10 +11,12 @@ Ground rules:
 ## Status
 
 - Organisation and confirmed profile revision:
-- Source inputs and revisions (network diagram, BCP/BIA/DRP, guided answers):
+- Source inputs and revisions (network diagram and IRP for ClassHub; other approved sources for other cases):
 - Profile gaps that block mapping:
 - Track, format and functional roles:
-- Exercise objectives and CTM clauses supported:
+- Exercise objective, relevant function and observable decision:
+- Cyber Trust pillar, clause, tier and questionnaire row (see `docs/cyber-trust.md`); what remains for the SME to verify:
+- Risk reference within that pillar and fit (exact, partial with differences, or no match):
 - Threat library pattern and version:
 - Current decision: selecting | mapping | grounding review | inject handoff | approved | parked
 

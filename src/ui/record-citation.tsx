@@ -11,14 +11,22 @@ function shortId(id: string) {
 
 // Display only. Every cited line keeps its link and full record ID (title and accessible
 // name); a line citing its own record shows a mark instead of repeating the ID.
-export function Citation({ id, self = false }: { id: string; self?: boolean }) {
+export function Citation({
+  id,
+  self = false,
+  label,
+}: {
+  id: string;
+  self?: boolean;
+  label?: string;
+}) {
   const reveal = useContext(RevealRecord);
   return (
     <a
       className={self ? 'record-citation self' : 'record-citation'}
       href={'#record-' + id}
       title={id}
-      aria-label={'Record ' + id}
+      aria-label={(label ? label + ': ' : '') + 'Record ' + id}
       onClick={
         reveal
           ? (event) => {
@@ -28,7 +36,7 @@ export function Citation({ id, self = false }: { id: string; self?: boolean }) {
           : undefined
       }
     >
-      {self ? '#' : `[${shortId(id)}]`}
+      {label ?? (self ? '#' : `[${shortId(id)}]`)}
     </a>
   );
 }

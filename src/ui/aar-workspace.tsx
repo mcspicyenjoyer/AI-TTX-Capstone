@@ -16,6 +16,7 @@ import { ApiError, request } from './api.js';
 import { date } from './exercise-format.js';
 import { useCanLeave, useUnsavedGuard } from './unsaved-guard.js';
 import { Citation } from './record-citation.js';
+import './report.css';
 
 import { recordFieldLabel, recordTitles, draftStatus, reviewDecision } from './record-language.js';
 
@@ -25,7 +26,7 @@ const categoryLabels: Record<AarFinding['category'], string> = {
   'reviewed-analysis': 'Reviewed analysis of a team response',
   'profile-gap': 'Questions already open in the organisation records',
   'exercise-gap': 'Information missing from the exercise materials',
-  'origin-not-established': 'Not enough information to say why this was missing',
+  'origin-not-established': 'The reason for this gap is unclear',
 };
 function Finding({
   value,
@@ -179,6 +180,61 @@ function Finding({
   );
 }
 type Person = { id: string; name: string };
+
+// Highlight cited fields in exercise order, not the order chosen by the draft author.
+// Use the whole saved field so a short excerpt cannot drop a qualification.
+function ExecutiveSummary({
+  output,
+  snapshot,
+}: {
+  output: ReviewedAarOutput;
+  snapshot: RecordReportView;
+}) {
+  const { report } = snapshot;
+  const records = new Map(report.records.map((record) => [record.id, record]));
+  const improvements = output.objectives.flatMap((o) => o.areasForImprovement);
+  const findings = [...output.objectives.flatMap((o) => o.strengths), ...improvements];
+  function latestCited(items: AarFinding[], kind: 'response' | 'disposition', field: string) {
+    const cited = new Set(
+      items.flatMap((f) => f.evidence.filter((e) => e.field === field).map((e) => e.recordId)),
+    );
+    const id = report.timeline.findLast((key) => cited.has(key) && records.get(key)?.kind === kind);
+    const record = id && records.get(id);
+    const text = record && record.fields.find((f) => f.label === field)?.value;
+    return record && text ? (
+      <>
+        <blockquote className="aar-quote">{text}</blockquote>
+        <Citation
+          id={record.id}
+          label={'Update ' + record.position + ' · ' + recordTitles[record.kind]}
+        />
+      </>
+    ) : null;
+  }
+  const decision = latestCited(findings, 'response', 'actions');
+  const gap =
+    latestCited(improvements, 'disposition', 'observations') ??
+    latestCited(improvements, 'disposition', 'unresolvedGaps');
+  return (
+    <section className="aar-summary" aria-label="Executive summary">
+      <div>
+        <h3>What the team proposed</h3>
+        {decision ?? <p>No team action is cited in this review.</p>}
+      </div>
+      <div>
+        <h3>For follow-up</h3>
+        {gap ?? (
+          <p>
+            {improvements.length
+              ? 'See the open points in the supporting findings.'
+              : 'No areas for improvement selected.'}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 // Assigning an owner needs a due date; clearing the owner returns the action to a proposal.
 function withOwner(action: ImprovementAction, owner: string, dueDate: string): ImprovementAction {
   const { id, findingIds, proposal } = action;
@@ -211,12 +267,17 @@ function AarReview({
       improvementActions: [],
     };
   const [output, setOutput] = useState(structuredClone(initial)),
-    [editing, setEditing] = useState(!record.proposal),
+    [editing, setEditing] = useState(!record.proposal && !record.review?.output),
     [notes, setNotes] = useState('');
   const changed = JSON.stringify(initial) !== JSON.stringify(output);
   useUnsavedGuard(changed || !!notes.trim());
   const matchesProposal = JSON.stringify(output) === JSON.stringify(record.proposal);
   const findings = output.objectives.flatMap((o) => o.areasForImprovement);
+  const findingCount =
+    findings.length + output.objectives.reduce((total, o) => total + o.strengths.length, 0);
+  const unassigned = output.improvementActions.filter(
+    (action) => action.status === 'proposed',
+  ).length;
   const missingDueDate = output.improvementActions.some(
     (action) => action.status === 'assigned' && !/^\d{4}-\d{2}-\d{2}$/.test(action.dueDate),
   );
@@ -236,266 +297,303 @@ function AarReview({
   }
   return (
     <article className="aar-review" aria-label="After-action review draft">
-      <h3>After-action review</h3>
-      <p>
+      <header className="aar-heading">
+        <h2>After-action review</h2>
         <strong>
-          {record.review
-            ? 'Facilitator review: ' + reviewDecision[record.review.decision]
-            : 'Unreviewed draft'}
-        </strong>{' '}
-        / Discussion only
-      </p>
-      <p className="muted">
-        {record.id} / {date(record.updatedAt)}
-      </p>
-      <p>
-        {
-          snapshot.report.records
-            .find((r) => r.kind === 'boundary')
-            ?.fields.find((f) => f.label === 'clarificationLimit')?.value
-        }{' '}
-        <Citation id={snapshot.report.id} />
+          {changed
+            ? 'Unsaved changes'
+            : record.review
+              ? 'Facilitator review: ' + reviewDecision[record.review.decision]
+              : record.proposal
+                ? 'Unreviewed draft'
+                : 'Status: ' + draftStatus[record.status]}
+        </strong>
+        <button
+          type="button"
+          className="secondary"
+          disabled={disabled}
+          onClick={() => setEditing(!editing)}
+        >
+          <Pencil size={16} />
+          {editing ? 'Preview draft' : 'Edit draft'}
+        </button>
+      </header>
+      <p className="aar-scope">
+        This review covers the discussion, not actions taken or services restored.{' '}
+        <Citation id={snapshot.report.id} label="Scope and limits" />
       </p>
       {record.review && <p>Review note: {record.review.notes}</p>}
-      <p>
-        This review records what people discussed. It does not show that anyone took action or
-        restored a service. <Citation id={snapshot.report.id} />
-      </p>
+      {!editing && <ExecutiveSummary output={output} snapshot={snapshot} />}
       <fieldset className="aar-editor" disabled={disabled}>
-        <legend>Objective review</legend>
-        <div className="run-actions">
-          <button type="button" onClick={() => setEditing(!editing)}>
-            <Pencil size={16} />
-            {editing ? 'Preview draft' : 'Edit draft'}
-          </button>
-        </div>
-        {output.objectives.map((objective, oi) => (
-          <section
-            key={objective.objectiveId}
-            aria-label={'Review: ' + snapshot.report.objectives[oi]!.text}
-          >
-            <h3>
-              {snapshot.report.objectives[oi]!.text} <Citation id={snapshot.report.packageId} />
-            </h3>
-            {(['strengths', 'areasForImprovement'] as const).map((section) => (
-              <section
-                key={section}
-                aria-label={section === 'strengths' ? 'Strengths' : 'Areas for improvement'}
-              >
-                <h4>{section === 'strengths' ? 'Strengths' : 'Areas for improvement'}</h4>
-                {!objective[section].length && <p className="muted">No finding selected.</p>}
-                {objective[section].map((finding, fi) => (
-                  <Finding
-                    key={finding.id}
-                    value={finding}
-                    snapshot={snapshot}
-                    editing={editing}
-                    onChange={(value) =>
-                      setOutput({
-                        ...output,
-                        objectives: output.objectives.map((o, i) =>
-                          i === oi
-                            ? { ...o, [section]: o[section].map((f, j) => (j === fi ? value : f)) }
-                            : o,
-                        ),
-                      })
-                    }
-                    remove={() =>
-                      setOutput({
-                        ...output,
-                        objectives: output.objectives.map((o, i) =>
-                          i === oi
-                            ? { ...o, [section]: o[section].filter((f) => f.id !== finding.id) }
-                            : o,
-                        ),
-                      })
-                    }
-                  />
-                ))}
-                {editing && (
-                  <button
-                    type="button"
-                    className="icon-button"
-                    title={'Add ' + (section === 'strengths' ? 'strength' : 'improvement finding')}
-                    disabled={
-                      objective[section].length >= 4 || !findingDefault(snapshot.report, oi)
-                    }
-                    onClick={() => {
-                      const source = findingDefault(snapshot.report, oi);
-                      if (!source) return;
-                      setOutput({
-                        ...output,
-                        objectives: output.objectives.map((o, i) =>
-                          i === oi
-                            ? {
-                                ...o,
-                                [section]: [
-                                  ...o[section],
-                                  { id: 'finding-' + crypto.randomUUID(), ...source },
-                                ],
-                              }
-                            : o,
-                        ),
-                      });
-                    }}
-                  >
-                    <Plus size={16} />
-                  </button>
-                )}
-              </section>
-            ))}
-          </section>
-        ))}
-        <section aria-label="Proposed improvement actions">
-          <h3>Proposed improvement actions</h3>
-          <div className="aar-table-wrap">
-            <table className="aar-table">
-              <thead>
-                <tr>
-                  <th>Proposal</th>
-                  <th>Evidence</th>
-                  <th>Owner</th>
-                  <th>Due</th>
-                  <th>Status</th>
-                  {editing && <th>Remove</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {output.improvementActions.map((action, index) => (
-                  <tr key={action.id}>
-                    <td>
-                      {editing ? (
-                        <textarea
-                          aria-label={'Improvement proposal ' + (index + 1)}
-                          rows={3}
-                          maxLength={800}
-                          value={action.proposal}
-                          onChange={(e) =>
-                            setOutput({
-                              ...output,
-                              improvementActions: output.improvementActions.map((a, i) =>
-                                i === index ? { ...a, proposal: e.target.value } : a,
-                              ),
-                            })
-                          }
-                        />
-                      ) : (
-                        action.proposal
-                      )}
-                    </td>
-                    <td>
-                      {editing
-                        ? findings.map((f, fi) => (
-                            <label key={f.id}>
-                              <input
-                                type="checkbox"
-                                checked={action.findingIds.includes(f.id)}
-                                onChange={(e) =>
-                                  setOutput({
-                                    ...output,
-                                    improvementActions: output.improvementActions.map((a, i) =>
-                                      i === index
-                                        ? {
-                                            ...a,
-                                            findingIds: e.target.checked
-                                              ? [...a.findingIds, f.id]
-                                              : a.findingIds.filter((id) => id !== f.id),
-                                          }
-                                        : a,
-                                    ),
-                                  })
+        <details className="aar-findings" open={editing}>
+          <summary>Supporting findings ({findingCount}) and evidence</summary>
+          <p>
+            {
+              snapshot.report.records
+                .find((r) => r.kind === 'boundary')
+                ?.fields.find((f) => f.label === 'clarificationLimit')?.value
+            }{' '}
+            <Citation id={snapshot.report.id} />
+          </p>
+          {output.objectives.map((objective, oi) => (
+            <section
+              key={objective.objectiveId}
+              aria-label={'Review: ' + snapshot.report.objectives[oi]!.text}
+            >
+              <h3>
+                {snapshot.report.objectives[oi]!.text} <Citation id={snapshot.report.packageId} />
+              </h3>
+              {(['strengths', 'areasForImprovement'] as const).map((section) => (
+                <section
+                  key={section}
+                  aria-label={section === 'strengths' ? 'Strengths' : 'Areas for improvement'}
+                >
+                  <h4>{section === 'strengths' ? 'Strengths' : 'Areas for improvement'}</h4>
+                  {!objective[section].length && <p className="muted">No finding selected.</p>}
+                  {objective[section].map((finding, fi) => (
+                    <Finding
+                      key={finding.id}
+                      value={finding}
+                      snapshot={snapshot}
+                      editing={editing}
+                      onChange={(value) =>
+                        setOutput({
+                          ...output,
+                          objectives: output.objectives.map((o, i) =>
+                            i === oi
+                              ? {
+                                  ...o,
+                                  [section]: o[section].map((f, j) => (j === fi ? value : f)),
                                 }
-                              />
-                              Finding {fi + 1}: {f.evidence[0]?.quote}
-                            </label>
-                          ))
-                        : [
-                            ...new Set(
-                              action.findingIds.flatMap(
-                                (id) =>
-                                  findings
-                                    .find((f) => f.id === id)
-                                    ?.evidence.map((e) => e.recordId) ?? [],
-                              ),
-                            ),
-                          ].map((id) => <Citation key={id} id={id} />)}
-                    </td>
-                    {editing ? (
-                      <>
-                        <td>
-                          <select
-                            aria-label={'Improvement owner ' + (index + 1)}
-                            value={action.owner}
+                              : o,
+                          ),
+                        })
+                      }
+                      remove={() =>
+                        setOutput({
+                          ...output,
+                          objectives: output.objectives.map((o, i) =>
+                            i === oi
+                              ? { ...o, [section]: o[section].filter((f) => f.id !== finding.id) }
+                              : o,
+                          ),
+                        })
+                      }
+                    />
+                  ))}
+                  {editing && (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      title={
+                        'Add ' + (section === 'strengths' ? 'strength' : 'improvement finding')
+                      }
+                      disabled={
+                        objective[section].length >= 4 || !findingDefault(snapshot.report, oi)
+                      }
+                      onClick={() => {
+                        const source = findingDefault(snapshot.report, oi);
+                        if (!source) return;
+                        setOutput({
+                          ...output,
+                          objectives: output.objectives.map((o, i) =>
+                            i === oi
+                              ? {
+                                  ...o,
+                                  [section]: [
+                                    ...o[section],
+                                    { id: 'finding-' + crypto.randomUUID(), ...source },
+                                  ],
+                                }
+                              : o,
+                          ),
+                        });
+                      }}
+                    >
+                      <Plus size={16} />
+                    </button>
+                  )}
+                </section>
+              ))}
+            </section>
+          ))}
+        </details>
+        <section aria-label="Proposed improvement actions" className="aar-actions">
+          <div className="aar-actions-heading">
+            <h3>Proposed improvement actions</h3>
+            {output.improvementActions.length > 0 && (
+              <span>
+                {unassigned} of {output.improvementActions.length} unassigned
+              </span>
+            )}
+          </div>
+          {!!output.improvementActions.length && (
+            <div className="aar-table-wrap">
+              <table className="aar-table" aria-label="Improvement actions">
+                <thead>
+                  <tr>
+                    <th>Proposal</th>
+                    <th>Evidence</th>
+                    <th>Owner</th>
+                    <th>Due</th>
+                    <th>Status</th>
+                    {editing && <th>Remove</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {output.improvementActions.map((action, index) => (
+                    <tr key={action.id}>
+                      <td data-label="Proposal">
+                        {editing ? (
+                          <textarea
+                            aria-label={'Improvement proposal ' + (index + 1)}
+                            rows={3}
+                            maxLength={800}
+                            value={action.proposal}
                             onChange={(e) =>
-                              setAction(
-                                index,
-                                withOwner(
-                                  action,
-                                  e.target.value,
-                                  action.status === 'assigned' ? action.dueDate : '',
+                              setOutput({
+                                ...output,
+                                improvementActions: output.improvementActions.map((a, i) =>
+                                  i === index ? { ...a, proposal: e.target.value } : a,
                                 ),
-                              )
-                            }
-                          >
-                            <option value="">Unassigned</option>
-                            {people.map((person) => (
-                              <option key={person.id} value={person.id}>
-                                {person.name}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td>
-                          <input
-                            type="date"
-                            aria-label={'Improvement due date ' + (index + 1)}
-                            disabled={action.status !== 'assigned'}
-                            value={action.status === 'assigned' ? action.dueDate : ''}
-                            onChange={(e) =>
-                              setAction(index, withOwner(action, action.owner, e.target.value))
+                              })
                             }
                           />
-                        </td>
-                      </>
-                    ) : action.status === 'assigned' ? (
-                      <>
-                        <td>
-                          {people.find((person) => person.id === action.owner)?.name ??
-                            action.owner}
-                        </td>
-                        <td>{action.dueDate}</td>
-                      </>
-                    ) : (
-                      <>
-                        <td aria-label="Unassigned owner"></td>
-                        <td></td>
-                      </>
-                    )}
-                    <td>{action.status === 'assigned' ? 'Assigned' : 'Proposed'}</td>
-                    {editing && (
-                      <td>
-                        <button
-                          type="button"
-                          className="icon-button"
-                          title="Remove proposal"
-                          onClick={() =>
-                            setOutput({
-                              ...output,
-                              improvementActions: output.improvementActions.filter(
-                                (a) => a.id !== action.id,
-                              ),
-                            })
-                          }
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        ) : (
+                          action.proposal
+                        )}
                       </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      <td data-label="Evidence">
+                        {editing
+                          ? findings.map((f, fi) => (
+                              <label key={f.id}>
+                                <input
+                                  type="checkbox"
+                                  checked={action.findingIds.includes(f.id)}
+                                  onChange={(e) =>
+                                    setOutput({
+                                      ...output,
+                                      improvementActions: output.improvementActions.map((a, i) =>
+                                        i === index
+                                          ? {
+                                              ...a,
+                                              findingIds: e.target.checked
+                                                ? [...a.findingIds, f.id]
+                                                : a.findingIds.filter((id) => id !== f.id),
+                                            }
+                                          : a,
+                                      ),
+                                    })
+                                  }
+                                />
+                                Finding {fi + 1}: {f.evidence[0]?.quote}
+                              </label>
+                            ))
+                          : [
+                              ...new Set(
+                                action.findingIds.flatMap(
+                                  (id) =>
+                                    findings
+                                      .find((f) => f.id === id)
+                                      ?.evidence.map((e) => e.recordId) ?? [],
+                                ),
+                              ),
+                            ].map((id) => {
+                              const source = snapshot.report.records.find((r) => r.id === id);
+                              return (
+                                <Citation
+                                  key={id}
+                                  id={id}
+                                  label={
+                                    source &&
+                                    (source.position ? 'Update ' + source.position + ': ' : '') +
+                                      recordTitles[source.kind]
+                                  }
+                                />
+                              );
+                            })}
+                      </td>
+                      {editing ? (
+                        <>
+                          <td data-label="Owner">
+                            <select
+                              aria-label={'Improvement owner ' + (index + 1)}
+                              value={action.owner}
+                              onChange={(e) =>
+                                setAction(
+                                  index,
+                                  withOwner(
+                                    action,
+                                    e.target.value,
+                                    action.status === 'assigned' ? action.dueDate : '',
+                                  ),
+                                )
+                              }
+                            >
+                              <option value="">Unassigned</option>
+                              {people.map((person) => (
+                                <option key={person.id} value={person.id}>
+                                  {person.name}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td data-label="Due date">
+                            <input
+                              type="date"
+                              aria-label={'Improvement due date ' + (index + 1)}
+                              disabled={action.status !== 'assigned'}
+                              value={action.status === 'assigned' ? action.dueDate : ''}
+                              onChange={(e) =>
+                                setAction(index, withOwner(action, action.owner, e.target.value))
+                              }
+                            />
+                          </td>
+                        </>
+                      ) : action.status === 'assigned' ? (
+                        <>
+                          <td data-label="Owner">
+                            {people.find((person) => person.id === action.owner)?.name ??
+                              action.owner}
+                          </td>
+                          <td data-label="Due date">{action.dueDate || 'Not set'}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td data-label="Owner" aria-label="Unassigned owner">
+                            Unassigned
+                          </td>
+                          <td data-label="Due date">Not set</td>
+                        </>
+                      )}
+                      <td data-label="Status">
+                        {action.status === 'assigned' ? 'Assigned' : 'Proposed'}
+                      </td>
+                      {editing && (
+                        <td data-label="Remove">
+                          <button
+                            type="button"
+                            className="icon-button"
+                            title="Remove proposal"
+                            onClick={() =>
+                              setOutput({
+                                ...output,
+                                improvementActions: output.improvementActions.filter(
+                                  (a) => a.id !== action.id,
+                                ),
+                              })
+                            }
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {!output.improvementActions.length && (
             <p className="muted">No improvement proposal selected.</p>
           )}
@@ -646,43 +744,88 @@ export function AarWorkspace({
   }, [waiting, locked]);
   const records = list?.records.filter((v) => v.record.snapshotId === snapshot.report.id) ?? [];
   const view = records.find((v) => v.record.id === selected) ?? records.at(-1);
+  const drafting = view && ['queued', 'running'].includes(view.record.status);
   return (
     <section className="aar-workspace" aria-label="After-action review workspace">
-      <h2>After-action review</h2>
-      <details>
-        <summary>Saved record details</summary>
-        <p className="report-hash">
-          Record: {snapshot.report.id} / SHA-256: {snapshot.hash}
+      {(!view || drafting) && <h2>After-action review</h2>}
+      <details className="aar-options" open={!view || view.record.status === 'failed'}>
+        <summary>New report draft</summary>
+        <details>
+          <summary>Saved record details</summary>
+          <p className="report-hash">
+            Record: {snapshot.report.id} / SHA-256: {snapshot.hash}
+          </p>
+          {view && (
+            <p className="report-hash">
+              Report: {view.record.id} / {date(view.record.updatedAt)}
+            </p>
+          )}
+          {view && (view.record.inputTokens !== null || view.record.outputTokens !== null) && (
+            <details>
+              <summary>AI usage details</summary>
+              <p>
+                Input tokens: {view.record.inputTokens ?? 'unknown'} / Output tokens:{' '}
+                {view.record.outputTokens ?? 'unknown'}
+              </p>
+            </details>
+          )}
+        </details>
+        <p>
+          {list?.enabled
+            ? 'AI drafts remaining: ' + list.remainingCalls + ' of 3.'
+            : 'AI drafting is off.'}
         </p>
+        <div className="run-actions">
+          <button
+            className="primary"
+            disabled={!list?.enabled || !list.remainingCalls || !!waiting || locked}
+            onClick={() =>
+              submit('', {
+                snapshotId: snapshot.report.id,
+                snapshotHash: snapshot.hash,
+                mode: 'ai',
+              })
+            }
+          >
+            <Sparkles size={17} />
+            Draft report with AI
+          </button>
+          <button
+            disabled={locked}
+            onClick={() =>
+              submit('', {
+                snapshotId: snapshot.report.id,
+                snapshotHash: snapshot.hash,
+                mode: 'manual',
+              })
+            }
+          >
+            <Plus size={17} />
+            Write report yourself
+          </button>
+        </div>
       </details>
-      <p>
-        AI drafts remaining: {list?.remainingCalls ?? 'unknown'} of 3. The facilitator can assign
-        actions and due dates during review.
-      </p>
-      <div className="run-actions">
-        <button
-          className="primary"
-          disabled={!list?.enabled || !list.remainingCalls || !!waiting || locked}
-          onClick={() =>
-            submit('', { snapshotId: snapshot.report.id, snapshotHash: snapshot.hash, mode: 'ai' })
-          }
-        >
-          <Sparkles size={17} />
-          Draft report with AI
-        </button>
-        <button
-          disabled={locked}
-          onClick={() =>
-            submit('', {
-              snapshotId: snapshot.report.id,
-              snapshotHash: snapshot.hash,
-              mode: 'manual',
-            })
-          }
-        >
-          <Plus size={17} />
-          Write report yourself
-        </button>
+      <div className="aar-draft-picker">
+        {!!records.length && (
+          <label>
+            Report draft
+            <select
+              aria-label="Report draft"
+              value={view?.record.id ?? ''}
+              disabled={locked}
+              onChange={(e) => {
+                if (e.target.value !== view?.record.id && canLeave()) setSelected(e.target.value);
+              }}
+            >
+              {records.map((v, i) => (
+                <option key={v.record.id} value={v.record.id}>
+                  {i + 1}. {v.record.status === 'ready' ? 'AI draft' : draftStatus[v.record.status]}{' '}
+                  / {date(v.record.createdAt)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button
           className="icon-button"
           title="Refresh reports"
@@ -705,39 +848,11 @@ export function AarWorkspace({
           {error}
         </p>
       )}
-      {!!records.length && (
-        <label>
-          Report draft
-          <select
-            aria-label="Report draft"
-            value={view?.record.id ?? ''}
-            disabled={locked}
-            onChange={(e) => {
-              if (e.target.value !== view?.record.id && canLeave()) setSelected(e.target.value);
-            }}
-          >
-            {records.map((v, i) => (
-              <option key={v.record.id} value={v.record.id}>
-                {i + 1}. {draftStatus[v.record.status]} / {date(v.record.createdAt)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       {view && (
         <>
-          <p>Status: {draftStatus[view.record.status]}</p>
-          {(view.record.inputTokens !== null || view.record.outputTokens !== null) && (
-            <details>
-              <summary>AI usage details</summary>
-              <p>
-                Input tokens: {view.record.inputTokens ?? 'unknown'} / Output tokens:{' '}
-                {view.record.outputTokens ?? 'unknown'}
-              </p>
-            </details>
-          )}
+          {drafting && <p role="status">Status: {draftStatus[view.record.status]}</p>}
           {view.record.error && <p role="status">{view.record.error}</p>}
-          {!['queued', 'running'].includes(view.record.status) && (
+          {!drafting && (
             <AarReview
               key={view.record.id + ':' + view.record.revision}
               view={view}

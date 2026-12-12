@@ -241,6 +241,8 @@ export const InboxSchema = Type.Array(
       ]).properties,
       // Optional reading copy of this recipient's already-released update. Never evidence.
       readingBody: Type.Optional(text(9000)),
+      // Start of the verified closing prompt in readingBody (or body if no reading copy).
+      promptStart: Type.Optional(Type.Integer({ minimum: 1, maximum: 9000 })),
       images: Type.Optional(Type.Array(DeliveredImageSchema, { maxItems: 2 })),
     },
     strict,

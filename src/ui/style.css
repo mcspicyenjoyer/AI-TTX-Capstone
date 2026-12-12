@@ -251,15 +251,27 @@
   font-size: 12px;
   margin: 12px 0 4px;
 }
-.exercise-picker {
-  display: grid;
-  gap: 6px;
-  max-width: 600px;
-  margin-bottom: 26px;
-  font-size: 12px;
+.exercise-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
 }
-.exercise-picker select {
-  width: 100%;
+.exercise-heading h1 {
+  font-size: 22px;
+  margin: 0 auto 0 0;
+}
+.exercise-picker {
+  min-width: 0;
+  width: min(55%, 570px);
+  text-overflow: ellipsis;
+}
+.workspace.participant-shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+.participant-shell .main-content {
+  max-width: 1240px;
+  padding-top: 16px;
 }
 .run-heading {
   margin-top: 12px;
@@ -576,24 +588,6 @@ time {
   color: #1e6051;
   font-weight: 600;
 }
-.sidebar-bottom {
-  margin-top: auto;
-  padding: 24px 12px 0;
-  font-size: 11px;
-  color: #657671;
-}
-.sidebar-bottom > span:last-child {
-  display: block;
-  margin: 5px 0 0 12px;
-}
-.status-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  background: #869792;
-  border-radius: 50%;
-  margin-right: 6px;
-}
 .main-content {
   padding: 30px 34px 48px;
   min-width: 0;
@@ -604,10 +598,16 @@ time {
 .breadcrumb {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 9px;
   font-size: 11px;
-  color: #74817f;
-  margin-bottom: 23px;
+  color: #536a64;
+  margin-bottom: 14px;
+}
+.breadcrumb select {
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
 }
 .page-heading {
   display: flex;
@@ -693,13 +693,16 @@ time {
 }
 .evidence-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border-bottom: 1px solid #d6dfdc;
   padding-bottom: 24px;
   gap: 12px;
   margin-bottom: 28px;
 }
 .summary-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   border: 0;
   border-left: 2px solid #cdd8d3;
   background: transparent;
@@ -935,11 +938,12 @@ dd {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  font-size: 11px;
-  color: #637b6c;
+  font-size: 13px;
+  color: #415f53;
   margin-bottom: 20px;
 }
 input[type='checkbox'] {
+  flex-shrink: 0;
   accent-color: #226a4d;
   width: 16px;
   height: 16px;
@@ -1232,22 +1236,47 @@ input[type='checkbox'] {
   }
   .sidebar {
     flex-direction: row;
-    flex-wrap: wrap;
-    padding: 10px 14px;
+    padding: 5px 6px;
     border-right: 0;
     border-bottom: 1px solid #dce2e1;
     gap: 5px;
   }
   .nav-heading,
-  .sidebar-bottom {
+  .nav-item .wide-label {
     display: none;
   }
   .nav-item {
-    padding: 9px 12px;
-    min-height: 38px;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 0;
+    text-transform: capitalize;
   }
   .main-content {
-    padding: 23px 18px 40px;
+    padding: 16px 16px 40px;
+  }
+  .exercise-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+    margin-bottom: 12px;
+  }
+  .exercise-heading h1 {
+    font-size: 18px;
+  }
+  .exercise-heading .icon-button {
+    grid-area: 1 / 2;
+  }
+  .exercise-picker {
+    grid-column: 1 / -1;
+    width: 100%;
+    font-size: 13px;
+  }
+  .breadcrumb select {
+    width: 100%;
   }
   .breadcrumb {
     margin-bottom: 18px;
@@ -1277,7 +1306,7 @@ input[type='checkbox'] {
     padding-left: 7px;
   }
   .summary-item > span {
-    font-size: 9px;
+    font-size: 11px;
     gap: 3px;
   }
   .summary-item > span svg {
@@ -2340,5 +2369,107 @@ details.report-record[open] {
   }
   .role-message {
     padding: 14px;
+  }
+}
+
+/* Room displays: give the response space as well as the reading column.
+   Keep the 78ch reading measure and the two panes in the same visual field. */
+@media (min-width: 1600px) and (min-height: 860px) {
+  .workspace:has(.exercise-workspace) {
+    --workspace-limit: 1700px;
+    --reading: 18px;
+    --detail: 16px;
+    --panel-title: 22px;
+    --reading-gap: 24px;
+  }
+  .workspace .main-content:has(.exercise-workspace) {
+    max-width: var(--workspace-limit);
+    padding-block: var(--reading-gap);
+  }
+  .exercise-workspace {
+    font-size: var(--detail);
+  }
+  .exercise-workspace .exercise-heading h1,
+  .exercise-workspace .inject-head h3 {
+    font-size: calc(var(--panel-title) + 5px);
+  }
+  .exercise-workspace .exercise-picker {
+    width: min(55%, 760px);
+  }
+  .exercise-workspace .inject-view.with-response,
+  .exercise-workspace .briefing-view {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: var(--reading-gap);
+  }
+  .exercise-workspace .briefing-view {
+    max-width: none;
+    align-items: start;
+  }
+  .exercise-workspace .briefing-view > h2 {
+    grid-column: 1 / -1;
+  }
+  .exercise-workspace .briefing-card:first-of-type {
+    grid-row: span 2;
+  }
+  .exercise-workspace .participant-run :is(.inbox-item, .team-response, .briefing-card) {
+    padding: var(--reading-gap);
+  }
+  .exercise-workspace .participant-run .inbox-item {
+    gap: var(--reading-gap);
+  }
+  .exercise-workspace .participant-run .team-response .record-form textarea,
+  .exercise-workspace .review-columns .record-form textarea {
+    min-height: 5.5em;
+    font-size: var(--reading);
+  }
+  .exercise-workspace
+    :is(
+      .summary-role,
+      .section-heading h3,
+      .aar-heading h2,
+      .aar-summary h3,
+      .aar-actions-heading h3,
+      .run-heading h2,
+      .briefing-card h3
+    ) {
+    font-size: var(--panel-title);
+  }
+  .exercise-workspace
+    :is(
+      .discussion,
+      .exercise-text,
+      .saved-response .inject-body,
+      .participant-run .information-only,
+      .aar-summary .aar-quote,
+      .response-review .saved-response h3:first-of-type + p
+    ) {
+    font-size: var(--reading);
+  }
+  .exercise-workspace
+    :is(
+      .exercise-reminder,
+      .inject-meta,
+      .inject-number,
+      .update-source,
+      .workspace-tabs button,
+      .record-form > label,
+      .exercise-picker,
+      .record-citation,
+      .run-reference-bar details,
+      .run-heading .muted,
+      .primary,
+      .secondary,
+      .review-columns .saved-response h3
+    ) {
+    font-size: var(--detail);
+  }
+}
+@media (min-width: 2100px) and (min-height: 1180px) {
+  .workspace:has(.exercise-workspace) {
+    --workspace-limit: 2200px;
+    --reading: 23px;
+    --detail: 19px;
+    --panel-title: 27px;
+    --reading-gap: 32px;
   }
 }

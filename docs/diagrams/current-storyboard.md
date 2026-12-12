@@ -1,35 +1,25 @@
 # Current screen storyboard
 
-Updated 10 November 2026 at the user's request in the existing **TTX Platform - Screen Storyboard** file.
+[Open the ClassHub storyboard](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=13-3) in **TTX Platform - Screen Storyboard**. Updated 13 December 2026. The existing page `13:2` is now **13 December 2026 - ClassHub exercise**. The public figure reference remains `13:3`.
 
-Version boundary: the figure reflects parser checkpoint `cebebd5`. The later same-day ADR-047 wording changes (including Exercise record, Confirm profile and Intake draft) are not yet reflected in its labels. The workflow remains the same; the current operating guide and interface own the current control names. The wording-branch merge does not modify this external Figma file or its build source. On 17 November 2026 ADR-053 withdrew the check drawn in the upper part of panel 05. The build source and the table below now show briefing and start only; the published Figma page was not edited and still draws the withdrawn check until that panel is rebuilt.
+Read across each row. These are simplified, editable examples from the synthetic Merlion Education case. The facilitator prepares the exercise and reviews the results. Business leadership is a participant role, not a second facilitator. The figure is not a runnable prototype, a set of screenshots or evidence of independent evaluation.
 
-- [Current figure](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=13-3): page `13:2`, **10 November 2026 - Implemented workflow**, root frame `13:3`.
-- [September archive](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=1-2): page `0:1`, **Archive - September 2026 concepts**. Original imported frame `1:2` is preserved.
-- File key: `4oCPzxBPHnEpsp4qRz2YV3`.
+| Panel | Example | Panel / screen frame |
+| ----- | ------- | -------------------- |
+| 01 | [Start with two documents](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-8) | `20:8` / `20:10` |
+| 02 | [Check the profile](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-61) | `20:61` / `20:63` |
+| 03 | [Identify the work at risk](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-102) | `20:102` / `20:104` |
+| 04 | [Check who makes each decision](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-151) | `20:151` / `20:153` |
+| 05 | [Approve the audience before sending](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-197) | `20:197` / `20:199` |
+| 06 | [Put the decision beside the response](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-239) | `20:239` / `20:241` |
+| 07 | [Review the current response first](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-296) | `20:296` / `20:298` |
+| 08 | [Capture the debrief](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-348) | `20:348` / `20:350` |
+| 09 | [Separate proposals from open questions](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-399) | `20:399` / `20:401` |
 
-## Meaning and limits
+The operator still binds the confirmed profile and manages workers. The facilitator reviews five main updates and six alternatives. In the illustrated run the team received eight updates: five decisions and three information-only follow-ups. The final panel quotes the recorded proposal and a separate outstanding point, not the result of a real recovery. Practice towards Promoter does not decide the SME's self-assessment. See [Form B](../form-b-alignment.md), [the workbook map](../cyber-trust.md) and [the walkthrough](../user-guide.md).
 
-These are simplified editable UI states derived from the current implementation, not screenshots, observed exercise records, a runnable prototype or a new requirements baseline. All example content is synthetic. Separate facilitator and participant sign-ins are assumed. Read left to right within each row.
+## Updating the figure
 
-| Panel | Implemented workflow represented                                             | Panel / screen frame |
-| ----- | ---------------------------------------------------------------------------- | -------------------- |
-| 01    | Source intake, Document type, native import and optional extraction          | `13:9` / `13:11`     |
-| 02    | Knowledge status, review decision, rationale and immutable confirmation      | `13:77` / `13:79`    |
-| 03    | Operator-bound confirmed profile, applicability and package generation       | `13:135` / `13:137`  |
-| 04    | Five review steps, role preview, inject acceptance and package freeze        | `13:190` / `13:192`  |
-| 05    | Role briefing, start acknowledgement and explicit start                      | `13:268` / `13:270`  |
-| 06    | Released-inject tabs, literal story body, separate image and shared response | `13:311` / `13:313`  |
-| 07    | Interpretation review, separate disposition and closure                      | `13:358` / `13:360`  |
-| 08    | Completed-run debrief, immutable snapshot and compact cited records          | `13:410` / `13:412`  |
-| 09    | Snapshot-bound AAR draft, proposed actions and explicit review               | `13:468` / `13:470`  |
+The [build source](build-current-storyboard.js) is a one-time Figma `use_figma` script, not a Node command. It checks the starting page and frame, builds a new layout beside the old figure, then preserves the earlier layers in the [November archive](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=20-2) and keeps the original link for the current figure. Do not rerun it against the updated page. Inspect the published layers and adjust the guards and source for a future revision. The [September archive](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=1-2) is on its original page. Historical local exports do not synchronise with Figma.
 
-The figure explicitly retains the operator profile-binding step and worker-management limitation. It does not depict a coaching retry, automatic release, response-dependent branch engine, generated ten-position workflow, completed operational exercise, real incident execution or measured workload savings. Five positions remain an intermediate Form B checkpoint; independent human evaluation and final acceptance remain open. [PROJECT](../PROJECT.md), [architecture](../architecture.md#current-screen-storyboard---10-november-2026) and [WORK](../WORK.md) retain their separate authority.
-
-## Maintenance and verification
-
-[Build source](build-current-storyboard.js) is JavaScript for the Figma `use_figma` Plugin API, not a Node command or application dependency. It uses native auto-layout frames and editable Inter text, with colours from the application. The existing file had no reusable components, variables or styles, and design-system discovery found no matching library; no unrelated community kit was introduced. The script stops if the named current page already exists. Inspect and update that page rather than blindly rerunning or deleting it; the recorded IDs above belong to this published instance, not a later rebuild.
-
-The current frame contains **270 editable text nodes and 249 descendant frames**, with zero image fills; it is not a screenshot embedded in Figma. Final size is **3344 x 3457**. A first render exposed text-height overlap caused by setting auto-resize before fixed width. The helper and existing nodes were corrected; the final screenshot was visually inspected, and structural checks found no direct-sibling overlap, out-of-parent bounds or invalid text dimensions/auto-resize state. This verifies the figure's layout, not runtime behaviour. The application separately passes the checks recorded in WORK.
-
-The September `ttx-screen-concepts.svg`, `.png`, `.excalidraw` and generator remain historical. They do not automatically synchronise with this current Figma page; links in README and architecture now point to the current figure and identify that distinction. Future changes should update the current page, this build source, relevant screen captions and these maintenance notes together.
+The December figure is **3344 x 3333**, with 245 editable Inter text nodes and 203 descendant frames. The build checked child bounds, sibling overlap along the layout axis and text resizing. A rendered view was inspected separately. These are figure checks; [WORK](../WORK.md) records the separate browser replay.

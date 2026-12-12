@@ -40,6 +40,11 @@ test('facilitator captures immutable cited reports after review; participant can
     await login(page, 'facilitator');
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + context.runId);
+    await page
+      .getByRole('region', { name: 'Update 1', exact: true })
+      .locator('summary')
+      .first()
+      .click();
     const assessment = page
       .getByRole('region', { name: 'Assessment of the team response', exact: true })
       .first();

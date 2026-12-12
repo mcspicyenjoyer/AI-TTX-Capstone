@@ -29,10 +29,6 @@ export function AcknowledgeForm({
   return (
     <fieldset className="record-form" disabled={disabled}>
       <legend>Acknowledge follow-up</legend>
-      <p className="muted">
-        This follow-up was for information. The team does not answer it, and it is not an unanswered
-        update.
-      </p>
       <OutcomeText label="What did the team note?" value={note} onChange={setNote} />
       <button
         className="primary"
@@ -80,11 +76,6 @@ export function DispositionForm({
   return (
     <fieldset className="record-form" disabled={disabled}>
       <legend>Facilitator review</legend>
-      <p className="muted">
-        {position.response
-          ? `Reviewing version ${position.response.revision} of the team response`
-          : 'No team response recorded.'}
-      </p>
       <label>
         Review decision
         <select
@@ -131,7 +122,7 @@ export function DispositionForm({
           </button>
         )}
         <button
-          className="secondary"
+          className="primary"
           disabled={
             stale ||
             run.state !== 'active' ||

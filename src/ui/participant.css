@@ -1,0 +1,143 @@
+/* Keep the decision and response together even after several follow-ups. */
+.participant-run {
+  gap: 12px;
+}
+.participant-run .participant-summary {
+  gap: 6px 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.participant-run .exercise-reminder {
+  margin-left: auto;
+  color: #465f59;
+  font-size: 13px;
+}
+.participant-run .inject-tabs {
+  min-width: 0;
+}
+.participant-run .compact-tabs .tab-title {
+  display: none;
+}
+.participant-run .inject-tabs button {
+  min-height: 44px;
+  padding: 8px 10px;
+}
+.participant-run .inject-tabs .tab-number {
+  white-space: nowrap;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 5px;
+}
+.participant-run .inject-head {
+  gap: 8px;
+}
+.participant-run .inject-number,
+.participant-run .discussion h4 {
+  text-transform: none;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.participant-run .discussion,
+.participant-run .information-only {
+  margin: 0;
+  border: 0;
+  border-left: 3px solid #237151;
+  border-radius: 0 4px 4px 0;
+  padding: 12px 16px;
+  color: #163e33;
+  background: #eaf5ee;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  gap: 4px;
+}
+.participant-run .discussion h4 {
+  color: #286349;
+  font-size: 13px;
+}
+.participant-run .discussion ul:not(:has(li + li)) {
+  list-style: none;
+  padding: 0;
+}
+.participant-run .information-only {
+  color: #215171;
+  background: #edf5fb;
+  border-color: #336b91;
+  font-size: 14px;
+}
+.participant-run .update-source {
+  min-width: 0;
+  border-top: 1px solid #dce2e1;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.participant-run .update-source summary {
+  color: #215d50;
+  cursor: pointer;
+  font-weight: 600;
+  padding-top: 12px;
+}
+.participant-run .update-source[open] summary {
+  margin-bottom: 12px;
+}
+.participant-run .update-source .preserve-lines {
+  margin-bottom: 0;
+}
+.participant-run .team-response {
+  gap: 4px;
+  scroll-margin-top: 12px;
+}
+.participant-run .team-response:focus-visible {
+  outline: 2px solid #237151;
+  outline-offset: 2px;
+}
+.participant-run .jump-response {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .participant-run .jump-response {
+    display: inline-flex;
+    justify-self: start;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    margin-block: -10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #215d50;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.participant-run .team-response .section-heading h3 {
+  margin-right: auto;
+}
+.participant-run .team-response .record-form > label {
+  font-size: 14px;
+}
+.participant-run .team-response .record-form textarea {
+  field-sizing: content;
+  min-height: 72px;
+  max-height: 16rem;
+  line-height: 1.45;
+}
+@media (max-width: 900px) {
+  .participant-run .exercise-reminder {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .participant-run .inject-view {
+    gap: 12px;
+  }
+  .participant-run .inject-tabs button {
+    padding: 7px 8px;
+    min-width: 44px;
+  }
+  .participant-run .team-response .record-form textarea {
+    font-size: 16px;
+  }
+}

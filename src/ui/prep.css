@@ -1,0 +1,35 @@
+.briefing-coverage {
+  padding: 12px 0;
+  border-bottom: 1px solid #d5dcdf;
+}
+.briefing-coverage summary {
+  cursor: pointer;
+  color: #17624c;
+  font-weight: 600;
+}
+.approved-roles > div {
+  display: grid;
+  grid-template-columns: minmax(150px, 20%) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid #d5dcdf;
+  overflow-wrap: anywhere;
+}
+.approved-roles dt {
+  font-weight: 600;
+  color: #215d50;
+}
+.approved-roles dd {
+  margin: 0;
+  text-align: left;
+}
+.approved-update,
+.package-preparation {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .approved-roles > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}

@@ -199,7 +199,7 @@ test('participant reads one inject per tab beside the team response and keeps dr
     };
 
     const first = release(0);
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width: 1366, height: 768 });
     await login(page, 'player-it');
     await page
       .getByRole('combobox', { name: 'Exercise', exact: true })
@@ -218,20 +218,32 @@ test('participant reads one inject per tab beside the team response and keeps dr
     await expect(
       panel.getByText("From the organisation's records:", { exact: false }).first(),
     ).toBeVisible();
-    await expect(panel.getByRole('region', { name: 'Discussion questions' })).toBeVisible();
-    await expect(panel).not.toContainText('SIMULATION');
+    const prompt = panel.getByRole('region', { name: 'Discussion questions' });
+    await expect(prompt).toBeInViewport({ ratio: 1 });
+    expect(await panel.innerText()).not.toContain('SIMULATION');
+    const jump = panel.getByRole('button', { name: 'Jump to response' });
+    await expect(jump).toBeHidden();
 
-    // On a laptop screen the answer form sits beside the inject, inside the first screen.
-    const article = await panel.locator('.inbox-item').boundingBox();
-    const form = await response
-      .getByLabel('What will the team do, and who will do it?', { exact: true })
-      .boundingBox();
-    const aside = await response.boundingBox();
-    expect(aside!.x).toBeGreaterThanOrEqual(article!.x + article!.width);
-    expect(Math.abs(aside!.y - article!.y)).toBeLessThan(2);
-    expect(form!.y + form!.height).toBeLessThan(900);
-    await fits(page);
-    await page.screenshot({ path: testInfo.outputPath('participant-tabs-1440.png') });
+    // Check the whole reading and response area, not only the page's outer overflow.
+    for (const [width, height] of [
+      [2560, 1440],
+      [1920, 1080],
+      [1366, 768],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(prompt).toBeInViewport({ ratio: 1 });
+      const article = await panel.locator('.inbox-item').boundingBox();
+      const form = await response
+        .getByLabel('What will the team do, and who will do it?', { exact: true })
+        .boundingBox();
+      const aside = await response.boundingBox();
+      expect(aside!.x).toBeGreaterThanOrEqual(article!.x + article!.width);
+      expect(Math.abs(aside!.y - article!.y)).toBeLessThan(2);
+      expect(form!.y + form!.height).toBeLessThan(height);
+      expect(aside!.x + aside!.width - article!.x).toBeGreaterThan(width * 0.8);
+      await fits(page);
+      await page.screenshot({ path: testInfo.outputPath(`participant-tabs-${width}.png`) });
+    }
 
     await tabs.getByRole('tab', { name: 'Briefing', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Exercise briefing' })).toBeVisible();
@@ -260,11 +272,16 @@ test('participant reads one inject per tab beside the team response and keeps dr
     const story = panel.locator('.exercise-text');
     await expect(story).toContainText('Chat message from Project team chat: Story update 2');
     await expect(story).toContainText('STORY_2: test in-story message.');
-    await expect(panel.locator('.story-message, .fact-section, .discussion')).toHaveCount(0);
+    await expect(panel.locator('.story-message, .fact-section')).toHaveCount(0);
+    await expect(prompt).toBeInViewport({ ratio: 1 });
+    expect((await prompt.boundingBox())!.y).toBeLessThan((await story.boundingBox())!.y);
+    await expect(story).not.toContainText('Discussion:');
     const actions = panel.getByLabel('What will the team do, and who will do it?', { exact: true });
     await actions.fill('Draft kept across tabs.');
     await tab(1).click();
     await expect(response.getByText('Closed', { exact: true })).toBeVisible();
+    await expect(page.locator('.participant-summary')).toContainText('Latest update:');
+    await expect(panel.locator('.story-clock')).toHaveText('First report');
     await expect(actions).toHaveCount(0);
     await tab(2).click();
     await expect(actions).toHaveValue('Draft kept across tabs.');
@@ -301,9 +318,16 @@ test('participant reads one inject per tab beside the team response and keeps dr
 
     // Narrow screens stack the response below the inject without sideways scrolling.
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(prompt).toBeInViewport({ ratio: 1 });
     const narrowArticle = await panel.locator('.inbox-item').boundingBox();
     const narrowAside = await response.boundingBox();
     expect(narrowAside!.y).toBeGreaterThanOrEqual(narrowArticle!.y + narrowArticle!.height);
+    await expect(jump).toBeInViewport({ ratio: 1 });
+    const location = page.url();
+    await jump.press('Enter');
+    await expect(response).toBeFocused();
+    await expect(actions).toBeInViewport({ ratio: 1 });
+    expect(page.url()).toBe(location);
     await fits(page);
     await page.screenshot({
       path: testInfo.outputPath('participant-tabs-390.png'),
