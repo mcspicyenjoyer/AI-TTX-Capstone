@@ -11,6 +11,27 @@ import { ImageThumbnail } from './artefact-images.js';
 
 type Fact = Extract<ExerciseBlock, { kind: 'fact' }>;
 
+export function UnassessedActions({
+  actions,
+  preview = false,
+}: {
+  actions: string[];
+  preview?: boolean;
+}) {
+  if (!actions.length) return null;
+  return (
+    <div className="assessment-scope" role="status">
+      <strong>{preview ? 'Not assessed for these recipients' : 'Not assessed'}</strong>
+      <p>These actions lack a question for the selected roles or a matching review criterion.</p>
+      <ul>
+        {actions.map((action) => (
+          <li key={action}>{action}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function FactList({ title, facts }: { title?: string; facts: Fact[] }) {
   return (
     <section className="fact-section" aria-label={title ?? 'Organisation records'}>

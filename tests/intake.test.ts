@@ -13,14 +13,17 @@ import { syntheticProfile } from '../src/server/fixture.js';
 import { ProfileService } from '../src/server/profile-service.js';
 import { readStored } from '../src/server/validation.js';
 import { validateProposal } from '../src/server/organisation-validation.js';
+import { assessFamilies } from '../src/server/threat-library.js';
+import { aimQuestions, sharedFilesGuide } from '../src/contracts/intake-guidance.js';
 import {
+  ConfirmIntakeSchema,
   IntakeViewSchema,
   ProposalSchema,
   type IntakeView,
   type ReviewIntake,
   type Proposal,
 } from '../src/contracts/intake.js';
-import type { Actor } from '../src/contracts/profile.js';
+import type { Actor, ExerciseNote } from '../src/contracts/profile.js';
 import { diagram, docx, docxBase64, pdfFixture } from './intake-fixtures.js';
 
 const actor: Actor = { id: 'reviewer', role: 'facilitator', displayName: 'Synthetic reviewer' };
@@ -501,13 +504,451 @@ test('strict typed proposals reject invented references, unsupported fields and 
   const undeclared = { ...valid, entities: [] };
   assert.throws(() => service.review(actor, view.draft.id, undeclared), /Retain rejected/);
 });
-test('confirmation rejects pending candidates, absent diagram, stale hash and empty accepted profile', async (t) => {
+const exerciseAim = 'Agree what to check before reopening bookings.';
+const answers = {
+  service: 'Bookings',
+  system: 'Booking files',
+  support: 'IT and security',
+  business: 'Front desk',
+  decision: 'Duty manager',
+};
+const startPractice = (service: IntakeService, aim = exerciseAim) =>
+  service.create(actor, {
+    commandId: randomUUID(),
+    organisationName: 'Fictional bookings team',
+    exerciseAim: aim,
+    synthetic: true,
+  });
+
+const recoveryAim =
+  'Decide recovery priority and timing, including which services are out of scope.';
+function practiceWithAim(service: IntakeService, aim: string) {
+  const v = startPractice(service, aim);
+  return service.answer(actor, v.draft.id, {
+    ...command(v),
+    answers,
+    synthetic: true,
+    reviewedAnswers: true,
+  });
+}
+
+for (const status of ['proposal', 'fact'] as const) {
+  test(`a supplier contact alone cannot establish support; confirm a ${status} after review`, async (t) => {
+    const { service } = setup(t);
+    let v = practiceWithAim(service, 'Decide who coordinates the response.');
+    const id = v.draft.id;
+    v = await service.upload(actor, id, {
+      ...command(v),
+      title: 'Fictional response plan',
+      kind: 'irp',
+      format: 'text',
+      version: '1',
+      synthetic: true,
+      content: Buffer.from(
+        'External contact list: Example ISP Internet connection problems\nExample ISP supports Booking files.',
+      ).toString('base64'),
+    });
+    const source = v.draft.sources.at(-1)!;
+    const [contact, assignment] = source.units.map(({ locator, text }) => ({
+      sourceId: source.id,
+      locator,
+      excerpt: text,
+    }));
+    const input: ReviewIntake = {
+      ...command(v),
+      organisationName: v.draft.organisationName,
+      entities: [
+        ...v.draft.entities,
+        {
+          id: 'isp',
+          name: 'Example ISP',
+          kind: 'third-party',
+          review: 'accepted',
+          evidence: [contact!],
+        },
+      ],
+      claims: [
+        ...v.draft.claims,
+        {
+          id: 'supplier-support',
+          subjectId: v.draft.entities.find((e) => e.kind === 'system')!.id,
+          predicate: 'supported-by',
+          objectId: 'isp',
+          value: null,
+          review: 'accepted',
+          status: 'fact',
+          explanation: 'Supplier listed in the incident plan.',
+          evidence: [contact!],
+        },
+      ],
+      rationale: 'Reviewed the supplier contact entry.',
+    };
+    v = service.review(actor, id, input);
+    const confirm = () =>
+      service.confirm(actor, id, { ...command(v), acknowledgeUncertainties: true });
+    assert.match(service.get(actor, id).questions.join(' '), /contact/i);
+    assert.throws(confirm, /contact/i);
+    assert.deepEqual(service.get(actor, id), v);
+
+    const link = input.claims.at(-1)!;
+    link.status = status;
+    if (status === 'fact') link.evidence.push(assignment!);
+    v = service.review(actor, id, {
+      ...input,
+      ...command(v),
+      rationale:
+        status === 'fact' ? 'Cited explicit support assignment.' : 'Support remains proposed.',
+    });
+    assert.deepEqual(v.questions, []);
+    assert.equal(confirm().profile.profile.environment!.claims.at(-1)!.status, status);
+  });
+}
+
+test('the same five answers suffice for coordination but leave three specific recovery questions', (t) => {
+  const { service } = setup(t);
+  const general = practiceWithAim(service, 'Decide who coordinates the response.');
+  assert.deepEqual(general.questions, []);
+  assert.throws(
+    () =>
+      service.confirm(actor, general.draft.id, {
+        ...command(general),
+        acknowledgeUncertainties: true,
+        exerciseNotes: [{ topic: 'timing', status: 'unknown' }],
+      }),
+    /exercise aim/,
+  );
+  const v = practiceWithAim(service, recoveryAim);
+  const id = v.draft.id;
+  const prompts = aimQuestions(v.draft);
+  assert.deepEqual(
+    prompts.map((p) => p.topic),
+    ['priority', 'timing', 'exclusions'],
+  );
+  assert.deepEqual(
+    v.questions,
+    prompts.map((p) => p.question),
+  );
+  const exerciseNotes: ExerciseNote[] = [
+    { topic: 'priority', status: 'reported', detail: 'Keep new bookings ahead of billing.' },
+    { topic: 'timing', status: 'unknown' },
+    { topic: 'exclusions', status: 'private' },
+  ];
+  const input = { ...command(v), acknowledgeUncertainties: true as const, exerciseNotes };
+  for (const invalid of [
+    { ...command(v), acknowledgeUncertainties: true as const },
+    { ...input, exerciseNotes: exerciseNotes.slice(0, 2) },
+    { ...input, exerciseNotes: [exerciseNotes[0]!, exerciseNotes[0]!, exerciseNotes[2]!] },
+    { ...input, exerciseNotes: [...exerciseNotes, { topic: 'loss', status: 'unknown' } as const] },
+  ])
+    assert.throws(() => service.confirm(actor, id, invalid), /exercise aim/);
+  assert.deepEqual(service.get(actor, id).draft, v.draft);
+  const confirmed = service.confirm(actor, id, input);
+  assert.deepEqual(service.confirm(actor, id, input), confirmed);
+  assert.throws(
+    () =>
+      service.confirm(actor, id, {
+        ...input,
+        exerciseNotes: exerciseNotes.map((note) => ({ topic: note.topic, status: 'not-assessed' })),
+      }),
+    /already used/,
+  );
+  assert.deepEqual(confirmed.intake.questions, []);
+  assert.deepEqual(confirmed.intake.draft.exerciseNotes, exerciseNotes);
+  const profile = confirmed.profile.profile;
+  assert.deepEqual(profile.exerciseNotes, exerciseNotes);
+  assert.deepEqual(
+    profile.environment!.claims.map((c) => c.predicate),
+    ['depends-on', 'supported-by'],
+  );
+  assert.ok(!JSON.stringify(profile.statements).includes('billing'));
+  assert.equal(confirmed.profile.confirmation?.contentHash, confirmed.profile.contentHash);
+});
+
+test('a planning note requires bounded detail only when the organiser opts to share it', () => {
+  const input = {
+    commandId: randomUUID(),
+    expectedRevision: 1,
+    expectedHash: '0'.repeat(64),
+    acknowledgeUncertainties: true,
+  };
+  const check = (note: unknown) =>
+    readStored(ConfirmIntakeSchema, { ...input, exerciseNotes: [note] });
+  for (const status of ['unknown', 'private', 'not-assessed']) {
+    const note = { topic: 'authority', status };
+    assert.doesNotThrow(() => check(note));
+    assert.throws(() => check({ ...note, detail: 'Must not be retained.' }));
+  }
+  for (const detail of [undefined, '   ', 'a'.repeat(241)])
+    assert.throws(() => check({ topic: 'authority', status: 'reported', detail }));
+});
+
+test('explicit exercise aims prompt only the decision in scope', (t) => {
+  const { service } = setup(t);
+  const { draft } = practiceWithAim(service, recoveryAim);
+  for (const [aim, topic] of [
+    ['Practise escalation, not recovery timing.', 'escalation'],
+    ['Review acceptable data loss.', 'loss'],
+    ['Test isolation authority.', 'authority'],
+    ['Practise business continuity.', 'continuity'],
+    ['Check what evidence is needed before restoration.', 'restoration'],
+    ['Test recovery timing for bookings.', 'timing'],
+    ['Which services should we exclude?', 'exclusions'],
+    ['Test restoration time.', 'timing'],
+  ] as const) {
+    assert.deepEqual(
+      aimQuestions({ ...draft, exerciseAim: aim }).map((q) => q.topic),
+      [topic],
+      aim,
+    );
+  }
+  assert.deepEqual(
+    aimQuestions({ ...draft, exerciseAim: 'Plan how to handle authorised pick-up.' }),
+    [],
+  );
+});
+
+test('recovery guidance reuses reviewed service targets, not proposals or unrelated facts', async (t) => {
+  const { service } = setup(t);
+  let v = practiceWithAim(service, recoveryAim);
+  const id = v.draft.id;
+  const stale = command(v);
+  v = await service.upload(actor, id, {
+    ...command(v),
+    synthetic: true,
+    title: 'Fictional continuity priorities',
+    kind: 'setup',
+    format: 'guided',
+    version: '1',
+    content: 'Bookings comes first. Target return is four hours.',
+  });
+  const source = v.draft.sources.at(-1)!;
+  const unit = source.units[0]!;
+  const bookings = v.draft.entities.find((e) => e.kind === 'service')!;
+  const common = {
+    subjectId: bookings.id,
+    objectId: null,
+    review: 'accepted',
+    status: 'fact',
+    evidence: [{ sourceId: source.id, locator: unit.locator, excerpt: unit.text }],
+    explanation: 'Confirmed targets, not evidence of recovery.',
+  } satisfies Omit<Proposal['claims'][number], 'id' | 'predicate' | 'value'>;
+  const targets: Proposal['claims'] = [
+    { ...common, id: 'rto', predicate: 'rto-hours', value: 4 },
+    { ...common, id: 'priority', predicate: 'recovery-priority', value: 1 },
+  ];
+  const topics = (claims: Proposal['claims']) =>
+    aimQuestions({ ...v.draft, claims: [...v.draft.claims, ...claims] }).map((q) => q.topic);
+  assert.deepEqual(topics([{ ...targets[0]!, status: 'proposal' }]), [
+    'priority',
+    'timing',
+    'exclusions',
+  ]);
+  assert.deepEqual(topics([{ ...targets[0]!, review: 'pending' }]), []);
+  const another = { ...bookings, id: 'billing', name: 'Billing' };
+  const forBookings = {
+    ...v.draft,
+    exerciseAim: 'Test recovery timing for bookings.',
+    entities: [...v.draft.entities, another],
+  };
+  assert.deepEqual(
+    aimQuestions({
+      ...forBookings,
+      claims: [...v.draft.claims, { ...targets[0]!, subjectId: another.id }],
+    }).map((q) => q.topic),
+    ['timing'],
+  );
+  assert.deepEqual(aimQuestions({ ...forBookings, claims: [...v.draft.claims, targets[0]!] }), []);
+  assert.deepEqual(topics([targets[1]!]), ['timing', 'exclusions']);
+  v = service.review(actor, id, {
+    ...command(v),
+    organisationName: v.draft.organisationName,
+    entities: v.draft.entities,
+    claims: [...v.draft.claims, ...targets],
+    rationale: 'Reviewed both targets for the service.',
+  });
+  assert.deepEqual(
+    aimQuestions(v.draft).map((q) => q.topic),
+    ['exclusions'],
+  );
+  assert.equal(
+    v.questions.length,
+    1,
+    'Do not add a data-loss question merely because a return time exists.',
+  );
+  const exerciseNotes: ExerciseNote[] = [{ topic: 'exclusions', status: 'not-assessed' }];
+  assert.throws(
+    () => service.confirm(actor, id, { ...stale, acknowledgeUncertainties: true, exerciseNotes }),
+    /changed/,
+  );
+  const result = service.confirm(actor, id, {
+    ...command(v),
+    acknowledgeUncertainties: true,
+    exerciseNotes,
+  });
+  assert.deepEqual(result.intake.questions, []);
+  assert.deepEqual(result.profile.profile.exerciseNotes, exerciseNotes);
+});
+
+test('reviewed answers alone support the internal case without fabricating a plan, supplier or authority', (t) => {
+  const { service } = setup(t);
+  const v = startPractice(service);
+  const id = v.draft.id;
+  const input = { ...command(v), answers, synthetic: true, reviewedAnswers: true } as const;
+  assert.throws(() => service.answer(other, id, input), /cannot access/);
+  assert.throws(
+    () =>
+      service.answer(actor, id, { ...input, answers: { ...answers, decision: ' FRONT Desk ' } }),
+    /distinct/,
+  );
+  assert.throws(
+    () => service.answer(actor, id, { ...input, answers: { service: 'Bookings' } }),
+    /outstanding/,
+  );
+  const saved = service.answer(actor, id, input);
+  assert.deepEqual(service.answer(actor, id, input).draft, saved.draft);
+  assert.throws(() => service.answer(actor, id, { ...input, commandId: randomUUID() }), /changed/);
+  assert.equal(saved.draft.confirmedProfile, null);
+  assert.equal(saved.draft.entities.length, 5);
+  assert.deepEqual(saved.questions, []);
+  assert.deepEqual(sharedFilesGuide(saved.draft, {}).fields, []);
+  const { profile } = service.confirm(actor, id, {
+    ...command(saved),
+    acknowledgeUncertainties: true,
+  });
+  assert.equal(profile.profile.exerciseAim, exerciseAim);
+  assert.deepEqual(
+    profile.profile.sources.map((s) => s.kind),
+    ['setup'],
+  );
+  assert.deepEqual(
+    profile.profile.environment!.claims.map((c) => c.predicate),
+    ['depends-on', 'supported-by'],
+  );
+  assert.deepEqual(
+    profile.profile.statements.map((s) => s.category),
+    ['organisation', 'responsibilities'],
+  );
+  assert.deepEqual(
+    assessFamilies(profile.profile)
+      .filter((f) => f.applicable)
+      .map((f) => f.familyId),
+    ['suspected-ransomware-file-unavailability'],
+  );
+  assert.equal(profile.confirmation?.contentHash, profile.contentHash);
+  const latest = service.get(actor, id);
+  assert.throws(() => service.answer(actor, id, { ...input, ...command(latest) }), /immutable/);
+});
+
+test('an IRP alone can be confirmed; the guide reuses reviewed evidence and never upgrades a written account to a plan', async (t) => {
+  const { service } = setup(t);
+  let v = startPractice(service);
+  const id = v.draft.id;
+  const text =
+    'Bookings relies on Booking files. IT and security, Front desk and Duty manager attend.';
+  const source = {
+    ...command(v),
+    title: 'Practice plan',
+    version: 'v1',
+    kind: 'irp',
+    synthetic: true,
+  } as const;
+  await assert.rejects(
+    service.upload(actor, id, { ...source, format: 'guided', content: text }),
+    /reported practice/,
+  );
+  v = await service.upload(actor, id, {
+    ...source,
+    format: 'pdf',
+    content: pdfFixture(text).toString('base64'),
+  });
+  const pdf = v.draft.sources[0]!;
+  const evidence = [{ sourceId: pdf.id, locator: pdf.units[0]!.locator, excerpt: text }];
+  const entities = Object.entries(answers).map(
+    ([key, name]) =>
+      ({
+        id: key,
+        name,
+        evidence,
+        kind: key === 'service' || key === 'system' ? key : 'role',
+        review: 'accepted',
+      }) as const,
+  );
+  const review = service.review(actor, id, {
+    ...command(v),
+    organisationName: v.draft.organisationName,
+    entities,
+    rationale: 'Checked the listed functions and dependency against the fictional IRP.',
+    claims: [
+      {
+        id: 'dependency',
+        subjectId: 'service',
+        objectId: 'system',
+        predicate: 'depends-on',
+        value: null,
+        status: 'fact',
+        review: 'accepted',
+        explanation: 'Listed dependency.',
+        evidence,
+      },
+    ],
+  });
+  const guide = sharedFilesGuide(review.draft, {});
+  assert.deepEqual(
+    guide.fields.map((field) => field.key),
+    ['support'],
+  );
+  assert.deepEqual(
+    sharedFilesGuide(review.draft, { support: answers.support }).lines.map((l) => l.predicate),
+    ['supported-by'],
+  );
+  assert.throws(
+    () =>
+      service.answer(actor, id, {
+        ...command(review),
+        answers,
+        synthetic: true,
+        reviewedAnswers: true,
+      }),
+    /outstanding/,
+  );
+  const { profile } = service.confirm(actor, id, {
+    ...command(review),
+    acknowledgeUncertainties: true,
+  });
+  assert.deepEqual(
+    profile.profile.sources.map((s) => s.kind),
+    ['irp'],
+  );
+  assert.equal(
+    profile.profile.environment!.claims[0]!.evidence[0]!.locator,
+    'page 1; text segment 1',
+  );
+  assert.ok(!assessFamilies(profile.profile).some((f) => f.applicable));
+});
+
+test('guided answers cannot silently accept pending source suggestions', async (t) => {
+  const { service } = setup(t);
+  const v = await network(service, startPractice(service));
+  assert.throws(
+    () =>
+      service.answer(actor, v.draft.id, {
+        ...command(v),
+        answers,
+        synthetic: true,
+        reviewedAnswers: true,
+      }),
+    /pending/,
+  );
+  assert.deepEqual(service.get(actor, v.draft.id).draft, v.draft);
+});
+
+test('confirmation rejects pending candidates, stale hash and empty accepted profile', async (t) => {
   const { service } = setup(t);
   const empty = create(service);
   assert.throws(
     () =>
       service.confirm(actor, empty.draft.id, { ...command(empty), acknowledgeUncertainties: true }),
-    /diagram/,
+    /at least one sourced/,
   );
   const view = await network(service);
   assert.throws(

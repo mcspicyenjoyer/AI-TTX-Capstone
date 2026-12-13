@@ -11,18 +11,13 @@ import {
 } from './generation-fixture.js';
 import type { InterpretationInput, InterpretationOutput } from '../src/contracts/interpretation.js';
 
-export function prepareInterpretationRun(
+export function startInterpretationRun(
   store: Store,
-  complete = false,
-  onResponse?: (runId: string, releaseId: string) => void,
-  unanswered: number[] = [],
   plan = generationPlan(),
   profile = generationProfile,
   target = generationTarget,
   // Runs after the package is frozen and before the run starts against its hash.
   afterFreeze?: (runId: string) => void,
-  // Which follow-up to choose at each decision of a branching package (ADR-055).
-  choose: 'a' | 'b' = 'a',
 ) {
   const actor = store.loginIdentity('facilitator')!.actor;
   if (!store.profile(profile.profileId, profile.revisionId))
@@ -76,6 +71,23 @@ export function prepareInterpretationRun(
     acknowledgeGaps: true,
     acknowledgeSimulation: true,
   });
+  return { actor, runId, state, exercises, outcomes, generator, draftId: draft.draft.id };
+}
+
+export function prepareInterpretationRun(
+  store: Store,
+  complete = false,
+  onResponse?: (runId: string, releaseId: string) => void,
+  unanswered: number[] = [],
+  plan = generationPlan(),
+  profile = generationProfile,
+  target = generationTarget,
+  afterFreeze?: (runId: string) => void,
+  // Which follow-up to choose at each decision of a branching package (ADR-055).
+  choose: 'a' | 'b' = 'a',
+) {
+  const context = startInterpretationRun(store, plan, profile, target, afterFreeze);
+  const { actor, runId, state, exercises, outcomes } = context;
   const player = store.actor('player-it')!;
   for (let i = 0; complete || i < 1; i++) {
     let current = exercises.review(actor, 'technical', runId);
@@ -150,18 +162,7 @@ export function prepareInterpretationRun(
     });
   const release = store.exercises.releases(runId)[0]!;
   const response = store.outcomes.responses(release.id).at(-1)!;
-  return {
-    actor,
-    player,
-    runId,
-    release,
-    response,
-    state,
-    exercises,
-    outcomes,
-    generator,
-    draftId: draft.draft.id,
-  };
+  return { ...context, player, release, response };
 }
 
 export function fakeInterpretation(input: InterpretationInput): InterpretationOutput {

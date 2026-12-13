@@ -11,7 +11,7 @@ import {
   releaseTotal,
 } from './exercise-format.js';
 import { EvidenceImages } from './artefact-images.js';
-import { Blocks, RoleMessages } from './exercise-blocks.js';
+import { Blocks, RoleMessages, UnassessedActions } from './exercise-blocks.js';
 import { FollowUpChoice } from './follow-up-choice.js';
 import './facilitator.css';
 
@@ -32,6 +32,14 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
   if (!current) return null;
   const review = current;
   const latest = events.at(-1);
+  const selectedRoles = new Set(
+    review.members
+      .filter((member) => recipients.includes(member.actorId))
+      .map((member) => member.roleId),
+  );
+  const unasked = (review.nextInject?.assessment ?? [])
+    .filter(({ roleIds }) => !roleIds.some((id) => selectedRoles.has(id)))
+    .map(({ action }) => action);
   const briefing = (
     <section className="run-section" aria-label="Exercise briefing">
       <h2>Exercise briefing</h2>
@@ -278,6 +286,7 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                         </label>
                       ))}
                   </fieldset>
+                  {recipients.length > 0 && <UnassessedActions actions={unasked} preview />}
                   <div className="run-actions">
                     <button
                       className="secondary"

@@ -269,6 +269,7 @@ export function OutcomeWorkspace({
                   {'responses' in position && position.response && (
                     <InterpretationPanel
                       model={interpretations}
+                      review={review}
                       releaseId={position.releaseId}
                       responseId={position.response.id}
                       blocked={blocked || view.run.state === 'paused'}

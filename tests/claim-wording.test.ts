@@ -26,7 +26,7 @@ test('every supported subject and property is readable, including missing and di
       if (status === 'unknown')
         assert.match(text, /^Not confirmed in the records:.*listed as Archive/);
       if (status === 'conflict') assert.match(text, /^The records disagree:.*listed as Archive/);
-      if (status === 'proposal') assert.match(text, /^The plan proposes:/);
+      if (status === 'proposal') assert.match(text, /^Proposed, not confirmed:/);
       if (status === 'assumption') assert.match(text, /^Working assumption:/);
     }
   }

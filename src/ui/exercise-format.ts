@@ -30,6 +30,19 @@ export function sourceTitle(value: string): string {
 
 // Display alias only: objective-coverage messages retain their server-owned wording.
 export function coverageText(problem: string): string {
+  const assessment =
+    /^(Update [1-5][AB]?): missing (role questions|assessment criteria) for ([a-z-]+(?:, [a-z-]+)*)\.$/.exec(
+      problem,
+    );
+  if (assessment) {
+    const labels = assessment[3]!
+      .split(', ')
+      .map((key) => `"${optionLabel(key)}"`)
+      .join(', ');
+    return assessment[2] === 'role questions'
+      ? `${assessment[1]}: include ${labels} in at least one role's questions.`
+      : `${assessment[1]}: include ${labels} under "What to assess in the response".`;
+  }
   const missing = /^No position evaluates ([a-z-]+)\.$/.exec(problem);
   if (missing && Object.hasOwn(actionLabels, missing[1]!))
     return `No update checks whether the team can ${actionLabels[missing[1]!]!.toLowerCase()}.`;

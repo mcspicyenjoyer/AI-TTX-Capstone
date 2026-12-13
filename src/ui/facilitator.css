@@ -59,6 +59,23 @@
 .next-update .recipient-list input {
   flex-shrink: 0;
 }
+.assessment-scope {
+  margin: 12px 0;
+  padding-left: 12px;
+  border-left: 3px solid #bb8436;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.assessment-scope strong {
+  color: #805312;
+}
+.assessment-scope p,
+.assessment-scope ul {
+  margin: 4px 0;
+}
+.assessment-scope ul {
+  padding-left: 18px;
+}
 .next-update .facilitator-note {
   margin-top: 16px;
 }

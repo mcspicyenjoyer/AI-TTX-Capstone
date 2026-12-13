@@ -17,9 +17,12 @@ import type { Review } from '../src/contracts/exercise.js';
 import { buildApp } from '../src/server/app.js';
 import { Store } from '../src/server/storage.js';
 import { GenerationService, packagePlayers } from '../src/server/generation-service.js';
+import { IntakeService } from '../src/server/intake-service.js';
 import {
   validateGeneratedPlan,
   generationPrompt,
+  generationPromptVersionFor,
+  plainEvidenceText,
   compileGeneratedPackage,
   legacyReadingBody,
   objectiveCoverageProblems,
@@ -31,6 +34,7 @@ import {
   secondProfile,
   secondTarget,
   secondPlan,
+  historicalQuestionPlan,
   legacyPlan,
   withFollowUps,
   saveStoredProposal,
@@ -196,10 +200,185 @@ test('preparation review invalidates every acceptance persists and rejects stale
   }
 });
 
+test('a confirmed five-answer intake alone can reach a locked internal exercise', () => {
+  const intake = new IntakeService(store);
+  const initial = intake.create(actor, {
+    commandId: randomUUID(),
+    synthetic: true,
+    organisationName: 'Practice bookings team',
+    exerciseAim: 'Agree who checks the bookings before staff resume work.',
+  });
+  const practice = intake.answer(actor, initial.draft.id, {
+    commandId: randomUUID(),
+    expectedRevision: initial.draft.revision,
+    expectedHash: initial.contentHash,
+    synthetic: true,
+    reviewedAnswers: true,
+    answers: {
+      service: 'Bookings',
+      system: 'Booking files',
+      support: 'IT and security',
+      business: 'Front desk',
+      decision: 'Duty manager',
+    },
+  });
+  const confirmed = intake.confirm(actor, initial.draft.id, {
+    commandId: randomUUID(),
+    expectedRevision: practice.draft.revision,
+    expectedHash: practice.contentHash,
+    acknowledgeUncertainties: true,
+  });
+  const { profile, contentHash } = confirmed.profile;
+  const target = {
+    profileId: profile.profileId,
+    profileRevisionId: profile.revisionId,
+    profileHash: contentHash,
+    reviewRevision: confirmed.intake.draft.revision,
+    reviewHash: confirmed.intake.contentHash,
+  };
+  // Rebind this test process to the exact confirmed profile, like the operator.
+  service = new GenerationService(store, target, true);
+  const { id } = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+  assert.equal(service.claim()?.id, id);
+  const output = withFollowUps(generationPlan(target));
+  const { claims, entities } = profile.environment!;
+  const [dependency, support] = claims;
+  output.facilitatorSupplierIds = [];
+  output.scenario.referenceClaimId = null;
+  output.scenario.serviceId = dependency!.subjectId;
+  output.scenario.systemId = dependency!.objectId!;
+  const people = {
+    'business-leadership': 'Duty manager',
+    'engineering-projects': 'Front desk',
+    'internal-it': 'IT and security',
+  };
+  for (const role of output.roles) {
+    role.personIds = [entities.find((e) => e.name === people[role.roleId])!.id];
+    role.briefingEvidence = [
+      { claimId: (role.roleId === 'internal-it' ? support : dependency)!.id, status: 'fact' },
+    ];
+  }
+  for (const update of [...output.positions, ...output.followUps!]) {
+    update.facilitatorNotes = ['simulation-only'];
+    for (const message of update.messages)
+      message.evidence = [{ claimId: dependency!.id, status: 'fact' }];
+  }
+  assert.ok(
+    service.complete({ id, failed: false, output, inputTokens: 10, outputTokens: 5 }).saved,
+  );
+  const reviewed = acceptAll(service.get(actor, id));
+  const frozen = service.freeze(actor, id, command(reviewed));
+  assert.ok(frozen.draft.runId);
+  assert.match(frozen.preview!.briefing.references.join(' '), /Response practice.*No written plan/);
+});
+
+function practiceContext() {
+  const profile = structuredClone(generationProfile);
+  profile.profileId = 'test-guided-practice';
+  profile.exerciseAim = 'Check who approves a temporary workaround.';
+  profile.sources = profile.sources.filter((source) => source.kind === 'setup');
+  const target = {
+    ...generationTarget,
+    profileId: profile.profileId,
+    profileHash: contentHash(JSON.stringify(profile)),
+  };
+  return { profile, target };
+}
+
+test('preparation without a plan binds shared evidence and role edits as response practice', () => {
+  const { profile, target } = practiceContext();
+  store.transaction(() => store.publishIntakeProfile(profile, actor));
+  service = new GenerationService(store, target, true);
+  const { id } = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+  assert.equal(service.claim()?.id, id);
+  const output = withFollowUps(generationPlan(target));
+  assert.ok(
+    service.complete({ id, failed: false, output, inputTokens: 10, outputTokens: 5 }).saved,
+  );
+  let view = service.get(actor, id);
+  assert.equal(view.draft.preparation?.exercisedPlanSourceId, null);
+  assert.match(view.preview!.briefing.references.join(' '), /Response practice.*No written plan/);
+  assert.doesNotMatch(view.preview!.briefing.common, /Starting the response plan/);
+  view = acceptAll(view);
+  const input = preparationCommand(view);
+  input.preparation.exercisedPlanSourceId = 'test-source';
+  assert.throws(() => service.reviewPreparation(actor, id, input), /plan source/);
+  input.preparation.exercisedPlanSourceId = null;
+  view = service.reviewPreparation(actor, id, input);
+  assert.deepEqual(view.draft.reviews, Array(5).fill('pending'));
+  assert.deepEqual(view.draft.followUpReviews, Array(6).fill('pending'));
+  assert.throws(() => service.freeze(actor, id, command(view)), /accept all five/);
+  view = acceptAll(view);
+  view = service.freeze(actor, id, command(view));
+  assert.deepEqual(view.draft.preparation, input.preparation);
+  assert.match(view.preview!.briefing.references.join(' '), /SHARED_ROUTE/);
+  assert.ok(!JSON.stringify(view.preview).includes(profile.exerciseAim!));
+  assert.ok(!view.preview!.briefing.gaps.some((gap) => gap.id === 'plan-being-exercised'));
+  assert.match(view.preview!.roles[2]!.briefing, /Not confirmed in the records: Restore test/);
+});
+
+test('the optional exercise aim is planning data, not a replacement objective', () => {
+  const { profile, target } = practiceContext();
+  const prompt = generationPrompt(profile, target);
+  const [instructions, packet] = prompt.split('CONFIRMED PROFILE PACKET: ');
+  assert.equal(JSON.parse(packet!).exerciseAim, profile.exerciseAim);
+  assert.ok(!instructions!.includes(profile.exerciseAim!));
+  assert.match(instructions!, /planning priority/);
+  assert.match(instructions!, /No written plan was supplied/);
+  assert.ok(instructions!.includes('Objectives are ' + generationPlan().objectives.join(', ')));
+});
+
+test('exercise notes inform generation but are not claims, instructions or participant evidence', () => {
+  const { profile, target } = practiceContext();
+  const baseVersion = generationPromptVersionFor(profile);
+  const detail = 'Exclude the fictional subscriptions desk.';
+  profile.exerciseNotes = [
+    { topic: 'exclusions', status: 'reported', detail },
+    { topic: 'timing', status: 'private' },
+  ];
+  target.profileHash = contentHash(JSON.stringify(profile));
+  const [rules, data] = generationPrompt(profile, target).split('CONFIRMED PROFILE PACKET: ');
+  assert.equal(generationPromptVersionFor(profile), baseVersion + '-scope-1');
+  assert.match(rules!, /Respect exclusions/);
+  assert.ok(!rules!.includes(detail));
+  const packet = JSON.parse(data!);
+  assert.deepEqual(packet.exerciseNotes, profile.exerciseNotes);
+  assert.ok(!JSON.stringify(packet.environment).includes(detail));
+  const run = prepareInterpretationRun(
+    store,
+    false,
+    undefined,
+    [],
+    withFollowUps(generationPlan(target)),
+    profile,
+    target,
+  );
+  const pkg = run.exercises.review(run.actor, 'technical', run.runId).package;
+  assert.ok(!JSON.stringify(pkg).includes(detail));
+  assert.ok(!JSON.stringify(pkg).includes('exerciseNotes'));
+});
+
+test('response practice retains the released profile gap in the exercise record', () => {
+  const { profile, target } = practiceContext();
+  const plan = withFollowUps(generationPlan(target));
+  const gap = { claimId: 'restore', status: 'unknown' as const };
+  plan.positions[0]!.messages[0]!.evidence.push(gap);
+  const run = prepareInterpretationRun(store, true, undefined, [], plan, profile, target);
+  const { report } = new RecordReportService(store).capture(run.actor, run.runId, randomUUID());
+  const release = report.records.find((item) => item.kind === 'release')!;
+  assert.deepEqual(
+    release.fields
+      .filter((field) => field.label.startsWith('releasedProfileGap.'))
+      .map((field) => field.value),
+    [plainEvidenceText(gap, profile)],
+  );
+  checkReportReferences(report);
+});
+
 test('preparation rejects invalid plan source role coverage and changed knowledge states', async () => {
   const view = proposed();
   const url = `/api/packages/${view.draft.id}/preparation`;
-  for (const id of ['not-a-source', 'test-source']) {
+  for (const id of [null, 'not-a-source', 'test-source']) {
     const input = preparationCommand(view);
     input.preparation.exercisedPlanSourceId = id;
     assert.equal((await query(url, input)).statusCode, 400);
@@ -408,7 +587,7 @@ test('generation rejects unknown claims and knowledge-state promotion', () => {
   const text = view.preview!.injects[0]!.roleBodies![0]!.body;
   assert.match(text, /Not confirmed in the records: Restore test for TE-FS01/);
   assert.match(text, /The records disagree: Recovery time target for Engineering service/);
-  assert.match(text, /The plan proposes: Target time to resume Engineering service: 4 hours/);
+  assert.match(text, /Proposed, not confirmed: Target time to resume Engineering service: 4 hours/);
   assert.doesNotMatch(text, /UNKNOWN \/|CONFLICT \/|PROPOSAL \/|restore-tested|rto-hours/);
 });
 test('generation bounded schema rejects agent alerts corrupt backups arbitrary prose and branches', () => {
@@ -902,6 +1081,67 @@ test('generation objective coverage accepts the frozen package-15 action shape a
   assert.equal(view.draft.status, 'frozen');
   assert.deepEqual(view.coverage, []);
 });
+test('new questions elicit the assessment details without rewriting earlier reviewed wording', () => {
+  const view = proposed();
+  const before = compileGeneratedPackage(
+    { ...view.draft, branchWordingVersion: 'decision-evidence-1' },
+    generationProfile,
+  );
+  const current = view.preview!;
+  assert.match(before.injects[0]!.roleBodies![0]!.body, /Who must approve anything wider\?/);
+  assert.match(current.injects[0]!.roleBodies![0]!.body, /what if we cannot reach them\?/);
+  assert.match(
+    current.injects[4]!.roleBodies![1]!.body,
+    /who can approve reconnecting the service\?/,
+  );
+  assert.match(current.injects[4]!.roleBodies![0]!.body, /when will we review any restrictions\?/);
+  for (const [index, inject] of current.injects.entries()) {
+    assert.deepEqual(inject.evaluationCriteria, before.injects[index]!.evaluationCriteria);
+    assert.deepEqual(inject.expectedActions, before.injects[index]!.expectedActions);
+  }
+});
+test('assessment coverage requires a question and criterion on the same update, including required follow-ups', () => {
+  const plan = withFollowUps(generationPlan(), true);
+  const last = plan.positions[4]!;
+  const owner = 'record-owner-and-review-time';
+  // ClassHub regression: other updates ask about timing, but none of update 5's roles do.
+  last.messages[0]!.questions = ['obtain-restoration-authority'];
+  const followUp = plan.followUps!.find((item) => item.response === 'required')!;
+  followUp.expectedActions.push(owner);
+  followUp.evaluationCriteria.push(owner);
+  let view = acceptAll(proposed(plan));
+  const id = view.draft.id;
+  assert.deepEqual(view.coverage, [
+    'Update 5: missing role questions for record-owner-and-review-time.',
+    'Update 5B: missing role questions for record-owner-and-review-time.',
+  ]);
+  assert.throws(() => service.freeze(actor, id, command(view)), /Update 5: missing role questions/);
+  assert.equal(service.get(actor, id).draft.runId, null);
+
+  last.messages[0]!.questions.push(owner);
+  view = service.review(actor, id, { ...command(view), position: last, decision: 'accepted' });
+  assert.deepEqual(view.draft.followUpReviews!.slice(-2), ['pending', 'pending']);
+  view = acceptAll(view);
+  assert.throws(
+    () => service.freeze(actor, id, command(view)),
+    /Update 5B: missing role questions/,
+  );
+
+  followUp.messages[1]!.questions.push(owner);
+  followUp.evaluationCriteria = ['obtain-restoration-authority'];
+  view = service.reviewFollowUp(actor, id, { ...command(view), followUp, decision: 'accepted' });
+  assert.deepEqual(view.coverage, [
+    'Update 5B: missing assessment criteria for record-owner-and-review-time.',
+  ]);
+  assert.throws(
+    () => service.freeze(actor, id, command(view)),
+    /Update 5B: missing assessment criteria/,
+  );
+  followUp.evaluationCriteria.push(owner);
+  view = service.reviewFollowUp(actor, id, { ...command(view), followUp, decision: 'accepted' });
+  assert.deepEqual(view.coverage, []);
+  assert.equal(service.freeze(actor, id, command(view)).draft.status, 'frozen');
+});
 test('generation edit invalidates acceptance and stale package approval', () => {
   let view = acceptAll(proposed());
   const stale = command(view);
@@ -1321,7 +1561,7 @@ test('generation renders packages made before the storyline exactly as before', 
   assert.equal(legacy.scenario, legacy.briefing.common);
   assert.ok(!legacy.briefing.common.includes('Background:'));
   assert.ok(!legacy.injects[0]!.facilitatorNotes.includes('Threat actor'));
-  const current = compiled(generationPlan());
+  const current = compiled(historicalQuestionPlan());
   // Byte-for-byte fingerprint from the pre-plain-language compiler, including its story.
   assert.equal(
     contentHash(JSON.stringify(current)),

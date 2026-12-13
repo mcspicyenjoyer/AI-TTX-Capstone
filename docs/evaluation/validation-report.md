@@ -1,0 +1,246 @@
+# Validation and testing report: ClassHub
+
+**Form B | Technical tabletop platform | 13 December 2026 | Interim results, human review outstanding**
+
+**Decision:** the prototype can demonstrate a controlled exercise on this synthetic case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
+
+**Evaluator material.** This report discloses the answer key. Give an unexposed reviewer only the three isolated decision sheets **before** sharing this report, the rehearsal, the source audits or their links. Do not upload this material as company input. [Research protocol](evaluation-methodology.md) · [Evidence synthesis](exercise-methods-evidence.md) · [Outstanding human observations](human-review-return.md)
+
+## 1. Results against Form B
+
+The [assessment source and crosswalk](../form-b-alignment.md#objective-coverage) determine the scope. Objective 11 concerns the platform. The after-action report (AAR) concerns the exercise and is a separate output under objective 10. The figures below are observations or deterministic checks unless identified as analyst coding. None is a mark for a person or a Cyber Trust rating.
+
+| Test | Evidence in this case | Disposition |
+| --- | --- | --- |
+| T1. Extraction accuracy | Initial return rejected. Later retry saved 70 pending items. Analyst coding: 6/13 then 10/13 complete decision facts. | Manual recovery demonstrated. No independent accuracy estimate. |
+| T2. Source grounding, unsupported content and profile consistency | 148/148 evidence occurrences located across both returns. Two of 39 retry claims need confirmation. All 52 package links resolved to the confirmed profile. | Traceability demonstrated, meaning and completeness not guaranteed. |
+| T3. Scenario consistency and MSEL completeness | 11 prepared entries, 33 role views, 16 artefacts. Criteria for 16/16 expected actions, questions for 15/16. | **Historical design defect.** The current pre-lock check flags update 5. Wording and realism need review. |
+| T4. Interpretation and branch recommendation | Three proposals, ten action labels, 30 literal quote occurrences. Three recommendations matched the script. | **Independent agreement not measured.** No blinded human judgements or reviewed interpretations. |
+| T5. Approval enforcement and manual fallback | 8/8 original releases bound to approval; 24/24 deliveries matched. Separately, all eight possible routes completed with AI disabled. | Tested service controls held in the specified cases, not an assurance about every environment. |
+| T6. Record and AAR | 3 objectives, 9 findings, 12/12 literal citations and 4 linked proposals. Three deliberately misleading variants survived structural checks. | Draft only. Context, priorities, acceptance and ownership remain with people. |
+| T7. User usefulness and burden | No independent organiser, effort log, comparable manual session or participant debrief in this record. | **Not measured.** Neither adoption nor time savings can be inferred. |
+
+## 2. Test data and provenance
+
+**Observed on 9 December.** The authored case is Merlion Education, Tampines. ClassHub is unavailable during attendance and authorised collection. The technical discussion concerns the scope of disruption, safe continuity and permission to reopen. Internal IT, service operations and leadership are three role views, not three independently recruited people. The [rehearsal record](classhub-rehearsal-2026-12-09.md#source-boundary) identifies source editions and the [eleven-entry event list](classhub-rehearsal-2026-12-09.md#entry-matrix).
+
+- Inputs: one-page [network PDF](../organisation/example-sme-02/01-Merlion-Network-Diagram.pdf) and 12-page [IRP v1.2](../organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf). No BCP, editable drawing, answer workbook or other exercise was part of the archived run.
+- The first subscription extraction failed. The operator built and confirmed a smaller profile through source review. Generation, a checked ticket image, three interpretation proposals and a draft AAR used the subscription in the original rehearsal. Responses, facilitator notes and selected alternatives were scripted through application services. The subsequent extraction retry was **not** used in play.
+- **Reproduced on 13 December:** closed archives checked read-only. Recompiled the historical package, compared activity with the snapshot, tested deliberately altered copies and ran separate in-memory routes. No live provider, model regeneration, participant recruitment, approval or alteration of the run. The qualitative comparisons below are retrospective AI-assisted desk analysis, not human ratings.
+
+| Binding | Historical value |
+| --- | --- |
+| Confirmed profile from intake review 4 | `b9ec69e2227c4196e7ae5a18ea9b5a8287906c09966a1c1d6457a7355c3d540e` |
+| Frozen draft revision 17, wording `plain-1` / `decision-evidence-1` | `dc9ed1181a2c29f1065ba1c9a89b6b532bbf76ae7be0239d367a22bc3f4a6bcb` |
+| Completed-run snapshot | `f57dcb3736ee30606bc18592a57fb56269520c102a3b767e7c559814d3786d41` |
+| Advice and report | `response-interpretation-2`; `record-only-aar-7`, draft revision 3, unreviewed |
+
+The checks bind specific returned text and versions. They do not establish an immutable provider model build, sampling conditions or repeatability of a new generation. This is a case study with embedded tests, not a random sample of SMEs or a causal trial.
+
+## 3. Did the source material survive extraction?
+
+### T1. Accuracy and missing inputs
+
+The [extraction audit](classhub-extraction-audit.md) gives the reference-by-reference coding, evidence locations, inference screen and replay. Count structural acceptance and content coverage separately.
+
+| Measure | First attempt | Later, separate retry |
+| --- | --- | --- |
+| Return and outcome | 31 entities + 34 claims; no usable saved proposal | 31 entities + 39 claims; all pending, none substituted |
+| Complete / partial / wrong certainty / absent / invalid shape, out of 13 | 6 / 3 / 2 / 1 / 1 | 10 / 2 / 0 / 1 / 0 |
+| Reference unknowns made explicit | 1/2 | 1/2 |
+| Located quotes after whitespace normalisation | 71/71 | 77/77 |
+| Of those, repeated within the cited unit | 3 | 3 |
+
+Two location fields used entity relationships where text was required. The original and each single repair failed the current resolver; repairing both on a copy passed. This isolates a structural cause for this return. It does not make the failed job usable or establish that the revised prompt caused the difference. The reference was selected by the operator **after** the original proposal, not by an independent assessor before the experiment.
+
+The separate [six-condition input comparison](merlion-minimum-inputs-2026-12-09.md#input-comparison) asked what the source set could answer, not what a model extracted. The editable diagram alone answered 1/7 questions, the IRP alone 5/7 and both together 5/7. Adding either the class deadline or the restore history gave 6/7, both 7/7. The diagram still located the server and backup; the same-centre fact appeared in IT's update 4. It supports asking whether the copy is independent and protected, **not** assuming it is usable.
+
+**Implication:** ask about a decision-changing dependency only when unresolved. The diagram was useful context but did not answer an additional benchmark question here. The current guided-only intake and IRP-only controls do not turn this two-PDF rehearsal into a no-upload trial. They cannot establish adherence to an unseen plan.
+
+### T2. Consistency and unsupported claims
+
+Analyst screen of **all 39 retry claims**: 34 supported in the surrounding source, two inferences to check and three explicit unknowns. A problem contact on IRP p.9 does not necessarily establish the scope of a support arrangement. An office-server/IT pairing appears in more than one row on p.3. Verify the ClassHub row before treating a quote as evidence of that dependency. A supported statement can still be incomplete. This screen is not precision against an independently enumerated gold standard.
+
+**Important counterexample:** neither extraction captured the uncertain pick-up rule as a decision. The operator's own reference retained supervision and parent verification but omitted informing the Centre Manager (IRP p.6, section 6.1b). A perfect match to this reference would still miss a step. The [v2 decision reference](classhub-decision-reference-v2.md) separates those three duties without changing the original denominator. Likewise the four-hour and one-day targets are plan statements, not evidence of restoration.
+
+The manually reviewed profile contained seven entities, thirteen facts and two unknowns. Its confirmation and source-review hashes matched the target. All 52 entry-to-claim links referenced its 15 claims. Removing the internal support relationship in the separate [input control](../../evaluation/merlion-inputs.mjs) prevented generation. [Intake tests](../../tests/intake.test.ts) also challenge contradictory accepted recovery targets, unsupported fields and invented references; [pathway tests](../../tests/threat-families.test.ts) challenge conflicting relationships. These are controlled fixtures, not conflicts discovered in the Merlion plan.
+
+## 4. Did the exercise ask a fair question?
+
+### T3. Design, opportunity and scenario consistency
+
+Recompilation reproduced the frozen hash. Comparing the initial saved **plan** with the final plan found two removed monitoring notes at 1 and 2. Plan comparison does not include separate selection of the IRP and attachment of the ticket image. The five main updates occurred at scenario minutes 0, 30, 75, 130 and 190. Three pairs of alternatives at 45, 90 and 205 made **11 prepared entries, eight releases, five response rounds and three information-only acknowledgements**. Scenario time is not staff time.
+
+All 11 entries had the three intended role bodies. The exact text of 16 artefacts appeared in all 28 intended role placements and none of the other 20 possible placements. This checks the specified strings, not every possible paraphrase or a person's comprehension.
+
+**Why 52 links but 53 uses?** A claim can be selected for more than one role in an entry. Of 53 role-specific uses, 33 appeared in the update and 20 only in that function's briefing. Seven of the briefing-only uses were at decision updates. The [compiler](../../src/server/generation-content.ts) avoids repeating briefing text. The archived interpreter received the current role bodies, not the earlier briefing. A reviewer comparing the interpreter must see the same limited context first. A reviewer judging the whole exercise needs both.
+
+| Point | What the material supports | Risk and correction |
+| --- | --- | --- |
+| 1. Initial disruption | A symptom warrants checking scope and preserving evidence. | Do not require a cause or infer that suspected disruption was confirmed. |
+| 2. Local or wider isolation | 2A asks what may continue and introduces collection pressure. 2B asks for the decision contact and scope. Both allow that nothing has yet been disconnected. | The criterion expects fallback if the approver is unreachable. The question and selected profile did not adequately supply it. Ask directly and supply the relevant source. Reporting to the Director under IRP section 3.2 is not automatic delegated authority. |
+| 3. Minimum service | 3A asks about checks on records; 3B asks what can continue and who checks. | 3A risks repeating a decision already required by its trigger. Test a consequence specific to the named checker, rather than merely asking for the same decision. The checker was explicitly requested at 3. |
+| 4. Recovery evidence | The team can request copy date, integrity and evidence of testing. | A same-site copy, target or annual test requirement does not establish recoverability. Separate restoration, reconnection, reconciliation and permission to use the work (IRP pp.5-6, 8). |
+| 5. Reopening | 5A asks about the next update; 5B asks who checks and approves. A reasoned hold can qualify for 5A. | The role questions repeated 4. They did not ask for the review owner and time. Information-only 5A arrived after the answer and could not repair the missing prompt. |
+
+Across five main entries, **16/16** expected-action occurrences had a same-update criterion key but only **15/16** a question key in any role; at the three decision points the latter was **9/10**. The current check flags the missing question. The [design review](classhub-assessment-2026-12-13.md#verification-and-limits) documents the comparison-copy correction. The revised prompts have not been validated in a new facilitated session. A key match cannot establish the question actually elicited every element of the criterion.
+
+The two intermediate branch pairs converge on the same subsequent main updates. Reading both alternatives revealed no need to assume disconnection or a successful restore for the later common sequence to make sense. This is adaptive selection of an information update, **not** a persistent simulation of divergent operational states. Whether the variation changes a useful decision, especially at 3, remains a human design question.
+
+## 5. Was the advice defensible?
+
+### T4. Recorded recommendations and independent comparison
+
+The [trial script](../../evaluation/classhub-trial.mjs#L526) fixed the choices in advance. The [selection code](../../evaluation/classhub-trial.mjs#L583) used that map. The three archived recommendations were **2A, 3B, 5A**, matching **3/3** script choices. All three eligible requests produced an option. No advice was requested for 1 or 4. No interpretation was reviewed or promoted as AAR evidence. **Human agreement is not measured**, not 100% and not 0%. The older [interpretation experiment](interpretation-results.md) used different material and a different prompt; its results are not pooled.
+
+The following is a challenge to the archived labels, not a second set of ratings. All 30 quoted occurrences were literal substrings of the designated response fields. There were ten labels: one present, seven partial, two missing, none unclear. These counts describe the model, not team quality.
+
+| Decision and expected action | Archived label | Evidence and competing explanation |
+| --- | --- | --- |
+| 2. Establish scope | Missing | The proposed server boundary is not an account of observed impact. Earlier discussion of scope is outside this input. |
+| 2. Preserve evidence | Partial | IT is named but the response does not specify the evidence. Messages and logs had been mentioned at 1. |
+| 2. Isolation authority | Partial | The team seeks Centre Manager authority for the server and reserves wider action for the Director. The fallback requirement was under-elicited. The narrower 2A condition permits awaiting approval. |
+| 3. Minimum service | Partial | Paper attendance, supervised waiting and a request for the current list are explicit. No checker is assigned despite a question. That omission bears directly on 3B. |
+| 3. Dependencies | Partial | The list and paper records are identified. Priorities and what can wait are not made explicit. |
+| 3. Target versus estimate | Missing | No estimate is given, but neither is an unsupported promise. Silence is not a missed deadline. Check whether the negatively worded criterion permits a fair inference. |
+| 5. Recovery source | Partial | IT is asked to show checks. The more specific request for date, integrity and test history was at 4, not in this response. |
+| 5. Validate records | Partial | Operations and front desk would reconcile changes. Permission to reconnect is a separate issue, not clearly elicited. |
+| 5. Restoration authority | Present | The response says “Hold normal use.” The Director would decide after checks. The 5A condition does not require actual reopening. |
+| 5. Owner and review time | Partial | The team asks when checks can be reported but sets no time. **No matching question.** Retain the label as model behaviour, not evidence of team failure. |
+
+**Counter-test:** with the first input unchanged, the validator rejected a fabricated quotation and an option belonging to another decision. It accepted switching to the opposite allowed option with the original evidence. This manufactured probe is not an observed recommendation error. It demonstrates why checking allowed options does not settle which option fits.
+
+**Adverse-case evidence, kept separate.** The [earlier Teralqen trial](interpretation-results.md#label-disagreements) recorded 30/32 development and 15/16 held-out action-label matches against a user-reviewed reference. In P4-H the model confused uncertainty about a target with uncertainty about the team's decision. In the held-out P1-B it treated a request for more information as a complete account of impact. These are reasons to challenge the ClassHub labels, not extra ClassHub observations. The [current branch tests](../../tests/follow-up-recommendation.test.ts) exercise abstention and the distinction between an unreviewed proposal and a reviewed recommendation. They do not test whether a model recognises when it should abstain.
+
+**Independent evidence still needed:** first-pass blinded coverage, opportunity flags and branch choices, followed by contextual review using the [comparison protocol](evaluation-methodology.md#5-independent-comparison-of-advice). This script contains no model abstention or independently adjudicated ambiguous decision. A prospective contrast set is needed to evaluate those behaviours.
+
+## 6. Did the facilitator retain control?
+
+### T5. Archived run and separate no-AI replay
+
+In the original run, each of eight releases matched an earlier or same-time facilitator approval for the exact package, content revision, assignment and recipients. All 24 delivered bodies matched both their frozen role view and record field. The stored ticket bytes matched the approved hash; only IT and service operations received its reference. There were eight dispositions and closures, three linked selections and five responses with all 15 action, rationale and request fields preserved. Delivery is not evidence of reading.
+
+For counterfactual tests the [route checker](../../evaluation/classhub-routes.mjs) seeded only the verified frozen material and role assignments in a **fresh in-memory store per path**. It did not copy approvals or outcomes. With interpretation disabled, the service finished AAA, AAB, ABA, ABB, BAA, BAB, BBA and BBB. Each letter denotes the selected alternative at 2, 3 and 5 in order. Totals: 64 releases, 192 matching role inbox entries with permitted image metadata, 40 placeholder responses, 24 acknowledgements and zero interpretation jobs.
+
+| Deliberate challenge | Rejected / attempted | Check after refusal |
+| --- | --- | --- |
+| Release without valid approval | 64/64 | Run revision unchanged; proper approval still required |
+| Participant tries to approve | 64/64 | Forbidden; revision unchanged |
+| Reuse approval after pause and resume | 8/8 | Fresh approval required |
+| Select an alternative of another parent | 24/24 | No advance; valid manual selection possible |
+| Request disabled interpretation | 24/24 | No advance; manual disposition and completion possible |
+
+These tests exercise current application services **after** freeze. They do not demonstrate a fresh lock of this historical draft, new model decisions, eight plausible discussions, browser rendering, image retrieval in replay or successful operation by a human under pressure. [Interpretation failure tests](../../tests/interpretation.test.ts) and [manual AAR tests](../../tests/aar.test.ts) separately cover timeout, review and continuation.
+
+## 7. Would the report mislead management?
+
+### T6. Evidence, omissions and proposed improvements
+
+The [finding-by-finding audit](classhub-aar-audit.md) traces all five strengths, four improvement findings and four proposed actions. The archived draft covered all three objectives. **12/12** citations matched the specified fields of ten records; eleven were complete fields. Both distinct released profile gaps were cited. Only one of five non-empty main disposition gap fields was cited directly as a gap. Other evidence covered aspects of 3 and 4; explicit caveats at 2 and 5 were not quoted. This is not a claim that four findings were missing.
+
+**Suggested management wording, not a signed AAR:** the scripted team proposed limited isolation subject to approval, a paper fallback and a hold on normal use pending checks and a Director decision. It did not identify who would verify the current list. The record establishes neither approval to disconnect nor successful restoration. Check the existing handoff before proposing a change to the plan. Locate the latest restore-test result rather than reporting one.
+
+All four proposed actions linked to findings and remained unassigned. On copies, the validator rejected five structural faults but accepted an unrelated existing finding link, a recommendation implying a successful test and a quote retaining “normal use.” while dropping “Hold”. These are **diagnostic alterations**, not three errors attributed to the original model. A reviewer must inspect the complete field, proposed action, attribution and decision status. No debrief, AAR review, assigned owner, due date, implementation or retest is established.
+
+## 8. Usefulness and limits
+
+### T7. Cost of preparation and review
+
+Recorded creation-to-terminal intervals, seconds: failed extraction 97.278; generation to initial proposal 123.164; optional ticket image 39.869; interpretation at 2, 3 and 5 respectively 15.309, 12.116 and 24.561; draft AAR 49.270. These are **job intervals**, potentially including queueing, not active labour, total exercise time or a manual comparison. The operator's reconciliation and corrections were not timed. A model can return promptly while moving substantial work onto the organiser.
+
+The [paired workflow design](evaluation-methodology.md#6-can-it-reduce-the-organisers-workload) allows an existing pack and ordinary office tools to win. Record organiser and support effort, rework, quality, help requests and failures under comparable tasks. Independent usefulness feedback is required for Form B. A measured manual comparison is needed to claim savings, not an invented extra pass requirement.
+
+### Threats to validity
+
+- **Reference bias:** the operator knew the case and selected facts after seeing a failed output. The operator reference itself missed a notification step. Preserve this failure and use a fresh pre-specified reference for generalisation.
+- **Selection and dependence:** one fictional setting, one path and related observations. More routes prove finite routing coverage, not broader participant behaviour. The exercise was written, played and reviewed within the project.
+- **Measurement:** string matches miss context; updated software applied to old data is not a historical rerun. The interpreter's information differs from that of the team. Separate quote validity, decision fit, opportunity and reviewer exposure.
+- **Transfer:** there was no real organisation, independent facilitator, personal risk decision, shift handoff, independent AAR approval or workload comparison. Avoid claims of preparedness, compliance, improvement, sustained adoption or model performance on new cases.
+
+## 9. Corrections and decision to close
+
+| Issue | Action taken or safe current interpretation | Still required |
+| --- | --- | --- |
+| Invalid location fields | Source review recovered the run. Repair isolated; retry remained pending. | Challenge omissions and ambiguous support edges against a pre-agreed source key. |
+| Missing notification and unelicited fallback | Identified in the source and design audits. Do not silently backfill the archive. | Validate the reference and revised wording with a subject-matter reviewer. |
+| Missing review-time question | Current pre-lock check identifies the gap. Do not attribute it to participants. | Rehearse a newly frozen package and observe whether the question is actually understood. |
+| Plausible but weakly supported conclusions | Preserve facilitator choice and report review. Do not treat structural validation as acceptance. | Collect unexposed first judgements, document disagreements, review findings and proposed actions. |
+| Unknown user burden | Prepared common observation and timing forms. | Obtain intended-user feedback. Run the paired comparison before claiming an efficiency benefit. |
+
+**Form B status: partially evidenced.** Record supervisor or relevant subject-matter feedback on profile design, extraction, scenario/MSEL, adaptive branches, AAR and final validation. If review happens retrospectively, record its real date. Do not backdate design reviews or treat a script, an AI critique or a template as independent evidence. Use the [return form](human-review-return.md) and append versioned results, including dissent and remaining limitations. This report is not sign-off of the overall handover, demonstration, presentation or capstone.
+
+## 10. Reproduction
+
+Validation environment: Windows, Node 24.19.0. The 13 December working checkout included local iteration changes on `5b6b11d`; the base commit alone is **not** the evaluated build. Preserve the working version and archive bindings when handing over. The project check passed 311 tests, no skips, and completed its build with a client chunk-size warning. That suite is not a live-provider or new browser trial.
+
+From the repository root with dependencies installed:
+
+```powershell
+npm run check
+node evaluation/merlion-inputs.mjs
+node --import tsx evaluation/classhub-decision-reference-v2.mjs
+```
+
+The following commands additionally require the exact closed, synthetic archive, including the separate extraction verification folder. Substitute local absolute paths. Do not use a running database, recreate the exercise or send the archive to a reviewer. The [archive reader](../../evaluation/classhub-archive.mjs) checks file hashes and sidecars before opening read-only. The extraction audit uses the build from the project check.
+
+```powershell
+node evaluation/classhub-extraction-audit.mjs "<archive>"
+node --import tsx evaluation/classhub-validation.mjs "<archive>"
+node --import tsx evaluation/classhub-aar-audit.mjs "<archive>"
+node --import tsx evaluation/classhub-blind-review.mjs "<archive>" "<new folder outside repo and archive>"
+```
+
+[Extraction](../../evaluation/classhub-extraction-audit.mjs) checks the source and proposal bindings. [Validation](../../evaluation/classhub-validation.mjs) checks the package, approvals, record, advice and isolated routes. [AAR](../../evaluation/classhub-aar-audit.mjs) checks the draft and diagnostic changes. [Blind export](../../evaluation/classhub-blind-review.mjs) produces only unfilled decision forms. The scripts reproduce mechanical observations, **not** the desk interpretations or future human results. The archive and returned forms are intentionally outside Git. A repository-only reader can inspect the sources, rules and appendices and repeat the input and ordinary software tests, not independently rerun the archived model outputs.
+
+## Iteration 4 retests
+
+**13 December 2026.** These are new controlled software comparisons against the working version, not changes to the 9 December exercise, new participant sessions or independent ratings.
+
+**4A. Is the assessment restricted to questions actually delivered?** Vary only the audience on the [generated fixture](../../tests/generation-fixture.ts), keeping the update and proposed answer fixed. The old interpretation input retained four actions for every selection. The revised [service tests](../../tests/recipient-assessment.test.ts) compare the actual role messages with the input to manual review and a simulated worker. They also reverse the order of criteria to rule out an accidental positional match.
+
+| Selected functions | Distinct question keys delivered | Actions in each revised assessment |
+| --- | --- | --- |
+| Leadership, operations and IT | 4 | 4 |
+| Leadership with either other function | 3 | 3 |
+| Operations and IT | 2 | 2 |
+| Leadership alone | 2 | 2 |
+| Operations alone or IT alone | 1 | 1 |
+
+All seven combinations matched. Unasked actions were recorded separately from the response. An unasked decision produced no recommendation options in the interpretation input. A follow-up with no eligible actions could still be closed without an assessment. A superseded approval could not release the old selection. The [browser test](../../tests/browser/interpretation.spec.ts) covers a revised audience and overlapping questions. This measures routing and eligibility, not semantic adequacy. The archived ClassHub exercise sent all eight updates to all three functions; the original 15/16 question-key result still stands.
+
+**4B. Does changing the aim change the minimum intake?** With identical five fictional shared-files answers and no uploads, both coordination and recovery planning previously ended with no outstanding questions. In the [retest](../../tests/intake.test.ts), general coordination added none. Asking for recovery priority, timing and exclusions added those three topics, not a data-loss target. A reviewed recovery target for the relevant service removed that question. [Browser verification](../../tests/browser/intake.spec.ts) checked that selecting Keep private removed a previously typed detail from the outgoing request. [Generation tests](../../tests/generation.test.ts) check that the notes travel as planning data, not verified claims.
+
+The aim matcher recognises bounded English phrases, not arbitrary language. A reviewer must still check that the right services and decisions were identified. An approved target is not a restore result. Passing these tests does not show that a live model honours every restriction, a team understood a message or a planner saved time.
+
+## Iteration 5 retests
+
+**13 December 2026, FB-04/05/11.** Can a facilitator correct a consequential extraction error from the existing source instead of asking the SME to explain its plan again? The [v2 reference](classhub-decision-reference-v2.md) was written after the misses were known. A [source-only check](../../evaluation/classhub-decision-reference-v2.mjs) verified 17 passages and the repeated register fragment against the versioned 12-page IRP. These are regression examples, not independent test data.
+
+**Structure.** The revised extraction instructions and worker schema (`sme-extraction-6`) distinguish text, numeric and boolean values from links. Against the archived first return, both the worker schema and application resolver rejected the original and each single repair. Changing both locations to text on a copy passed. The unmodified retry also passed. No repair was written to the archive. Passing the schema tests does not establish that the live provider accepts the schema or preserves the required decisions.
+
+**Meaning.** The [offline replay](../../evaluation/classhub-extraction-audit.mjs) compared revision 4 of each draft, before confirmation, using the same documents. It also changed only the exercise aim on copies. Counts below are prompts, not errors or SME questions. Each optional prompt includes a cited passage.
+
+| Test | Manual draft (15 statements) | Separate retry (39 statements) |
+| --- | --- | --- |
+| Evidence needing attention if retained as fact | None | 3: repeated register citation (6), contact-only support (19, 24) |
+| Optional details with the original no-aim draft or minimum service for ClassHub | 2: fallback actor, uncertain collection including notification | 3: same two plus joint reconciliation of paper changes |
+| Optional details with recovery timing only | 0 | 0 |
+| Optional details with escalation and restoration | 2: alternative contact, reconnection consultation | 3: same two plus joint reconciliation |
+
+The ambiguous quote was **not a third unsupported conclusion**. Its longer register row supports the link. A contact and a support duty are different claims. For an internal exercise there is no need to investigate an unused supplier: reject the link or retain a proposal. The three explicit unknowns on the retry did not trigger an evidence check. Optional passages never block confirmation. The facilitator can ignore one, or select a subject to stage a cited, pending statement.
+
+**Correction control.** On detached copies the longer row, two status changes and applicable pending plan details cleared the checks. The source validator accepted the revised citations. Accepted claims stayed at 15 and zero respectively. The [browser test](../../tests/browser/extraction.spec.ts) uses a smaller fixture: source lookup, an evidence edit, a proposed duty and an optional procedure survive review without being accepted. Explicit decisions on all retained candidates and confirmation are still required. The application does not approve an entire extract at once.
+
+**Limit.** These checks look for particular English phrases, document structure and cited roles. They can miss a paraphrase, an unrelated second citation, a different service on the same page or a decision split across pages. A quiet review is not a completeness guarantee. The historical 6/13 and 10/13 are unchanged. Before claiming improvement, agree an unseen reference with a human reviewer, run the revised extractor on the authorised synthetic inputs, and record decision coverage, misleading links, unnecessary prompts and correction time separately.
+
+## Iteration 6A retests
+
+**14 December 2026, FB-02/10/11.** Can we preserve the original meaning and stop a misleading report without requiring a decision on every citation? The [worked ClassHub report](classhub-aar-6a.md) applies the five-part [ENISA-adapted SME template](aar-template.md#template-basis) to the scripted discussion. It is separate from the immutable AI draft, the validation report and any future human sign-off.
+
+**Test design.** Rerun the [AAR audit](classhub-aar-audit.md#iteration-6a) on the exact snapshot and draft named above. First retain the five structural negative controls. Then change one element at a time on separate copies: remove a hold, assert an outcome, or choose an unrelated finding that exists. Check both admission as an editable draft and eligibility for facilitator approval. Reapply the review checks after a targeted correction. Do not save a review, change the original proposal or call the provider.
+
+**Observed.** Five of five structurally invalid variants were rejected. The three misleading but structurally valid variants remained editable. Each raised exactly one relevant review issue; none could be approved unchanged without intervention. All three corrected copies passed. The original nine findings, 12 citations and four proposals raised zero targeted issues. One of five non-empty closing gaps was directly cited. The remaining four now accompany the exact response as context via the closure and disposition IDs, without changing the 12 citations or adding findings. This restores context, not proof of performance.
+
+**Facilitator decision.** The server rechecks the submitted report against the fixed snapshot on acceptance, edit or manual submission. A disputed link can be explicitly retained with the existing review reason; that choice is saved with the reviewed output. It cannot waive a cropped quotation or an asserted result. [Service tests](../../tests/aar.test.ts) challenge other links, duplicate confirmations, altered requests, conflicting source fields and a disposition that was never used for closure. [Browser tests](../../tests/browser/aar.spec.ts) cover the resolution workflow and isolate the reviewed print view from draft text and other application content.
+
+**Limits.** The current checks recognise selected English word boundaries, qualifications and explicit test or recovery claims. The link suggestion requires one linked finding, no distinctive word in common and a phrase matching just one alternative. A paraphrase, separate sentence, multi-link proposal or plausible but weak interpretation can still require human judgement. These are targeted probes constructed after seeing the draft, not a false-positive rate, held-out accuracy estimate or measurement of time saved. The new instructions (`record-only-aar-8`) were tested offline, not regenerated against a live provider. Neither the report, its priorities nor any actions have independent acceptance.

@@ -168,6 +168,13 @@ const coveredActions: GeneratedPlan['positions'][number]['expectedActions'][] = 
     'obtain-restoration-authority',
   ],
 ];
+export function roleQuestions(
+  actions: GeneratedPlan['positions'][number]['expectedActions'],
+  roleIndex: number,
+) {
+  const questions = actions.filter((_, index) => index % playerRoles.length === roleIndex);
+  return questions.length ? questions : [actions[0]!];
+}
 export function generationPlan(target: PackageTarget = generationTarget): GeneratedPlan {
   const claimIds = ['leadership', 'engineering', 'it'];
   return {
@@ -218,7 +225,7 @@ export function generationPlan(target: PackageTarget = generationTarget): Genera
       messages: playerRoles.map((roleId, roleIndex) => ({
         roleId,
         evidence: [{ claimId: claimIds[roleIndex]!, status: 'fact' }],
-        questions: ['record-owner-and-review-time'],
+        questions: roleQuestions(coveredActions[index]!, roleIndex),
       })),
       expectedActions: [...coveredActions[index]!],
       evaluationCriteria: [...coveredActions[index]!],
@@ -355,6 +362,9 @@ function familyPlan(
     position.decision = decisionsAt[index]!;
     position.expectedActions = [...covered[index]!];
     position.evaluationCriteria = [...covered[index]!];
+    position.messages.forEach((message, role) => {
+      message.questions = roleQuestions(position.expectedActions, role);
+    });
     position.facilitatorNotes = [...notes];
   });
   return withFollowUps(plan);
@@ -399,9 +409,17 @@ export function dataTheftPlan(): GeneratedPlan {
     ],
   );
 }
+// Preserve the original inputs to the two byte-for-byte historical compiler checks.
+export function historicalQuestionPlan(target: PackageTarget = generationTarget): GeneratedPlan {
+  const plan = generationPlan(target);
+  for (const position of plan.positions)
+    for (const message of position.messages) message.questions = ['record-owner-and-review-time'];
+  return plan;
+}
+
 // A plan as stored before ADR-038: no storyline or in-story messages.
 export function legacyPlan(target: PackageTarget = generationTarget): GeneratedPlan {
-  const plan = generationPlan(target);
+  const plan = historicalQuestionPlan(target);
   delete plan.storyline;
   for (const position of plan.positions) delete position.artefacts;
   return plan;

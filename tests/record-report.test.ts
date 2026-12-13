@@ -17,7 +17,12 @@ import { decisions } from '../src/contracts/generation.js';
 import { plainEvidenceText, objectiveActions } from '../src/server/generation-content.js';
 import { plainObjectives as objectives } from '../src/server/exercise-wording.js';
 import { validateAar } from '../src/server/aar-content.js';
-import { generationPlan, generationProfile, generationTarget } from './generation-fixture.js';
+import {
+  generationPlan,
+  generationProfile,
+  generationTarget,
+  roleQuestions,
+} from './generation-fixture.js';
 import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
 import { fakeAar } from './aar-fixture.js';
 
@@ -171,6 +176,9 @@ for (const points of [
           ]
         : ['record-owner-and-review-time'];
       position.evaluationCriteria = [...position.expectedActions];
+      position.messages.forEach((message, role) => {
+        message.questions = roleQuestions(position.expectedActions, role);
+      });
     }
     context = prepareInterpretationRun(store, true, undefined, [], plan);
     const before = sourceRows();
@@ -300,14 +308,20 @@ test('all twenty exercise records inherit their release clock while facilitator 
     .filter((field) => field.label === 'fictionalExerciseClock');
   assert.equal(unreleased.length, 20);
   assert(unreleased.every((field) => field.value.endsWith(' / exercise time unavailable')));
-  const release = store.exercises.releases(context.runId)[0]!;
-  release.deliveries![0]!.body +=
+  const modified = store.exercises.releases(context.runId)[0]!;
+  modified.deliveries![0]!.body +=
     '\n' + plainEvidenceText({ claimId: 'reference' }, generationProfile);
   database((db) =>
     db
       .prepare('UPDATE inject_releases SET payload=? WHERE id=?')
-      .run(JSON.stringify(release), release.id),
+      .run(JSON.stringify(modified), modified.id),
   );
+  assert.throws(() => ready(), /delivered questions differ/);
+  // A valid clock reference must be part of the approved role message before delivery.
+  const plan = generationPlan();
+  plan.positions[0]!.messages[0]!.evidence.push({ claimId: 'reference', status: 'fact' });
+  context = prepareInterpretationRun(store, true, undefined, [], plan);
+  const { release } = context;
   const reviewed = review(ready()),
     before = sourceRows();
   const view = capture();

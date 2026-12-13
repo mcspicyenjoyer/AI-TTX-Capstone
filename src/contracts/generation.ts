@@ -1,5 +1,5 @@
 import { Type, type Static } from '@sinclair/typebox';
-import { IdSchema, ProfileSchema } from './profile.js';
+import { IdSchema, ProfileSchema, type Profile } from './profile.js';
 import { PackageSchema } from './exercise.js';
 import { FamilyAssessmentSchema, ThreatPathwaySchema, threatFamilyIds } from './threat.js';
 import { ImageAttachmentSchema, ImageRequestViewSchema } from './artefact-images.js';
@@ -397,10 +397,14 @@ export const EvidenceSelectionSchema = Type.Object(
   },
   strict,
 );
+export function isPlanSource(source: Profile['sources'][number]): boolean {
+  return source.kind === 'irp' || source.kind === 'bcp' || source.kind === 'drp';
+}
 export const PackagePreparationSchema = Type.Object(
   {
     sharedEvidence: Type.Array(EvidenceSelectionSchema, { maxItems: 6 }),
-    exercisedPlanSourceId: IdSchema,
+    // Null is response practice without a plan; absent preparation is not a selection.
+    exercisedPlanSourceId: Type.Union([IdSchema, Type.Null()]),
   },
   strict,
 );
@@ -543,7 +547,9 @@ export const PackageDraftSchema = Type.Object(
     id: IdSchema,
     // Absent on older drafts: their exact approved wording must not change on upgrade.
     wordingVersion: Type.Optional(Type.Literal('plain-1')),
-    branchWordingVersion: Type.Optional(Type.Literal('decision-evidence-1')),
+    branchWordingVersion: Type.Optional(
+      choice(['decision-evidence-1', 'decision-evidence-2'] as const),
+    ),
     // The library family requested (ADR-054). Absent on drafts made before it: ransomware.
     familyId: Type.Optional(choice(threatFamilyIds)),
     ownerId: IdSchema,
@@ -573,8 +579,8 @@ export const PackageDraftViewSchema = Type.Object(
     draft: PackageDraftSchema,
     hash,
     preview: Type.Union([PackageSchema, Type.Null()]),
-    // Objective coverage problems that block freezing; empty when frozen or without a plan.
-    coverage: Type.Array(Type.String({ minLength: 1, maxLength: 300 }), { maxItems: 20 }),
+    // Up to 12 objective gaps plus two grouped assessment gaps per main update or follow-up.
+    coverage: Type.Array(Type.String({ minLength: 1, maxLength: 300 }), { maxItems: 34 }),
     // Facilitator-only threat pathway derived from the plan and confirmed profile (ADR-037).
     pathway: Type.Union([ThreatPathwaySchema, Type.Null()]),
     imageRequests: Type.Optional(Type.Array(ImageRequestViewSchema, { maxItems: 10 })),

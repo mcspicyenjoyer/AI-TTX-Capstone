@@ -76,6 +76,14 @@ export const ReviewedAarOutputSchema = Type.Object(
 );
 const nullableOutput = Type.Union([AarOutputSchema, Type.Null()]);
 const nullableReviewedOutput = Type.Union([ReviewedAarOutputSchema, Type.Null()]);
+// Facilitator decisions about a disputed link, never model-supplied fields.
+const confirmedLinks = Type.Optional(
+  Type.Array(Type.Object({ actionId: IdSchema, findingId: IdSchema }, strict), {
+    minItems: 1,
+    maxItems: 48,
+    uniqueItems: true,
+  }),
+);
 export const AarRecordSchema = Type.Object(
   {
     id: IdSchema,
@@ -102,6 +110,7 @@ export const AarRecordSchema = Type.Object(
           actorId: IdSchema,
           recordedAt: at,
           output: nullableReviewedOutput,
+          confirmedLinks,
         },
         strict,
       ),
@@ -138,6 +147,7 @@ export const ReviewAarSchema = Type.Object(
     decision: choice(['accept', 'edit', 'reject', 'override'] as const),
     notes: text(1500),
     output: nullableReviewedOutput,
+    confirmedLinks,
   },
   strict,
 );

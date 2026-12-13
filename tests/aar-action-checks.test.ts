@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { aarActionChecks } from '../src/contracts/aar-action-checks.js';
+import type { ReviewedAarOutput } from '../src/contracts/aar.js';
+
+function draft(proposal: string, findingIds = ['restore']): ReviewedAarOutput {
+  const gap = (id: string, quote: string) => ({
+    id,
+    category: 'origin-not-established' as const,
+    evidence: [{ recordId: 'case-' + id, field: 'unresolvedGaps', quote }],
+  });
+  return {
+    scope: 'discussion-only',
+    objectives: [
+      {
+        objectiveId: 'containment',
+        strengths: [],
+        areasForImprovement: [gap('scope', 'The affected workstations are unknown.')],
+      },
+      {
+        objectiveId: 'minimum-continuity',
+        strengths: [],
+        areasForImprovement: [
+          gap('dispatch', 'Dispatch staff did not name a checker for the printed manifest.'),
+        ],
+      },
+      {
+        objectiveId: 'authorised-restoration',
+        strengths: [],
+        areasForImprovement: [
+          gap('restore', 'The restore test is required annually. No result is available.'),
+        ],
+      },
+    ],
+    improvementActions: [{ id: 'next-step', status: 'proposed', owner: '', proposal, findingIds }],
+  };
+}
+
+test('a proposal is not proof that recovery or a restore test succeeded', () => {
+  for (const text of [
+    'Record that the restore test succeeded.',
+    'Check the log and record that the restore test succeeded.',
+    'The restore test did not pass. Ask who can arrange a new test.',
+    'Record that the restore test failed.',
+    'Tell dispatch the backups were successfully restored.',
+    'Inform the manager that recovery is complete.',
+    'The restore-test passed. File the result.',
+    'Note that the team successfully recovered the account.',
+    'Restore was a success.',
+    'Record the time. The service has been fully recovered.',
+  ]) {
+    const checks = aarActionChecks(draft(text));
+    assert.equal(checks.length, 1, text);
+    assert.equal(checks[0]?.kind, 'outcome', text);
+    assert.equal(checks[0]?.actionId, 'next-step');
+  }
+});
+
+test('leave future steps, missing evidence and uncertain results alone', () => {
+  for (const text of [
+    'Check whether the latest restore test succeeded.',
+    'Ask if the restore test passed and obtain its report.',
+    'No evidence shows that recovery is complete.',
+    'A missing result does not mean the restore test failed.',
+    'Verify whether the recovery was unsuccessful.',
+    'Do not assume the restore test passed.',
+    'If documented, check the date and record that the restore test succeeded.',
+    'After service is restored, reconcile outstanding orders.',
+    'Whether the backups were successfully restored is unclear.',
+    'Schedule an approved restore test and record its results.',
+    'Check that orders can be restored successfully.',
+    'The claim that the test passed cannot be verified.',
+    'Has the service been restored?',
+    'Define who can sign off a successful recovery.',
+  ])
+    assert.deepEqual(aarActionChecks(draft(text)), [], text);
+});
+
+test('only one clearly stronger finding merits a link question; never change the report', () => {
+  const d = draft('Look for the latest restore-test result and record what it shows.', [
+    'dispatch',
+  ]);
+  const original = structuredClone(d);
+  const checks = aarActionChecks(d);
+  assert.equal(checks.length, 1);
+  assert.equal(checks[0]?.kind, 'link');
+  assert.equal(checks[0].actionId, 'next-step');
+  assert.equal(checks[0].findingId, 'dispatch');
+  assert.equal(checks[0].suggestedId, 'restore');
+  assert.deepEqual(d, original);
+  d.improvementActions[0]!.findingIds = ['restore'];
+  assert.deepEqual(aarActionChecks(d), []);
+
+  const other = draft('Name the owner of the printed manifest.', ['scope']);
+  const [suggestion] = aarActionChecks(other);
+  assert(suggestion?.kind === 'link' && suggestion.suggestedId === 'dispatch');
+});
+
+test('no guesses for competing matches, generic follow-up, partial overlap, or multiple links', () => {
+  const text = 'Arrange a restore test.';
+  const d = draft(text, ['dispatch']);
+  d.objectives[0]!.areasForImprovement[0]!.evidence[0]!.quote =
+    'When was the restore test last performed?';
+  assert.deepEqual(aarActionChecks(d), []);
+  assert.deepEqual(aarActionChecks(draft('Agree what evidence is required.', ['dispatch'])), []);
+  assert.deepEqual(
+    aarActionChecks(draft('Give dispatch the latest restore test results.', ['dispatch'])),
+    [],
+  );
+  assert.deepEqual(aarActionChecks(draft(text, ['scope', 'restore'])), []);
+  assert.deepEqual(aarActionChecks(draft(text, ['missing'])), []);
+});

@@ -26,7 +26,12 @@ import { Store } from './storage.js';
 import { AppError } from './errors.js';
 import { checkRunBinding } from './exercise-validation.js';
 import { fingerprint } from './integrity.js';
-import { legacyReadingBody, releasedPromptStart } from './generation-content.js';
+import {
+  expectedActionMatches,
+  legacyReadingBody,
+  objectiveActions,
+  releasedPromptStart,
+} from './generation-content.js';
 import { readStored } from './validation.js';
 
 function conflict(message: string): never {
@@ -164,7 +169,7 @@ export class ExerciseService {
       )
       .sort((a, b) => a.review!.recordedAt.localeCompare(b.review!.recordedAt))
       .at(-1);
-    return reviewed
+    return reviewed?.input.followUps
       ? {
           interpretationId: reviewed.id,
           interpretationRevision: reviewed.revision,
@@ -173,11 +178,51 @@ export class ExerciseService {
       : null;
   }
 
+  // The approved plan holds the question keys. Never infer them from free text in an
+  // artefact, borrow another update's questions, or assume criteria are in action order.
+  assessment(context: ReturnType<ExerciseService['context']>, inject: Inject) {
+    if (context.definition.kind !== 'generated-five-inject' || !inject.expectedActions) return [];
+    const frozen = this.store.generation.get(context.definition.id)?.draft;
+    const plan = frozen?.plan;
+    if (
+      !plan ||
+      frozen.status !== 'frozen' ||
+      frozen.frozenPackageHash !== context.hash ||
+      frozen.runId !== context.run.id
+    )
+      conflict('The approved question set is unavailable.');
+    const branch = inject.followUpOf;
+    const update = branch
+      ? plan.followUps?.find(
+          (item) => item.parent === inject.position && item.option === branch.option,
+        )
+      : plan.positions.find((item) => item.position === inject.position);
+    if (
+      !update ||
+      update.expectedActions.length !== inject.expectedActions.length ||
+      update.evaluationCriteria.length !== inject.evaluationCriteria?.length
+    )
+      conflict('The approved assessment does not match this update.');
+    const decisionKey =
+      'decision' in update && update.decision ? objectiveActions[update.decision].decision : null;
+    return inject.expectedActions.map((action, index) => {
+      const key = update.expectedActions[index]!;
+      if (!expectedActionMatches(key, action))
+        conflict('The approved action does not match this update.');
+      const criterionIndex = update.evaluationCriteria.indexOf(key);
+      const roleIds = update.messages
+        .filter((m) => criterionIndex >= 0 && m.questions.includes(key))
+        .map((m) => m.roleId);
+      return { key, action, roleIds, criterionIndex, decision: key === decisionKey };
+    });
+  }
+
   review(actor: Actor, track: Track, runId: string): Review {
     const context = this.context(actor, track, runId, true);
     const releases = this.store.exercises.releases(runId);
     const { next, choice } = this.sequence(context, releases);
     const approval = this.store.exercises.latestApproval(runId);
+    const assessment = next ? this.assessment(context, next) : [];
     return {
       run: context.run,
       package: context.definition,
@@ -193,7 +238,15 @@ export class ExerciseService {
         context.run.state === 'active'
           ? approval
           : null,
-      nextInject: next ? { id: next.id, contentHash: fingerprint(next) } : null,
+      nextInject: next
+        ? {
+            id: next.id,
+            contentHash: fingerprint(next),
+            ...(assessment.length
+              ? { assessment: assessment.map(({ action, roleIds }) => ({ action, roleIds })) }
+              : {}),
+          }
+        : null,
       followUpChoice: choice,
       followUpSelections: this.store.exercises.followUpSelections(runId),
       releases,
@@ -515,6 +568,12 @@ export class ExerciseService {
           'The approved list of recipients is no longer valid. Check who can receive this update.',
         );
       const run = this.store.exercises.updateRun(context.run);
+      const deliveredRoles = new Set(
+        context.members.filter((m) => recipients.includes(m.actorId)).map((m) => m.roleId),
+      );
+      const unassessedActions = this.assessment(context, inject)
+        .filter(({ roleIds }) => !roleIds.some((id) => deliveredRoles.has(id)))
+        .map(({ action }) => action);
       const release: Release = {
         id: `release-${randomUUID()}`,
         runId,
@@ -525,6 +584,7 @@ export class ExerciseService {
         body: inject.body,
         releasedAt: new Date().toISOString(),
         recipientIds: [...recipients],
+        ...(unassessedActions.length ? { unassessedActions } : {}),
         ...(inject.roleBodies
           ? {
               deliveries: recipients.map((actorId) => ({

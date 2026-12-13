@@ -1,6 +1,27 @@
 import type { AarOutput } from '../src/contracts/aar.js';
 import type { RecordReportView } from '../src/contracts/record-report.js';
 
+export function questionableAar(snapshot: RecordReportView): AarOutput {
+  const draft = fakeAar(snapshot);
+  const excerpt = draft.objectives[0]!.strengths[0]!.evidence[0]!;
+  excerpt.quote = 'reconnection; review at 13:30.';
+  const gap = draft.objectives[1]!.areasForImprovement[0]!;
+  const reference = gap.evidence[0]!;
+  gap.category = 'facilitator-observation';
+  reference.field = 'observations';
+  reference.quote = snapshot.report.records
+    .find((r) => r.id === reference.recordId)!
+    .fields.find((f) => f.label === reference.field)!.value;
+  const action = draft.improvementActions[0]!;
+  action.proposal = 'Clarify the facilitator observation.';
+  draft.improvementActions.push({
+    ...action,
+    id: 'proposal-2',
+    proposal: 'Record that the restore test succeeded.',
+  });
+  return draft;
+}
+
 export function fakeAar(snapshot: RecordReportView): AarOutput {
   return {
     scope: 'discussion-only',

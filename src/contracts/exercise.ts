@@ -181,6 +181,8 @@ export const ReleaseSchema = Type.Object(
     body: text(6000),
     releasedAt: at,
     recipientIds: Type.Array(IdSchema, { minItems: 1, maxItems: 50, uniqueItems: true }),
+    // Facilitator evidence only. Never include these in the participant inbox.
+    unassessedActions: Type.Optional(Type.Array(text(500), { minItems: 1, maxItems: 6 })),
     deliveries: Type.Optional(
       Type.Array(
         Type.Object(
@@ -271,7 +273,28 @@ export const ReviewSchema = Type.Object(
     profileConfirmed: Type.Boolean(),
     preparation: Type.Union([PreparationSchema, Type.Null()]),
     approval: Type.Union([ApprovalSchema, Type.Null()]),
-    nextInject: Type.Union([Type.Object({ id: IdSchema, contentHash: hash }, strict), Type.Null()]),
+    nextInject: Type.Union([
+      Type.Object(
+        {
+          id: IdSchema,
+          contentHash: hash,
+          assessment: Type.Optional(
+            Type.Array(
+              Type.Object(
+                {
+                  action: text(500),
+                  roleIds: Type.Array(IdSchema, { maxItems: 3, uniqueItems: true }),
+                },
+                strict,
+              ),
+              { maxItems: 6 },
+            ),
+          ),
+        },
+        strict,
+      ),
+      Type.Null(),
+    ]),
     // Present while a closed inject's follow-up is still to be chosen or released.
     followUpChoice: Type.Union([
       Type.Object(

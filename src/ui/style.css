@@ -88,6 +88,9 @@
   grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
   gap: 28px;
 }
+.intake-start {
+  max-width: 660px;
+}
 .intake-content {
   min-width: 0;
 }
@@ -128,6 +131,9 @@
 .intake-form button {
   justify-self: start;
 }
+.intake-form + .acknowledgement {
+  margin-top: 16px;
+}
 .intake-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -148,9 +154,16 @@
   padding: 16px 0;
   border-bottom: 1px solid #d8e0de;
 }
-.intake-claim {
+.statement-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  gap: 12px;
+  align-items: start;
   padding: 8px 0;
   border-bottom: 1px solid #d8e0de;
+}
+.intake-claim {
+  min-width: 0;
 }
 .intake-claim summary .badge {
   margin-left: 10px;
@@ -162,9 +175,42 @@
 .intake-evidence li {
   margin: 16px 0;
 }
-.intake-evidence blockquote {
-  margin: 0 0 8px;
-  white-space: pre-wrap;
+.intake-checks section {
+  padding: 14px 0;
+  border-bottom: 1px solid #d8e0de;
+}
+.intake-checks p {
+  margin: 4px 0;
+}
+.intake-checks blockquote {
+  margin: 10px 0 2px;
+  padding-left: 12px;
+  border-left: 3px solid #83aaa0;
+}
+.check-citation {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  text-align: left;
+  color: #236058;
+  font-size: 12px;
+}
+.check-citation:hover {
+  text-decoration: underline;
+}
+.check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.check-actions label {
+  flex: 1 1 220px;
+  max-width: 340px;
 }
 .intake-save {
   border-top: 2px solid #4c7069;
@@ -197,6 +243,13 @@
   }
 }
 @media (max-width: 600px) {
+  .statement-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .statement-row > select {
+    max-width: 150px;
+  }
   .intake-entity {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }

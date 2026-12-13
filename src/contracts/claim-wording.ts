@@ -30,7 +30,7 @@ export const claimTopics = {
 const finish = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : s.trim() + '.');
 const prefixes = {
   fact: '',
-  proposal: 'The plan proposes: ',
+  proposal: 'Proposed, not confirmed: ',
   assumption: 'Working assumption: ',
   unknown: 'Not confirmed in the records: ',
   conflict: 'The records disagree: ',

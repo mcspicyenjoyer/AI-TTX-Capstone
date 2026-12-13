@@ -192,6 +192,27 @@ export const decisionEvidenceActions = {
   ],
 } satisfies typeof plainActions;
 
+// These existing criteria asked more than the earlier role questions did. Keep the original
+// action and evidence text so historic interpretations and the meaning of each key stay stable.
+export const assessmentActions = {
+  ...decisionEvidenceActions,
+  'obtain-isolation-authority': [
+    'What can we disconnect now? Who approves anything wider, and what if we cannot reach them?',
+    plainActions['obtain-isolation-authority'][1],
+    plainActions['obtain-isolation-authority'][2],
+  ],
+  'validate-engineering-integrity': [
+    'Who checks the recovered work? Who can approve using it, and who can approve reconnecting the service?',
+    plainActions['validate-engineering-integrity'][1],
+    plainActions['validate-engineering-integrity'][2],
+  ],
+  'record-owner-and-review-time': [
+    'What have we agreed, who will follow up, and when will we review any restrictions?',
+    plainActions['record-owner-and-review-time'][1],
+    plainActions['record-owner-and-review-time'][2],
+  ],
+} satisfies typeof plainActions;
+
 export const plainNotes = {
   'simulation-only':
     'Discuss what you would do. Do not contact anyone outside the exercise or change a real system.',

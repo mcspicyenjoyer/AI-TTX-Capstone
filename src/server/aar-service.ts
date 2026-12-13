@@ -9,7 +9,12 @@ import {
 import type { Store } from './storage.js';
 import { ExerciseService } from './exercise-service.js';
 import { RecordReportService } from './record-report-service.js';
-import { aarPromptVersion, validateAar, validateReviewedAar } from './aar-content.js';
+import {
+  AarReviewProblem,
+  aarPromptVersion,
+  validateAar,
+  validateReviewedAar,
+} from './aar-content.js';
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import { AppError } from './errors.js';
@@ -205,7 +210,7 @@ export class AarService {
           conflict('Accept the existing proposal without a replacement.');
         output = record.proposal;
       } else if (input.decision === 'reject') {
-        if (output !== null) conflict('Rejection has no accepted output.');
+        if (output !== null || input.confirmedLinks) conflict('Rejection has no accepted output.');
       } else if (!output || (input.decision === 'edit' && !record.proposal))
         conflict('Edited or overridden output is required.');
       if (output) {
@@ -214,12 +219,15 @@ export class AarService {
             output,
             this.source(actor, record),
             new Set(this.people(actor, runId).map((person) => person.id)),
+            input.confirmedLinks,
           );
-        } catch {
+        } catch (error) {
           throw new AppError(
             400,
             'INVALID_AAR',
-            'The AAR has invalid findings, citations, origin or action ownership.',
+            error instanceof AarReviewProblem
+              ? error.message
+              : 'The AAR has invalid findings, citations, origin or action ownership.',
           );
         }
       }
@@ -234,6 +242,7 @@ export class AarService {
           actorId: actor.id,
           recordedAt: at,
           output,
+          ...(input.confirmedLinks ? { confirmedLinks: input.confirmedLinks } : {}),
         },
       });
       this.store.exercises.saveCommand(runId, input.commandId, hash, { id });

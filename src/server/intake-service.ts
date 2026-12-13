@@ -9,6 +9,7 @@ import {
   type Proposal,
   type IntakeCommand,
   type CreateIntake,
+  type AnswerIntake,
   type UploadSource,
   type ReviewIntake,
   type ConfirmIntake,
@@ -20,6 +21,17 @@ import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import { scalarContradictions, validateProposal } from './organisation-validation.js';
 import { parseInWorker } from './intake-parser.js';
+import { aimQuestions, sharedFilesGuide } from '../contracts/intake-guidance.js';
+import { claimChecks } from '../contracts/reconciliation.js';
+
+function evidenceQuestions(draft: Intake): string[] {
+  if (draft.confirmedProfile) return [];
+  const checks = claimChecks({
+    ...draft,
+    claims: draft.claims.filter((claim) => claim.review === 'accepted'),
+  });
+  return [...new Set(checks.map((check) => check.reason))];
+}
 
 // Offline tests inject this interface; live subscription extraction uses the durable worker queue.
 export interface ExtractionProvider {
@@ -56,49 +68,56 @@ export class IntakeService {
     const result = this.store.intakes.get(id, revision);
     if (!result) throw new AppError(404, 'NOT_FOUND', 'Preparation draft not found.');
     const { draft } = result;
+    const accepted = draft.entities.filter((item) => item.review === 'accepted');
+    const claims = draft.claims.filter((item) => item.review === 'accepted');
     // Contradictions block confirmation, so they come first.
-    const questions: string[] = scalarContradictions(
-      draft.entities,
-      draft.claims.filter((item) => item.review === 'accepted'),
-    ).map((question) => question.slice(0, 500));
-    if (!draft.sources.some((source) => source.kind === 'network'))
-      questions.push(
-        'Which network diagram shows how the organisation connects its devices and services?',
+    const questions = scalarContradictions(accepted, claims).map((q) => q.slice(0, 500));
+    questions.push(...evidenceQuestions(draft));
+    if ([...draft.entities, ...draft.claims].some((item) => item.review === 'pending')) {
+      questions.push('Review the pending items and statements before filling any gaps.');
+    } else if (!claims.length) {
+      questions.push('Which service is affected, and what does it depend on?');
+    } else {
+      const services = accepted.filter((item) => item.kind === 'service');
+      const systems = accepted.filter(
+        (item) =>
+          item.kind === 'system' &&
+          claims.some(
+            (c) =>
+              c.predicate === 'depends-on' &&
+              c.status === 'fact' &&
+              c.objectId === item.id &&
+              services.some((s) => s.id === c.subjectId),
+          ),
       );
-    for (const [kind, question] of [
-      ['service', 'Which services must keep running? What must each one still let people do?'],
-      ['role', 'Who owns decisions, and who acts when the owner is unavailable?'],
-      ['third-party', 'Which suppliers support each service? What can they do or approve?'],
-      ['data', 'Which working records are needed for recovery?'],
-    ])
-      if (!draft.entities.some((item) => item.kind === kind && item.review === 'accepted'))
-        questions.push(question!);
-    if (!draft.claims.some((item) => item.predicate === 'rto-hours' && item.review === 'accepted'))
-      questions.push(
-        'How soon should each service return? How much recent work could it lose? What shows these targets are realistic?',
-      );
-    if (!draft.claims.some((item) => item.predicate === 'depends-on' && item.review === 'accepted'))
-      questions.push('Which systems, people and suppliers does each service depend on?');
-    for (const service of draft.entities.filter(
-      (item) => item.kind === 'service' && item.review === 'accepted',
-    )) {
-      for (const [predicate, question] of [
-        ['rto-hours', 'How soon should this service return?'],
-        ['rpo-hours', 'How many hours of recent work could this service afford to lose?'],
-        ['recovery-priority', 'Which services should return before this one?'],
-        ['depends-on', 'Which systems, people or suppliers does it need?'],
-      ] as const) {
-        if (
-          !draft.claims.some(
-            (item) =>
-              item.subjectId === service.id &&
-              item.predicate === predicate &&
-              item.review === 'accepted' &&
-              !['unknown', 'conflict'].includes(item.status),
-          )
-        )
+      if (!services.length) questions.push('Which business service is affected?');
+      else if (!systems.length) questions.push('Which system does the affected service rely on?');
+      else if (
+        systems.length === 1 &&
+        !accepted.some((e) => e.kind === 'third-party') &&
+        !claims.some((c) => c.subjectId === systems[0]!.id && c.predicate === 'supported-by')
+      )
+        questions.push(
+          'Who directly supports ' +
+            systems[0]!.name +
+            '? Do not assume that a general IT role covers it.',
+        );
+      if (accepted.filter((item) => item.kind === 'role').length < 3)
+        questions.push('Which three functions will take part in the exercise?');
+      // Legacy drafts have no aim. With an aim, only request a target the exercise needs.
+      questions.push(...aimQuestions(draft).map((item) => item.question));
+      for (const service of draft.exerciseAim ? [] : services) {
+        const topics = new Set(
+          claims.filter((c) => c.subjectId === service.id).map((c) => c.predicate),
+        );
+        if (topics.has('rto-hours') && !topics.has('rpo-hours'))
           questions.push(
-            `${service.name}: ${question} Give the source or explain what is still unknown.`,
+            service.name +
+              ': How many hours of recent work could this service afford to lose? Leave this open if unknown.',
+          );
+        if (topics.has('rpo-hours') && !topics.has('rto-hours'))
+          questions.push(
+            service.name + ': How soon should this service return? Leave this open if unknown.',
           );
       }
     }
@@ -107,10 +126,7 @@ export class IntakeService {
       questions:
         questions.length <= 20
           ? questions
-          : [
-              ...questions.slice(0, 19),
-              `${questions.length - 19} more questions remain. Check when each service should return and what it needs to run.`,
-            ],
+          : [...questions.slice(0, 19), `${questions.length - 19} more review items remain.`],
       extractionAvailable:
         !!this.provider || (this.subscriptionEnabled && this.store.extractions.available()),
       extractionJob: this.store.extractions.latest(id),
@@ -145,6 +161,7 @@ export class IntakeService {
         id: `intake-${randomUUID()}`,
         revision: 1,
         organisationName: input.organisationName,
+        ...(input.exerciseAim ? { exerciseAim: input.exerciseAim } : {}),
         synthetic: true,
         createdAt: at,
         updatedAt: at,
@@ -220,6 +237,8 @@ export class IntakeService {
       invalid('Network input must be a text-bearing diagram PDF or editable draw.io XML.');
     if (input.kind !== 'network' && ['drawio', 'drawio-svg'].includes(input.format))
       invalid('Classify diagram sources as network inputs.');
+    if (input.format === 'guided' && input.kind !== 'setup')
+      invalid('Written answers are reported practice, not an uploaded plan.');
     if (this.busy)
       throw new AppError(
         429,
@@ -299,6 +318,78 @@ export class IntakeService {
     } finally {
       this.busy = false;
     }
+  }
+  answer(actor: Actor, id: string, input: AnswerIntake): IntakeView {
+    return this.commit(
+      actor,
+      id,
+      input,
+      'answers-reviewed',
+      fingerprint({ action: 'answers-reviewed', id, input }),
+      (draft) => {
+        if (!input.synthetic || !input.reviewedAnswers || !draft.exerciseAim)
+          invalid('Check the exercise aim and the fictional answers first.');
+        const { fields, lines, problem } = sharedFilesGuide(draft, input.answers);
+        if (problem) invalid(problem);
+        if (
+          !lines.length ||
+          fields.length !== Object.keys(input.answers).length ||
+          fields.some(({ key }) => !input.answers[key]?.trim())
+        )
+          invalid('Answer only the outstanding questions and check the statements.');
+        const source: IntakeSource = {
+          id: 'source-' + randomUUID(),
+          kind: 'setup',
+          title: 'Reported practice: shared files',
+          version: 'review-' + (draft.revision + 1),
+          format: 'guided',
+          synthetic: true,
+          contentHash: createHash('sha256')
+            .update(lines.map((line) => line.text).join('\n'))
+            .digest('hex'),
+          units: lines.map(({ text }, index) => ({
+            id: 'answer-' + (index + 1),
+            kind: 'text',
+            locator: 'Reviewed answer ' + (index + 1),
+            text,
+          })),
+          warnings: [
+            'These answers describe the fictional exercise. They are not a reviewed plan or a test of capability.',
+          ],
+        };
+        draft.sources.push(source);
+        // Only the statements shown and explicitly accepted by the author are
+        // added. Existing document and extraction candidates are never approved here.
+        const added = new Map<string, string>();
+        lines.forEach((line, index) => {
+          const refs = evidence(source, source.units[index]!);
+          const ids = line.items.map((item) => {
+            if (item.id) return item.id;
+            const key = item.kind + ':' + item.name;
+            const previous = added.get(key);
+            if (previous) return previous;
+            const id = 'entity-' + randomUUID();
+            added.set(key, id);
+            draft.entities.push({ ...item, id, evidence: refs, review: 'accepted' });
+            return id;
+          });
+          if (line.predicate)
+            draft.claims.push({
+              id: 'claim-' + randomUUID(),
+              subjectId: ids[0]!,
+              predicate: line.predicate,
+              objectId: ids[1]!,
+              value: null,
+              status: 'fact',
+              explanation:
+                'Reported by the exercise author for this fictional case. No plan passage verified.',
+              evidence: refs,
+              review: 'accepted',
+            });
+        });
+      },
+      'Facilitator checked and accepted the displayed answers for the fictional exercise. No plan was verified by this step.',
+    );
   }
   review(actor: Actor, id: string, input: ReviewIntake): IntakeView {
     return this.commit(
@@ -454,13 +545,6 @@ export class IntakeService {
       fingerprint({ action: 'confirmed', id, input }),
       (draft) => {
         if (!input.acknowledgeUncertainties) invalid('Acknowledge unresolved uncertainty.');
-        if (
-          !draft.sources.some(
-            (source) =>
-              source.kind === 'network' && ['pdf', 'drawio', 'drawio-svg'].includes(source.format),
-          )
-        )
-          invalid('A supported network diagram is required before confirmation.');
         if ([...draft.entities, ...draft.claims].some((item) => item.review === 'pending'))
           invalid('Review or reject every pending candidate before confirmation.');
         const entities = draft.entities
@@ -482,6 +566,8 @@ export class IntakeService {
           invalid(
             'Confirm at least one sourced entity and claim; do not invent information to fill gaps.',
           );
+        if (!claims.some((claim) => claim.evidence.length))
+          invalid('Cite a source for at least one statement before confirming.');
         const contradictions = scalarContradictions(entities, claims);
         if (contradictions.length)
           invalid(
@@ -490,27 +576,47 @@ export class IntakeService {
               (contradictions.length > 1 ? ` ${contradictions.length - 1} more remain.` : '')
             ).slice(0, 300),
           );
+        const [problem] = evidenceQuestions(draft);
+        if (problem) invalid(problem);
+        const questions = aimQuestions(draft);
+        const notes = input.exerciseNotes ?? [];
+        if (
+          notes.length !== questions.length ||
+          questions.some(({ topic }) => !notes.some((note) => note.topic === topic))
+        )
+          invalid(
+            'Review the outstanding questions for this exercise aim. An unknown or private detail can stay open.',
+          );
+        if (notes.length) draft.exerciseNotes = notes;
         const profile: Profile = {
           profileId: draft.id,
           revisionId: `profile-${randomUUID()}`,
           revisionNumber: 1,
           organisationName: draft.organisationName,
+          ...(draft.exerciseAim ? { exerciseAim: draft.exerciseAim } : {}),
+          ...(draft.exerciseNotes ? { exerciseNotes: draft.exerciseNotes } : {}),
           synthetic: true,
           createdAt: new Date().toISOString(),
-          sources: draft.sources.map(({ id, title, version, kind, synthetic, contentHash }) => ({
-            id,
-            title,
-            version,
-            kind,
-            synthetic,
-            contentHash,
-          })),
+          sources: draft.sources.map(
+            ({ id, title, version, kind, format, synthetic, contentHash }) => ({
+              id,
+              title,
+              version,
+              kind: format === 'guided' ? 'setup' : kind,
+              synthetic,
+              contentHash,
+            }),
+          ),
           environment: { entities, claims },
           statements: claims.map((claim) => ({
             id: claim.id,
             category: ['rto-hours', 'rpo-hours', 'recovery-priority'].includes(claim.predicate)
               ? 'continuity'
-              : 'network',
+              : ['supported-by', 'authority', 'owned-by'].includes(claim.predicate)
+                ? 'responsibilities'
+                : claim.predicate === 'depends-on'
+                  ? 'organisation'
+                  : 'network',
             label:
               `${entities.find((entity) => entity.id === claim.subjectId)!.name}: ${claim.predicate}`.slice(
                 0,

@@ -1,0 +1,89 @@
+import { X } from 'lucide-react';
+import { aimLabels, type aimQuestions } from '../contracts/intake-guidance.js';
+import type { ExerciseNote } from '../contracts/profile.js';
+
+const choices = {
+  reported: 'Add a planning detail',
+  unknown: 'Unknown',
+  private: 'Keep private',
+  'not-assessed': 'Not assessed',
+};
+
+export function ExerciseNotes({ notes }: { notes?: ExerciseNote[] }) {
+  if (!notes?.length) return null;
+  return (
+    <>
+      <strong>Exercise planning notes</strong>
+      <ul className="run-references" aria-label="Exercise planning notes">
+        {notes.map((note) => (
+          <li key={note.topic}>
+            {aimLabels[note.topic]}:{' '}
+            {note.status === 'reported' ? note.detail : choices[note.status]}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function AimQuestions({
+  questions,
+  notes,
+  change,
+  locked,
+}: {
+  questions: ReturnType<typeof aimQuestions>;
+  notes: ExerciseNote[];
+  change: (notes: ExerciseNote[]) => void;
+  locked: boolean;
+}) {
+  if (!questions.length) return null;
+  return (
+    <div className="intake-form">
+      <strong>Exercise planning notes</strong>
+      <span>Fictional details only. These notes are not verified plan requirements.</span>
+      {questions.map(({ topic, question }) => {
+        const note = notes.find((item) => item.topic === topic);
+        const others = notes.filter((item) => item.topic !== topic);
+        return (
+          <fieldset key={topic} disabled={locked}>
+            <legend>{question}</legend>
+            <select
+              aria-label={'Answer for ' + aimLabels[topic]}
+              value={note?.status ?? 'reported'}
+              onChange={(event) => {
+                // A withheld answer must never carry previously typed detail.
+                const status = event.target.value as ExerciseNote['status'];
+                change(status === 'reported' ? others : [...others, { topic, status }]);
+              }}
+            >
+              {Object.entries(choices).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {(!note || note.status === 'reported') && (
+              <textarea
+                aria-label={question}
+                rows={2}
+                maxLength={240}
+                required
+                value={note?.detail ?? ''}
+                onChange={(event) => {
+                  const detail = event.target.value;
+                  change(detail ? [...others, { topic, status: 'reported', detail }] : others);
+                }}
+              />
+            )}
+          </fieldset>
+        );
+      })}
+      {!!notes.length && (
+        <button className="secondary" type="button" disabled={locked} onClick={() => change([])}>
+          <X size={16} /> Discard notes
+        </button>
+      )}
+    </div>
+  );
+}

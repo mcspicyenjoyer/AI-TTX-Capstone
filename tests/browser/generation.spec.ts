@@ -1,11 +1,71 @@
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { test, expect, login } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { GenerationService } from '../../src/server/generation-service.js';
-import { generationTarget, withFollowUps } from '../generation-fixture.js';
+import { contentHash } from '../../src/server/integrity.js';
+import {
+  generationPlan,
+  generationProfile,
+  generationTarget,
+  withFollowUps,
+} from '../generation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
+test('response practice saves a briefing without a plan selector', async ({
+  page,
+  exerciseServer,
+}) => {
+  await login(page, 'facilitator');
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    // The browser server is pinned to the BCP fixture. Route only these requests to the
+    // same service with a separate, confirmed practice profile in the disposable database.
+    const profile = structuredClone(generationProfile);
+    profile.profileId = 'browser-practice';
+    profile.exerciseAim =
+      'Check who approves a temporary workaround and which services are out of scope.';
+    profile.exerciseNotes = [
+      { topic: 'exclusions', status: 'reported', detail: 'Exclude payroll processing.' },
+    ];
+    profile.sources = profile.sources.filter((source) => source.kind === 'setup');
+    const actor = store.loginIdentity('facilitator')!.actor;
+    store.transaction(() => store.publishIntakeProfile(profile, actor));
+    const target = {
+      ...generationTarget,
+      profileId: profile.profileId,
+      profileHash: contentHash(JSON.stringify(profile)),
+    };
+    const service = new GenerationService(store, target, true);
+    const { id } = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+    expect(service.claim()?.id).toBe(id);
+    const output = withFollowUps(generationPlan(target));
+    expect(
+      service.complete({ id, failed: false, output, inputTokens: 10, outputTokens: 5 }).saved,
+    ).toBe(true);
+    await page.route('**/api/packages', (route) => route.fulfill({ json: service.context(actor) }));
+    await page.route('**/api/packages/' + id + '/preparation', (route) =>
+      route.fulfill({ json: service.reviewPreparation(actor, id, route.request().postDataJSON()) }),
+    );
+    await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
+    await page.getByRole('tab', { name: /^Profile/ }).click();
+    await expect(page.getByText(profile.exerciseAim, { exact: false })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Exercise planning notes' })).toContainText(
+      'Scope exclusions: Exclude payroll processing.',
+    );
+    await page.getByRole('tab', { name: /^Briefing/ }).click();
+    await expect(page.getByLabel('Plan being exercised')).toHaveCount(0);
+    await expect(page.getByText(/^Response practice based on/)).toBeVisible();
+    await page.getByLabel('Shared references', { exact: true }).selectOption('shared-route');
+    await page.getByRole('button', { name: 'Save briefing', exact: true }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'SHARED_ROUTE' })).toBeVisible();
+    expect(service.get(actor, id).draft.preparation?.exercisedPlanSourceId).toBeNull();
+  } finally {
+    store.close();
+  }
+});
+
 test('generated package review edit reject freeze at desktop and mobile widths', async ({
   page,
   exerciseServer,
@@ -183,7 +243,18 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await expect(coverage).toContainText(
     'Update 1 (limiting the disruption): check whether the team can get permission to disconnect equipment.',
   );
+  await expect(coverage).toContainText(
+    'include "Get permission to disconnect equipment" under "What to assess in the response"',
+  );
   await criteria.selectOption(covered);
+  await page.getByRole('button', { name: 'Save edit', exact: true }).click();
+  await expect(coverage).toContainText(
+    /include "Record who is responsible and when to check again".*in at least one role's questions/,
+  );
+  await expect(freeze).toBeDisabled();
+  await page
+    .getByLabel('Questions for Business leadership', { exact: true })
+    .selectOption(['record-owner-and-review-time', 'obtain-isolation-authority']);
   await page.getByRole('button', { name: 'Save edit', exact: true }).click();
   await expect(coverage).toHaveCount(0);
   for (let position = 0; position < 5; position++) {

@@ -1,6 +1,7 @@
 import { test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { ExtractionJobs } from '../../src/server/extraction-jobs.js';
+import { IntakeService } from '../../src/server/intake-service.js';
 import { extractionPacket } from '../../src/server/extraction-prompt.js';
 import { join } from 'node:path';
 import { diagram } from '../intake-fixtures.js';
@@ -11,10 +12,13 @@ async function draft(page: Page) {
   await login(page, 'facilitator');
   await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
   await page.getByLabel('Organisation name', { exact: true }).fill('Subscription fixture');
+  await page.getByLabel(/What do you want the team to achieve/).fill('Check a service dependency.');
   await page
     .getByLabel('This is an exercise organisation, not a real company profile.', { exact: true })
     .check();
   await page.getByRole('button', { name: 'Create draft', exact: true }).click();
+  await page.getByRole('tab', { name: 'Document', exact: true }).click();
+  await page.getByLabel('Document type', { exact: true }).selectOption('network');
   await page.getByLabel('Source title', { exact: true }).fill('Synthetic diagram');
   await page
     .getByLabel('Source file', { exact: true })
@@ -125,6 +129,130 @@ test('provider failure is visible and leaves manual reconciliation available', a
     await expect(page.getByLabel('Item name 1', { exact: true })).toHaveValue(
       'Manual correction after outage',
     );
+  } finally {
+    store.close();
+  }
+});
+
+test('source checks narrow the evidence and preserve pending decisions after reload', async ({
+  page,
+  exerciseServer,
+}, info) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const service = new IntakeService(store);
+    const actor = store.loginIdentity('facilitator')!.actor;
+    const created = service.create(actor, {
+      commandId: 'create',
+      organisationName: 'Source checks fixture',
+      exerciseAim: 'Test minimum service.',
+      synthetic: true,
+    });
+    const { id } = created.draft;
+    const fragment = 'Office server IT Executive';
+    const row = 'Booking Class lists ' + fragment;
+    const contact = 'Example ISP Internet connection problems';
+    const fallback =
+      'Front desk staff are to use the latest printed class lists and record attendance on paper;';
+    const source = await service.upload(actor, id, {
+      commandId: 'upload',
+      expectedRevision: 1,
+      expectedHash: created.contentHash,
+      title: 'Response plan',
+      kind: 'irp',
+      version: '1',
+      format: 'text',
+      content: Buffer.from(
+        [row + '; Records ' + fragment, 'External contact list: ' + contact, fallback].join('\n'),
+      ).toString('base64'),
+      synthetic: true,
+    });
+    const sourceId = source.draft.sources[0]!.id;
+    const evidence = (excerpt: string, locator = 'line 1') => [{ sourceId, locator, excerpt }];
+    const review = 'pending';
+    service.addProposal(
+      actor,
+      id,
+      {
+        commandId: 'extract',
+        expectedRevision: 2,
+        expectedHash: source.contentHash,
+      },
+      {
+        entities: [
+          { id: 'system', kind: 'system', name: 'Booking', evidence: evidence(row), review },
+          { id: 'role', kind: 'role', name: 'IT Executive', evidence: evidence(fragment), review },
+          {
+            id: 'isp',
+            kind: 'third-party',
+            name: 'Example ISP',
+            evidence: evidence(contact, 'line 2'),
+            review,
+          },
+        ],
+        claims: ['role', 'isp'].map((objectId) => ({
+          id: 'link-' + objectId,
+          subjectId: 'system',
+          predicate: 'supported-by',
+          objectId,
+          value: null,
+          status: 'fact',
+          explanation: 'Suggested support link.',
+          review,
+          evidence: objectId === 'role' ? evidence(fragment) : evidence(contact, 'line 2'),
+        })),
+      },
+    );
+
+    const openDraft = async (revision: number) => {
+      await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
+      await page
+        .getByLabel('Source review draft', { exact: true })
+        .selectOption({ label: 'Source checks fixture / revision ' + revision });
+    };
+    await login(page, 'facilitator');
+    await openDraft(3);
+    await page.getByRole('tab', { name: 'Source checks (3)' }).click();
+    await fits(page);
+    await page.screenshot({ path: info.outputPath('source-checks-desktop.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Response plan / line 2' }).click();
+    await expect(page.locator('.intake-source-pane pre')).toContainText(contact);
+    await page.getByRole('button', { name: 'Edit statement' }).first().click();
+    await expect(page.getByLabel('Quote 1 for statement 1')).toHaveValue(fragment);
+    await expect(
+      page.getByLabel('Statement review decision 1').locator('option[value=accepted]'),
+    ).toBeDisabled();
+    await page.getByRole('tab', { name: 'Source checks (3)' }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fits(page);
+    await page.screenshot({ path: info.outputPath('source-checks-mobile.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Use full row' }).click();
+    await page.getByRole('button', { name: 'Keep as proposal' }).click();
+    await expect(page.getByRole('button', { name: 'Add for review' })).toBeDisabled();
+    await page.getByLabel('Related item').selectOption('system');
+    await page.getByRole('button', { name: 'Add for review' }).click();
+    await page
+      .getByLabel('Reason for these changes')
+      .fill('Checked the register and paper fallback.');
+    await page.getByRole('button', { name: 'Save review' }).click();
+    await expect(page.getByText('Revision 4', { exact: true })).toBeVisible();
+    await page.reload();
+    await openDraft(4);
+    await expect(page.getByRole('tab', { name: 'Statements (3)' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Source checks/ })).toHaveCount(0);
+    const saved = service.get(actor, id).draft;
+    expect(saved.claims).toMatchObject([
+      { status: 'fact', review, evidence: evidence(row) },
+      { status: 'proposal', review, evidence: evidence(contact, 'line 2') },
+      {
+        subjectId: 'system',
+        status: 'proposal',
+        review,
+        value: fallback,
+        evidence: evidence(fallback, 'line 3'),
+      },
+    ]);
+    expect(saved.entities.every((item) => item.review === 'pending')).toBe(true);
   } finally {
     store.close();
   }

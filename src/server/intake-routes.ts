@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { IdSchema, ErrorSchema } from '../contracts/profile.js';
 import {
   CreateIntakeSchema,
+  AnswerIntakeSchema,
   UploadSourceSchema,
   ReviewIntakeSchema,
   ExtractIntakeSchema,
@@ -11,6 +12,7 @@ import {
   IntakeViewSchema,
   IntakeListSchema,
   type CreateIntake,
+  type AnswerIntake,
   type UploadSource,
   type ReviewIntake,
   type IntakeCommand,
@@ -51,6 +53,14 @@ export function registerIntakeRoutes(
     },
     async (request) =>
       service.upload(sessions.actor(request.cookies.ttx_session), request.params.id, request.body),
+  );
+  app.post<{ Params: { id: string }; Body: AnswerIntake }>(
+    '/api/intakes/:id/answers',
+    {
+      schema: { params, body: AnswerIntakeSchema, response: { 200: IntakeViewSchema, ...errors } },
+    },
+    async (request) =>
+      service.answer(sessions.actor(request.cookies.ttx_session), request.params.id, request.body),
   );
   app.post<{ Params: { id: string }; Body: ReviewIntake }>(
     '/api/intakes/:id/review',

@@ -5,10 +5,103 @@ import { Store } from '../../src/server/storage.js';
 import { AarService } from '../../src/server/aar-service.js';
 import { RecordReportService } from '../../src/server/record-report-service.js';
 import { prepareInterpretationRun } from '../interpretation-fixture.js';
-import { fakeAar } from '../aar-fixture.js';
+import { fakeAar, questionableAar } from '../aar-fixture.js';
 import { generationProfile } from '../generation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
+
+test('facilitator resolves only material evidence questions and prints the reviewed version', async ({
+  page,
+  exerciseServer,
+}, info) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const { actor, runId } = prepareInterpretationRun(store, true);
+    const snapshot = new RecordReportService(store).capture(actor, runId, randomUUID());
+    const service = new AarService(store, true);
+    service.request(actor, runId, {
+      commandId: randomUUID(),
+      snapshotId: snapshot.report.id,
+      snapshotHash: snapshot.hash,
+      mode: 'ai',
+    });
+    const job = service.claim()!;
+    expect(
+      service.complete({
+        id: job.id,
+        failed: false,
+        output: questionableAar(snapshot),
+        inputTokens: 1,
+        outputTokens: 1,
+      }).saved,
+    ).toBe(true);
+    await login(page, 'facilitator');
+    await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+    await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
+    await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
+    const workspace = page.getByRole('region', { name: 'After-action review workspace' });
+    const issues = workspace.getByRole('region', { name: 'Evidence checks' });
+    const print = workspace.getByRole('button', { name: 'Print reviewed report' });
+    const notes = workspace.getByLabel('Reason for your report decision');
+    await expect(issues).toContainText('Check before accepting (3)');
+    await expect(issues).toContainText('No reconnection; review at 13:30.');
+    await expect(print).toHaveCount(0);
+    await notes.fill('Verified the decision, its qualification and the action links.');
+    await expect(workspace.getByRole('button', { name: 'Accept report' })).toBeDisabled();
+    await expect(workspace.getByRole('button', { name: 'Reject report' })).toBeEnabled();
+    await fits(page);
+    await issues.screenshot({ path: info.outputPath('aar-checks-desktop.png') });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fits(page);
+    await issues.screenshot({ path: info.outputPath('aar-checks-mobile.png') });
+    await issues.getByRole('button', { name: 'Use full sentence' }).click();
+    await issues.getByRole('button', { name: 'Keep current link' }).click();
+    await issues.getByRole('button', { name: 'Edit action 2' }).click();
+    await expect(workspace.getByLabel('Improvement proposal 2')).toBeFocused();
+    const submit = workspace.getByRole('button', { name: 'Submit edited review' });
+    await expect(submit).toBeDisabled();
+    await workspace
+      .getByLabel('Improvement proposal 2')
+      .fill('Check whether the restore test succeeded.');
+    await expect(issues).toHaveCount(0);
+    await workspace
+      .getByLabel('Improvement proposal 1')
+      .fill('Clarify the facilitator observation now.');
+    await issues.getByRole('button', { name: 'Use suggested finding' }).click();
+    await expect(issues).toHaveCount(0);
+    await submit.click();
+    await expect(print).toBeVisible();
+    const saved = service.get(actor, runId, job.id).record;
+    expect(saved.review?.output?.improvementActions[0]!.findingIds).toEqual(['gap-1']);
+    expect(saved.review?.confirmedLinks).toBeUndefined();
+    expect(saved.proposal?.improvementActions[0]!.findingIds).toEqual(['gap-0']);
+    await notes.fill('Unsaved note');
+    await expect(print).toHaveCount(0);
+    await notes.fill('');
+    await page.setViewportSize({ width: 890, height: 1140 });
+    await page.evaluate(() => {
+      window.print = () => {};
+    });
+    await print.click();
+    await page.emulateMedia({ media: 'print' });
+    const copy = page.locator('body > .aar-print');
+    await expect(copy).toBeVisible();
+    await expect(workspace).toBeHidden();
+    await expect(copy).toContainText('Management brief');
+    await expect(copy).toContainText('No reconnection; review at 13:30.');
+    await expect(copy).toContainText('Check whether the restore test succeeded.');
+    await expect(copy).toContainText(snapshot.hash);
+    await expect(copy).not.toContainText('Record that the restore test succeeded.');
+    await expect(copy).not.toContainText('Unsaved note');
+    await copy.screenshot({ path: info.outputPath('reviewed-aar.png') });
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await page.emulateMedia({ media: 'screen' });
+    await expect(copy).toHaveCount(0);
+    await expect(workspace).toBeVisible();
+  } finally {
+    store.close();
+  }
+});
 
 for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh'] as const) {
   test(`unsaved AAR edits require confirmation before ${action} replacement`, async ({

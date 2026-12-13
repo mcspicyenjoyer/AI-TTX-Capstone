@@ -128,12 +128,45 @@ export const StatementSchema = Type.Object(
   },
   objectOptions,
 );
+// Organiser choices, not source claims. A withheld answer has no free-text field.
+const topic = Type.Union(
+  (
+    [
+      'priority',
+      'timing',
+      'loss',
+      'exclusions',
+      'escalation',
+      'authority',
+      'continuity',
+      'restoration',
+    ] as const
+  ).map((key) => Type.Literal(key)),
+);
+const ExerciseNoteSchema = Type.Union([
+  Type.Object({ topic, status: Type.Literal('reported'), detail: boundedText(240) }, objectOptions),
+  Type.Object(
+    {
+      topic,
+      status: Type.Union([
+        Type.Literal('unknown'),
+        Type.Literal('private'),
+        Type.Literal('not-assessed'),
+      ]),
+    },
+    objectOptions,
+  ),
+]);
+export type ExerciseNote = Static<typeof ExerciseNoteSchema>;
+
 export const ProfileSchema = Type.Object(
   {
     profileId: IdSchema,
     revisionId: IdSchema,
     revisionNumber: Type.Integer({ minimum: 1 }),
     organisationName: boundedText(120),
+    exerciseAim: Type.Optional(boundedText(300)),
+    exerciseNotes: Type.Optional(Type.Array(ExerciseNoteSchema, { minItems: 1, maxItems: 8 })),
     synthetic: Type.Literal(true),
     createdAt: timestamp,
     sources: Type.Array(SourceSchema, { minItems: 1, maxItems: 30 }),

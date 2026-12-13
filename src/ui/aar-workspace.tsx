@@ -16,6 +16,14 @@ import { ApiError, request } from './api.js';
 import { date } from './exercise-format.js';
 import { useCanLeave, useUnsavedGuard } from './unsaved-guard.js';
 import { Citation } from './record-citation.js';
+import {
+  aarReviewChecks,
+  responseLimits,
+  sameLink,
+  type ConfirmedLink,
+} from '../contracts/aar-review-checks.js';
+import { AarChecks } from './aar-checks.js';
+import { AarPrint } from './aar-print.js';
 import './report.css';
 
 import { recordFieldLabel, recordTitles, draftStatus, reviewDecision } from './record-language.js';
@@ -31,12 +39,14 @@ const categoryLabels: Record<AarFinding['category'], string> = {
 function Finding({
   value,
   snapshot,
+  limits,
   editing,
   onChange,
   remove,
 }: {
   value: AarFinding;
   snapshot: RecordReportView;
+  limits: ReturnType<typeof responseLimits>;
   editing: boolean;
   onChange: (value: AarFinding) => void;
   remove: () => void;
@@ -67,6 +77,7 @@ function Finding({
       )}
       {value.evidence.map((evidence, index) => {
         const record = snapshot.report.records.find((r) => r.id === evidence.recordId);
+        const original = record?.fields.find((f) => f.label === evidence.field)?.value;
         return (
           <div key={index} className="aar-evidence">
             {editing ? (
@@ -117,9 +128,7 @@ function Finding({
                 </label>
                 <details>
                   <summary>Original record text</summary>
-                  <p className="aar-quote">
-                    {record?.fields.find((f) => f.label === evidence.field)?.value}
-                  </p>
+                  <p className="aar-quote">{original}</p>
                 </details>
                 <label>
                   Exact excerpt
@@ -152,6 +161,12 @@ function Finding({
             ) : (
               <>
                 <blockquote className="aar-quote">{evidence.quote}</blockquote>
+                {original && original !== evidence.quote && (
+                  <details>
+                    <summary>Full record text</summary>
+                    <p className="aar-quote">{original}</p>
+                  </details>
+                )}
                 <p className="muted">
                   {recordFieldLabel(evidence.field)} <Citation id={evidence.recordId} />
                 </p>
@@ -160,6 +175,9 @@ function Finding({
           </div>
         );
       })}
+      {[...new Set(value.evidence.map((e) => e.recordId))].map((id) => (
+        <OpenPoint key={id} note={limits.get(id)} />
+      ))}
       {editing && (
         <button
           type="button"
@@ -181,14 +199,25 @@ function Finding({
 }
 type Person = { id: string; name: string };
 
+function OpenPoint({ note }: { note?: { id: string; text: string } | undefined }) {
+  return note ? (
+    <p>
+      <strong>Left open by the facilitator: </strong>
+      {note.text} <Citation id={note.id} />
+    </p>
+  ) : null;
+}
+
 // Highlight cited fields in exercise order, not the order chosen by the draft author.
 // Use the whole saved field so a short excerpt cannot drop a qualification.
 function ExecutiveSummary({
   output,
   snapshot,
+  limits,
 }: {
   output: ReviewedAarOutput;
   snapshot: RecordReportView;
+  limits: ReturnType<typeof responseLimits>;
 }) {
   const { report } = snapshot;
   const records = new Map(report.records.map((record) => [record.id, record]));
@@ -208,6 +237,7 @@ function ExecutiveSummary({
           id={record.id}
           label={'Update ' + record.position + ' · ' + recordTitles[record.kind]}
         />
+        <OpenPoint note={limits.get(record.id)} />
       </>
     ) : null;
   }
@@ -266,10 +296,40 @@ function AarReview({
       })),
       improvementActions: [],
     };
-  const [output, setOutput] = useState(structuredClone(initial)),
+  const [output, replaceOutput] = useState(structuredClone(initial)),
     [editing, setEditing] = useState(!record.proposal && !record.review?.output),
     [notes, setNotes] = useState('');
-  const changed = JSON.stringify(initial) !== JSON.stringify(output);
+  const savedLinks = record.review?.confirmedLinks ?? [];
+  const [confirmedLinks, setLinks] = useState<ConfirmedLink[]>(savedLinks);
+  const limits = responseLimits(output, snapshot);
+  const issues = aarReviewChecks(output, snapshot).filter(
+    (issue) => issue.kind !== 'link' || !confirmedLinks.some((link) => sameLink(link, issue)),
+  );
+  function setOutput(next: ReviewedAarOutput) {
+    // A choice made about a particular proposal and source must not approve
+    // a rewritten recommendation or edited finding.
+    const relevant = (draft: ReviewedAarOutput, link: ConfirmedLink) => {
+      const action = draft.improvementActions.find((a) => a.id === link.actionId);
+      const finding = draft.objectives
+        .flatMap((o) => o.areasForImprovement)
+        .find((f) => f.id === link.findingId);
+      return JSON.stringify([action?.proposal, action?.findingIds, finding]);
+    };
+    if (confirmedLinks.length) {
+      const checks = aarReviewChecks(next, snapshot);
+      setLinks(
+        confirmedLinks.filter(
+          (link) =>
+            relevant(next, link) === relevant(output, link) &&
+            checks.some((c) => c.kind === 'link' && sameLink(c, link)),
+        ),
+      );
+    }
+    replaceOutput(next);
+  }
+  const changed =
+    JSON.stringify(initial) !== JSON.stringify(output) ||
+    JSON.stringify(confirmedLinks) !== JSON.stringify(savedLinks);
   useUnsavedGuard(changed || !!notes.trim());
   const matchesProposal = JSON.stringify(output) === JSON.stringify(record.proposal);
   const findings = output.objectives.flatMap((o) => o.areasForImprovement);
@@ -278,6 +338,9 @@ function AarReview({
   const unassigned = output.improvementActions.filter(
     (action) => action.status === 'proposed',
   ).length;
+  const needsLink = (action: ImprovementAction) =>
+    !action.findingIds.length || action.findingIds.some((id) => !findings.some((f) => f.id === id));
+  const unresolved = issues.length > 0 || output.improvementActions.some(needsLink);
   const missingDueDate = output.improvementActions.some(
     (action) => action.status === 'assigned' && !/^\d{4}-\d{2}-\d{2}$/.test(action.dueDate),
   );
@@ -292,6 +355,7 @@ function AarReview({
       expectedHash: view.hash,
       decision,
       notes,
+      ...(decision !== 'reject' && confirmedLinks.length ? { confirmedLinks } : {}),
       output: ['edit', 'override'].includes(decision) ? output : null,
     });
   }
@@ -317,14 +381,30 @@ function AarReview({
           <Pencil size={16} />
           {editing ? 'Preview draft' : 'Edit draft'}
         </button>
+        {!disabled &&
+          !editing &&
+          !changed &&
+          !notes.trim() &&
+          !unresolved &&
+          record.review?.output && <AarPrint view={view} snapshot={snapshot} people={people} />}
       </header>
       <p className="aar-scope">
         This review covers the discussion, not actions taken or services restored.{' '}
         <Citation id={snapshot.report.id} label="Scope and limits" />
       </p>
       {record.review && <p>Review note: {record.review.notes}</p>}
-      {!editing && <ExecutiveSummary output={output} snapshot={snapshot} />}
+      {!editing && <ExecutiveSummary output={output} snapshot={snapshot} limits={limits} />}
       <fieldset className="aar-editor" disabled={disabled}>
+        <AarChecks
+          issues={issues}
+          output={output}
+          update={setOutput}
+          confirm={(link) => setLinks([...confirmedLinks, link])}
+          edit={(index) => {
+            setEditing(true);
+            requestAnimationFrame(() => document.getElementById('aar-action-' + index)?.focus());
+          }}
+        />
         <details className="aar-findings" open={editing}>
           <summary>Supporting findings ({findingCount}) and evidence</summary>
           <p>
@@ -355,6 +435,7 @@ function AarReview({
                       key={finding.id}
                       value={finding}
                       snapshot={snapshot}
+                      limits={limits}
                       editing={editing}
                       onChange={(value) =>
                         setOutput({
@@ -372,6 +453,10 @@ function AarReview({
                       remove={() =>
                         setOutput({
                           ...output,
+                          improvementActions: output.improvementActions.map((a) => ({
+                            ...a,
+                            findingIds: a.findingIds.filter((id) => id !== finding.id),
+                          })),
                           objectives: output.objectives.map((o, i) =>
                             i === oi
                               ? { ...o, [section]: o[section].filter((f) => f.id !== finding.id) }
@@ -446,6 +531,7 @@ function AarReview({
                       <td data-label="Proposal">
                         {editing ? (
                           <textarea
+                            id={'aar-action-' + index}
                             aria-label={'Improvement proposal ' + (index + 1)}
                             rows={3}
                             maxLength={800}
@@ -464,12 +550,21 @@ function AarReview({
                         )}
                       </td>
                       <td data-label="Evidence">
+                        {needsLink(action) && (
+                          <p className="error">
+                            Choose a supporting finding or remove this action.
+                          </p>
+                        )}
                         {editing
                           ? findings.map((f, fi) => (
                               <label key={f.id}>
                                 <input
                                   type="checkbox"
                                   checked={action.findingIds.includes(f.id)}
+                                  disabled={
+                                    action.findingIds.length >= 4 &&
+                                    !action.findingIds.includes(f.id)
+                                  }
                                   onChange={(e) =>
                                     setOutput({
                                       ...output,
@@ -642,14 +737,16 @@ function AarReview({
         <div className="run-actions">
           <button
             className="primary"
-            disabled={!notes.trim() || !matchesProposal}
+            disabled={!notes.trim() || !matchesProposal || unresolved}
             onClick={() => review('accept')}
           >
             <Check size={16} />
             Accept report
           </button>
           <button
-            disabled={!notes.trim() || missingDueDate || (!changed && !!record.proposal)}
+            disabled={
+              !notes.trim() || missingDueDate || unresolved || (!changed && !!record.proposal)
+            }
             onClick={() => review(record.proposal ? 'edit' : 'override')}
           >
             <Save size={16} />

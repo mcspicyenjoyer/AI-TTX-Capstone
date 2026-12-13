@@ -21,7 +21,12 @@ import {
 import { ClarificationService } from '../src/server/clarification-service.js';
 import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
 import { generationTarget, generationProfile } from './generation-fixture.js';
-import { fakeAar } from './aar-fixture.js';
+import { fakeAar, questionableAar } from './aar-fixture.js';
+import {
+  aarReviewChecks,
+  omittedContext,
+  responseLimits,
+} from '../src/contracts/aar-review-checks.js';
 import { findingDefault } from '../src/ui/aar-draft.js';
 import type { RecordReportView } from '../src/contracts/record-report.js';
 import type { AarOutput, AarView } from '../src/contracts/aar.js';
@@ -125,6 +130,116 @@ function review(
     output: output as never,
   });
 }
+
+test('AAR holds misleading drafts for correction and verifies every review route against the snapshot', () => {
+  const bad = questionableAar(snapshot);
+  const ai = request();
+  assert.equal(finish(bad).saved, true);
+  const current = service.get(context.actor, context.runId, ai.record.id);
+  const manual = request('manual');
+  const checks = aarReviewChecks(bad, snapshot);
+  assert.deepEqual(
+    checks.map((c) => c.kind),
+    ['context', 'link', 'outcome'],
+  );
+  assert.throws(() => review(current), /excerpt/);
+  assert.throws(() => review(current, 'edit', bad), /excerpt/);
+  assert.throws(() => review(manual, 'override', bad), /excerpt/);
+  assert.deepEqual(service.get(context.actor, context.runId, ai.record.id), current);
+  const change = structuredClone(bad);
+  change.objectives[0]!.strengths[0]!.evidence[0]!.quote = 'No reconnection; review at 13:30.';
+  change.improvementActions[0]!.findingIds = ['gap-1'];
+  assert.throws(() => review(current, 'edit', change), /test or recovery/);
+  change.improvementActions[1]!.proposal = 'Check whether the restore test succeeded.';
+  assert.equal(review(current, 'edit', change).record.review?.decision, 'edit');
+  assert.equal(review(manual, 'reject').record.review?.output, null);
+});
+
+test('AAR allows a disputed finding link only with the exact facilitator decision and preserves the review', () => {
+  const draft = questionableAar(snapshot);
+  draft.objectives[0]!.strengths = fakeAar(snapshot).objectives[0]!.strengths;
+  draft.improvementActions.pop();
+  const initial = request();
+  assert(finish(draft).saved);
+  const current = service.get(context.actor, context.runId, initial.record.id);
+  assert.throws(() => review(current), /finding/);
+  const confirmedLinks = [{ actionId: 'proposal-1', findingId: 'gap-0' }];
+  const command = {
+    commandId: randomUUID(),
+    expectedHash: current.hash,
+    expectedRevision: current.record.revision,
+    decision: 'accept' as const,
+    notes: 'The observation is a follow-up to this earlier uncertainty.',
+    output: null,
+    confirmedLinks,
+  };
+  const apply = (links: typeof confirmedLinks) =>
+    service.review(context.actor, context.runId, current.record.id, {
+      ...command,
+      confirmedLinks: links,
+    });
+  assert.throws(() => apply([{ actionId: 'proposal-1', findingId: 'gap-1' }]), /finding/);
+  assert.throws(() => apply([...confirmedLinks, ...confirmedLinks]), /links/);
+  const saved = apply(confirmedLinks);
+  assert.deepEqual(saved.record.review?.confirmedLinks, confirmedLinks);
+  assert.deepEqual(saved.record.review?.output, draft);
+  assert.deepEqual(apply(confirmedLinks), saved);
+  assert.throws(() => apply([{ actionId: 'proposal-1', findingId: 'gap-2' }]), /different content/);
+});
+
+test('AAR uses a unique source field and preserves decisions without nagging over unrelated sentences', () => {
+  const example = structuredClone(snapshot);
+  const output = fakeAar(example);
+  const entry = output.objectives[0]!.strengths[0]!.evidence[0]!;
+  const record = example.report.records.find((r) => r.id === entry.recordId)!;
+  record.fields.push({ ...record.fields.find((f) => f.label === entry.field)! });
+  assert.throws(() => validateAar(output, example), /citation/);
+  assert.equal(
+    omittedContext('Hold normal use. Next update at 9.', 'normal use.'),
+    'Hold normal use.',
+  );
+  assert.equal(
+    omittedContext('Resume only after approval.', 'Resume'),
+    'Resume only after approval.',
+  );
+  assert.equal(
+    omittedContext('No evidence yet. Staff agreed on a time.', 'Staff agreed on a time.'),
+    undefined,
+  );
+  assert.equal(
+    omittedContext('No evidence yet. Staff agreed on a time.', 'No evidence yet.'),
+    undefined,
+  );
+  assert.equal(
+    omittedContext('Team agreed to check the register.', 'check the register.'),
+    undefined,
+  );
+  assert.equal(omittedContext('Hold normal use.', 'Hold normal use.'), undefined);
+  assert.equal(
+    omittedContext('The system is unavailable.', 'available.'),
+    'The system is unavailable.',
+  );
+  assert.equal(
+    omittedContext('Recovery was unsuccessful.', 'successful.'),
+    'Recovery was unsuccessful.',
+  );
+});
+
+test('AAR shows only the matching closure note as context, not an extra finding', () => {
+  const draft = fakeAar(snapshot);
+  assert.equal(responseLimits(draft, snapshot).size, 0);
+  const first = draft.objectives[0]!;
+  const response = first.strengths[0]!.evidence[0]!.recordId;
+  const { recordId: id, quote: text } = first.areasForImprovement[0]!.evidence[0]!;
+  first.areasForImprovement = [];
+  const sample = structuredClone(snapshot);
+  const disposition = sample.report.records.find((r) => r.id === id)!;
+  sample.report.records.push({ ...disposition, id: 'not-closed' });
+  assert.deepEqual([...responseLimits(draft, sample)], [[response, { id, text }]]);
+  disposition.fields.find((f) => f.label === 'responseId')!.value = 'uncited-response';
+  assert.equal(responseLimits(draft, sample).size, 0);
+  assert.equal(first.areasForImprovement.length, 0);
+});
 
 test('AAR uses the exact fixed reviewed snapshot, excludes later reviews, and never changes exercise evidence', () => {
   const before = sourceRows(),

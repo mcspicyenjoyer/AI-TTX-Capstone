@@ -5,8 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { rcompare, valid } from 'semver';
 import type { IntakeSource } from '../contracts/intake.js';
-import { ExtractionOutputSchema } from '../contracts/extraction.js';
-import { extractionPrompt } from './extraction-prompt.js';
+import { extractionPrompt, extractionProviderSchema } from './extraction-prompt.js';
 import type { TSchema } from '@sinclair/typebox';
 
 export const EXTRACTION_MODEL = 'gpt-6.1-sol';
@@ -267,7 +266,7 @@ export async function boundedProcess(
 export async function prepareCodex(
   executable: string,
   directory: string,
-  schema: TSchema = ExtractionOutputSchema,
+  schema: TSchema = extractionProviderSchema,
   instruction = 'You extract structured synthetic organisation evidence. Do not use tools. Return only the requested JSON.',
 ) {
   if (process.platform !== 'win32')

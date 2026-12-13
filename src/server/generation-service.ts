@@ -3,6 +3,7 @@ import type { Actor, Profile } from '../contracts/profile.js';
 import {
   GeneratedPlanOutputSchema,
   GenerationResultSchema,
+  isPlanSource,
   type PackageTarget,
   type PackageDraft,
   type PackageDraftView,
@@ -19,7 +20,7 @@ import { contentHash, fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import {
   compileGeneratedPackage,
-  objectiveCoverageProblems,
+  packageCoverageProblems,
   sameBinding,
   validateGeneratedPlan,
 } from './generation-content.js';
@@ -115,7 +116,7 @@ export class GenerationService {
           ? compileGeneratedPackage(draft, profile)
           : null;
     const coverage =
-      draft.status !== 'frozen' && draft.plan ? objectiveCoverageProblems(draft.plan) : [];
+      draft.status !== 'frozen' && draft.plan ? packageCoverageProblems(draft.plan) : [];
     const pathway = draft.plan ? mapPathway(profile, draft.plan) : null;
     return {
       ...saved,
@@ -168,7 +169,7 @@ export class GenerationService {
       const draft: PackageDraft = {
         id: `package-${randomUUID()}`,
         wordingVersion: 'plain-1',
-        branchWordingVersion: 'decision-evidence-1',
+        branchWordingVersion: 'decision-evidence-2',
         familyId,
         ownerId: actor.id,
         revision: 1,
@@ -208,7 +209,7 @@ export class GenerationService {
             ...draft,
             revision: draft.revision + 1,
             status: 'running',
-            branchWordingVersion: 'decision-evidence-1',
+            branchWordingVersion: 'decision-evidence-2',
             updatedAt: new Date().toISOString(),
           },
           'generation-started',
@@ -240,7 +241,7 @@ export class GenerationService {
           readStored(GeneratedPlanOutputSchema, input.output),
           profile,
           draft.target,
-          draft.branchWordingVersion === 'decision-evidence-1',
+          !!draft.branchWordingVersion,
         );
         if (plan.scenario.family !== (draft.familyId ?? 'suspected-ransomware-file-unavailability'))
           throw new Error('The proposal is for another scenario than the one requested.');
@@ -249,6 +250,9 @@ export class GenerationService {
           revision: draft.revision + 1,
           status: 'review',
           plan,
+          ...(profile.sources.some(isPlanSource)
+            ? {}
+            : { preparation: { sharedEvidence: [], exercisedPlanSourceId: null } }),
           reviews: Array(5).fill('pending'),
           ...(plan.followUps
             ? { followUpReviews: plan.followUps.map(() => 'pending' as const) }
@@ -434,7 +438,7 @@ export class GenerationService {
       const hash = fingerprint({ action: 'freeze', id, input });
       const replay = this.replay(actor, input.commandId, hash);
       if (replay) return replay;
-      const { draft } = this.editable(actor, id, input);
+      const { draft, coverage } = this.editable(actor, id, input);
       if (draft.reviews.length !== 5 || draft.reviews.some((decision) => decision !== 'accepted'))
         conflict('Review and accept all five updates in this version before you lock the package.');
       if (
@@ -445,7 +449,6 @@ export class GenerationService {
         conflict(
           'Review and accept all six follow-ups in this version before you lock the package.',
         );
-      const coverage = objectiveCoverageProblems(draft.plan!);
       if (coverage.length)
         conflict(('Resolve objective coverage before freezing. ' + coverage[0]).slice(0, 300));
       const next: PackageDraft = {

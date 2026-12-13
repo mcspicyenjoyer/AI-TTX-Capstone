@@ -634,14 +634,18 @@ test('each family has its own versioned generation recipe; the current ransomwar
     createHash('sha256')
       .update(generationPrompt(generationProfile, generationTarget))
       .digest('hex'),
-    '66f9d12cc10b841e77943e925c5797f68822fb51a75782c07be25907de653e9b',
+    'fa6f42d1b8c13be9a5a53971cae588219df531a49be83260e954534c319c610f',
   );
   assert.deepEqual(generationPromptVersions, {
-    'suspected-ransomware-file-unavailability': 'five-position-12',
-    'payment-request-fraud': 'payment-request-2',
-    'supplier-access-data-theft': 'supplier-data-2',
+    'suspected-ransomware-file-unavailability': 'five-position-13',
+    'payment-request-fraud': 'payment-request-3',
+    'supplier-access-data-theft': 'supplier-data-3',
   });
   const payment = generationPrompt(familiesProfile, familiesTarget, 'payment-request-fraud');
+  assert.match(
+    payment,
+    /Ask each expected action key in at least one role's questions on that same update/,
+  );
   assert.ok(
     payment.includes('Objectives are payment-hold, account-containment, notify-and-recover.'),
   );

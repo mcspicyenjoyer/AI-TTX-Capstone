@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { InterpretationService } from '../../src/server/interpretation-service.js';
 import { prepareInterpretationRun, fakeInterpretation } from '../interpretation-fixture.js';
-import { generationProfile } from '../generation-fixture.js';
-import { plainEvidenceText } from '../../src/server/generation-content.js';
+import { generationPlan } from '../generation-fixture.js';
 
 test.use({ subscriptionEnabled: false, generationEnabled: true });
 test('facilitator captures immutable cited reports after review; participant cannot read them', async ({
@@ -17,19 +15,10 @@ test('facilitator captures immutable cited reports after review; participant can
 }, testInfo) => {
   const store = new Store(join(exerciseServer, 'ttx.sqlite'));
   try {
-    const context = prepareInterpretationRun(store, true),
+    const plan = generationPlan();
+    plan.positions[0]!.messages[0]!.evidence.push({ claimId: 'reference', status: 'fact' });
+    const context = prepareInterpretationRun(store, true, undefined, [], plan),
       interpreter = new InterpretationService(store);
-    const release = store.exercises.releases(context.runId)[0]!;
-    release.deliveries![0]!.body +=
-      '\n' + plainEvidenceText({ claimId: 'reference' }, generationProfile);
-    const fixtureDb = new DatabaseSync(join(exerciseServer, 'ttx.sqlite'));
-    try {
-      fixtureDb
-        .prepare('UPDATE inject_releases SET payload=? WHERE id=?')
-        .run(JSON.stringify(release), release.id);
-    } finally {
-      fixtureDb.close();
-    }
     const draft = interpreter.request(context.actor, context.runId, {
       commandId: randomUUID(),
       releaseId: context.release.id,

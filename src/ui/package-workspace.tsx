@@ -6,6 +6,7 @@ import {
   artefactKinds,
   ctmResponseGroups,
   familyContent,
+  isPlanSource,
   updateTitles,
   playerRoles,
   type ThreatFamilyId,
@@ -21,6 +22,7 @@ import { claimWording } from '../contracts/claim-wording.js';
 import { FamilyAssessmentView, ThreatPathwayView } from './threat-pathway.js';
 import { ArtefactImageEditor, EvidenceImages } from './artefact-images.js';
 import { RoleMessages } from './exercise-blocks.js';
+import { ExerciseNotes } from './exercise-notes.js';
 import { FollowUpReview } from './follow-up-review.js';
 import { DraftFields } from './draft-fields.js';
 import './prep.css';
@@ -39,7 +41,7 @@ function preparationEdit(view: PackageDraftView): PreparationEdit {
   const { storyline } = view.draft.plan!;
   return {
     preparation: structuredClone(
-      view.draft.preparation ?? { sharedEvidence: [], exercisedPlanSourceId: '' },
+      view.draft.preparation ?? { sharedEvidence: [], exercisedPlanSourceId: null },
     ),
     roles: view.draft.plan!.roles.map(({ roleId, personIds, briefingEvidence }) => ({
       roleId,
@@ -203,6 +205,7 @@ export function PackageWorkspace({
   const family =
     familyContent[view?.draft.plan?.scenario.family ?? 'suspected-ransomware-file-unavailability'];
   const claims = context?.profile?.environment?.claims ?? [];
+  const plans = context?.profile?.sources.filter(isPlanSource) ?? [];
   const entities = context?.profile?.environment?.entities ?? [];
   const people = entities.filter((entity) => entity.kind === 'role');
   const roleName = (id: string) => view?.preview?.roles.find((role) => role.id === id)?.name ?? id;
@@ -364,6 +367,12 @@ export function PackageWorkspace({
                 {context.profile?.organisationName}, confirmed version{' '}
                 {context.target.reviewRevision}
               </p>
+              {context.profile?.exerciseAim && (
+                <p>
+                  <strong>Exercise aim:</strong> {context.profile.exerciseAim}
+                </p>
+              )}
+              <ExerciseNotes notes={context.profile?.exerciseNotes} />
               <details>
                 <summary>Profile version and verification details</summary>
                 <dl>
@@ -515,8 +524,8 @@ export function PackageWorkspace({
               <details className="briefing-coverage">
                 <summary>Who decides, who advises and who shares updates?</summary>
                 <p>
-                  Check who covers each relevant role in the plan. Note any gaps and record who
-                  actually took part separately.
+                  Check who covers each responsibility. Note any gaps and record who actually took
+                  part separately.
                 </p>
                 <p>
                   <a href="https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf#page=107">
@@ -557,32 +566,32 @@ export function PackageWorkspace({
               )}
               <DraftFields editable={editable} disabled={disabled || dirty}>
                 <legend>What each role should know before play</legend>
-                <label>
-                  Plan being exercised
-                  <select
-                    aria-label="Plan being exercised"
-                    value={preparation.preparation.exercisedPlanSourceId}
-                    onChange={(event) => {
-                      setPreparation({
-                        ...preparation,
-                        preparation: {
-                          ...preparation.preparation,
-                          exercisedPlanSourceId: event.target.value,
-                        },
-                      });
-                      setPreparationDirty(true);
-                    }}
-                  >
-                    <option value="">Select a confirmed source</option>
-                    {context?.profile?.sources
-                      .filter((source) => ['irp', 'bcp', 'drp'].includes(source.kind))
-                      .map((source) => (
+                {plans.length > 0 && (
+                  <label>
+                    Plan being exercised
+                    <select
+                      aria-label="Plan being exercised"
+                      value={preparation.preparation.exercisedPlanSourceId ?? ''}
+                      onChange={(event) => {
+                        setPreparation({
+                          ...preparation,
+                          preparation: {
+                            ...preparation.preparation,
+                            exercisedPlanSourceId: event.target.value || null,
+                          },
+                        });
+                        setPreparationDirty(true);
+                      }}
+                    >
+                      <option value="">Select a confirmed source</option>
+                      {plans.map((source) => (
                         <option key={source.id} value={source.id}>
                           {sourceTitle(source.title)} / {source.version}
                         </option>
                       ))}
-                  </select>
-                </label>
+                    </select>
+                  </label>
+                )}
                 {preparation.roles.map((role) => {
                   const name = `${view.preview!.roles.find((item) => item.id === role.roleId)!.name} people`;
                   return (
@@ -734,7 +743,7 @@ export function PackageWorkspace({
                       disabled ||
                       dirty ||
                       !preparationDirty ||
-                      !preparation.preparation.exercisedPlanSourceId ||
+                      (plans.length > 0 && !preparation.preparation.exercisedPlanSourceId) ||
                       preparation.roles.some((role) => !role.personIds.length)
                     }
                     onClick={() =>
@@ -846,7 +855,7 @@ export function PackageWorkspace({
                       What happens
                       <select
                         aria-label="What happens"
-                        disabled={view.draft.branchWordingVersion === 'decision-evidence-1'}
+                        disabled={!!view.draft.branchWordingVersion}
                         value={edit.event}
                         onChange={(event) =>
                           change({ event: event.target.value as GeneratedPosition['event'] })

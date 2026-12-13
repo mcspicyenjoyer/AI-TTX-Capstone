@@ -5,17 +5,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { Ajv } from 'ajv';
 import { Store } from '../src/server/storage.js';
 import { IntakeService } from '../src/server/intake-service.js';
 import { ExtractionJobs } from '../src/server/extraction-jobs.js';
 import {
   extractionPacket,
   extractionPrompt,
+  extractionProviderSchema,
   resolveExtraction,
 } from '../src/server/extraction-prompt.js';
 import {
   codexArgs,
   codexEnvironment,
+  codexOutputSchema,
   boundedProcess,
   isDisabledCodeModeNotice,
   GENERATION_REASONING_EFFORT,
@@ -260,6 +263,100 @@ test('offline worker, account boundaries and one active job are enforced', async
   await service.extract(actor, view.draft.id, command(view));
   await assert.rejects(service.extract(actor, view.draft.id, command(view)), /already queued/);
 });
+test('provider schema separates links, scalar values and unresolved claims before extraction', async (t) => {
+  const { view } = await setup(t);
+  const { entities, claims } = output(view);
+  const validate = new Ajv({ strict: true }).compile(codexOutputSchema(extractionProviderSchema));
+  const accepts = (patch: Record<string, unknown>) =>
+    validate({ entities, claims: [{ ...claims[0], ...patch }] });
+  const location = { predicate: 'location', object: null, value: 'Office' };
+  const link = { predicate: 'depends-on', object: 'service', value: null };
+  assert(accepts(location));
+  assert(accepts(link));
+  assert(!accepts({ ...link, predicate: 'location' }));
+  assert(!accepts({ ...location, predicate: 'depends-on' }));
+  assert(!accepts({ ...location, object: 'service' }));
+  assert(!accepts({ ...link, predicate: 'payment-request-via' }));
+  assert(!accepts({ ...location, review: 'accepted' }));
+  assert(!accepts({ ...location, value: null }));
+  assert(!accepts({ ...location, evidence: [] }));
+  for (const status of ['unknown', 'conflict']) {
+    for (const claim of [location, link]) {
+      assert(accepts({ ...claim, status, object: null, value: null }));
+      assert(!accepts({ ...claim, status }));
+    }
+  }
+  assert(accepts({ predicate: 'mfa', value: false }));
+  assert(!accepts({ predicate: 'mfa', value: 'no' }));
+  assert(accepts({ predicate: 'rto-hours', value: 0.5 }));
+  assert(!accepts({ predicate: 'rto-hours', value: '0.5' }));
+  assert(accepts({ predicate: 'quantity', value: 4 }));
+  assert(!accepts({ predicate: 'quantity', value: 0.5 }));
+  assert(!accepts({ predicate: 'quantity', value: -1 }));
+  assert(!accepts({ predicate: 'quantity', value: 1_000_001 }));
+});
+
+test('extraction keeps conditional decisions, register rows and their evidence separate', async (t) => {
+  const { service, view } = await setup(t);
+  const row = 'Dispatch | Daybook | Systems lead';
+  const rule =
+    'If the latest manifest cannot be verified, hold dispatch, check the signed copy and notify the duty manager.';
+  const { draft } = await service.upload(actor, view.draft.id, {
+    ...command(view),
+    title: 'Fictional operations plan',
+    version: '1',
+    kind: 'irp',
+    format: 'text',
+    synthetic: true,
+    content: Buffer.from([row, 'Returns | Daybook | Systems lead', rule].join('\n')).toString(
+      'base64',
+    ),
+  });
+  const [instructions, data] = extractionPrompt(draft.sources).split(
+    'SOURCE PACKET (JSON data):\n',
+  );
+  const packet = extractionPacket(draft.sources);
+  assert.equal(packet.version, 'sme-extraction-6');
+  assert.equal(data, JSON.stringify(packet));
+  assert(!instructions!.includes(rule));
+  assert.match(instructions!, /specific row including its distinguishing service or system/);
+  assert.match(instructions!, /contact.*alone does not establish support/);
+  assert.match(instructions!, /hold, verification method and notification recipient/);
+  assert.match(instructions!, /performer from the approver/);
+  assert.match(instructions!, /reconciliation of manual changes/);
+  assert.doesNotMatch(instructions!, /payment-request-via|authorises-payments-for/);
+
+  // A simulated output tests the evidence contract, not whether a model follows the recipe.
+  const proposal = {
+    entities: [
+      {
+        key: 'service',
+        name: 'Dispatch',
+        kind: 'service',
+        evidence: [{ ref: 's2u1', quote: row }],
+      },
+    ],
+    claims: [
+      {
+        key: 'manifest',
+        subject: 'service',
+        predicate: 'description',
+        value: rule,
+        object: null,
+        status: 'fact',
+        explanation: 'A rule for dispatch, not an observed check.',
+        evidence: [{ ref: 's2u3', quote: rule }],
+      },
+    ],
+  };
+  const pending = resolveExtraction(proposal, draft.sources);
+  assert.equal(pending.claims[0]!.review, 'pending');
+  assert.equal(pending.claims[0]!.value, rule);
+  assert.equal(pending.claims[0]!.evidence[0]!.locator, 'line 3');
+  proposal.entities[0]!.evidence[0]!.ref = 's2u2';
+  assert.throws(() => resolveExtraction(proposal, draft.sources), /exact locator/);
+});
+
 test('typed output resolves exact citations; prompt and environment do not grant source commands authority', async (t) => {
   const { view } = await setup(t);
   const proposal = resolveExtraction(output(view), view.draft.sources);

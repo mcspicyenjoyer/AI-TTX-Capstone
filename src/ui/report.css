@@ -105,6 +105,32 @@
 .aar-findings[open] {
   border-bottom: 1px solid #d8e0de;
 }
+.aar-checks {
+  margin: 16px 0;
+  padding: 0 0 0 14px;
+  border-left: 3px solid #a86e19;
+  overflow-wrap: anywhere;
+}
+.aar-checks h3 {
+  color: #764f0d;
+  font-size: 16px;
+  margin: 0;
+}
+.aar-checks p {
+  margin: 6px 0;
+}
+.aar-checks q + q {
+  margin-left: 6px;
+}
+.aar-checks .aar-quote {
+  margin: 8px 0;
+  font-weight: 600;
+}
+.aar-checks > div + div {
+  border-top: 1px solid #d8e0de;
+  margin-top: 14px;
+  padding-top: 10px;
+}
 .aar-actions-heading {
   margin: 10px 0;
   justify-content: space-between;

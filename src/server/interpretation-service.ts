@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { Actor } from '../contracts/profile.js';
-import { actionKinds } from '../contracts/generation.js';
 import {
   InterpretationInputSchema,
   InterpretationResultSchema,
@@ -13,7 +12,6 @@ import {
 } from '../contracts/interpretation.js';
 import type { Store } from './storage.js';
 import { ExerciseService } from './exercise-service.js';
-import { expectedActionMatches } from './generation-content.js';
 import { AppError } from './errors.js';
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
@@ -53,10 +51,21 @@ export class InterpretationService {
       const member = context.members.find((item) => item.actorId === delivery.actorId);
       if (!member?.roleId || !release.recipientIds.includes(delivery.actorId))
         conflict('Released role evidence is inconsistent.');
+      if (inject.roleBodies?.find((body) => body.roleId === member.roleId)?.body !== delivery.body)
+        conflict('The delivered questions differ from the approved update.');
       const previous = releasedRoleBodies.find((item) => item.roleId === member.roleId);
       if (previous && previous.body !== delivery.body) conflict('Released role bodies disagree.');
       if (!previous) releasedRoleBodies.push({ roleId: member.roleId, body: delivery.body });
     }
+    const eligible = this.exercises
+      .assessment(context, inject)
+      .filter(({ roleIds }) =>
+        releasedRoleBodies.some(({ roleId }) => roleIds.some((id) => id === roleId)),
+      );
+    if (!eligible.length)
+      conflict(
+        'No assessment questions reached these recipients. Record the discussion without an assessment.',
+      );
     const followUps = context.definition.injects.flatMap((item) =>
       item.followUpOf?.injectId === inject.id
         ? [{ id: item.id, option: item.followUpOf.option, trigger: item.followUpOf.trigger }]
@@ -64,18 +73,17 @@ export class InterpretationService {
     );
     const input = readStored(InterpretationInputSchema, {
       releasedRoleBodies,
-      expectedActions: inject.expectedActions.map((text) => {
-        const key = actionKinds.find((item) => expectedActionMatches(item, text));
-        if (!key) conflict('This expected action is not supported by the interpretation contract.');
-        return { key, text };
-      }),
-      evaluationCriteria: inject.evaluationCriteria,
+      expectedActions: eligible.map(({ key, action }) => ({ key, text: action })),
+      evaluationCriteria: inject.evaluationCriteria.filter((_, index) =>
+        eligible.some(({ criterionIndex }) => criterionIndex === index),
+      ),
       response: {
         actions: response.actions,
         rationale: response.rationale,
         informationRequests: response.informationRequests,
       },
-      ...(followUps.length ? { followUps } : {}),
+      // Do not infer a negative branch from silence on an undelivered decision.
+      ...(followUps.length && eligible.some((item) => item.decision) ? { followUps } : {}),
     });
     return {
       context,

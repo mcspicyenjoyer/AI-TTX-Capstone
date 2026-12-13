@@ -1,5 +1,12 @@
 import { Type, type Static } from '@sinclair/typebox';
-import { ClaimSchema, EntitySchema, IdSchema, ProfileViewSchema, SourceSchema } from './profile.js';
+import {
+  ClaimSchema,
+  EntitySchema,
+  IdSchema,
+  ProfileSchema,
+  ProfileViewSchema,
+  SourceSchema,
+} from './profile.js';
 import { ExtractionJobSchema } from './extraction.js';
 
 const strict = { additionalProperties: false };
@@ -48,6 +55,8 @@ export const IntakeSchema = Type.Object(
     id: IdSchema,
     revision: Type.Integer({ minimum: 1 }),
     organisationName: text(120),
+    exerciseAim: ProfileSchema.properties.exerciseAim,
+    exerciseNotes: ProfileSchema.properties.exerciseNotes,
     synthetic: Type.Literal(true),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
@@ -96,7 +105,12 @@ export const IntakeListSchema = Type.Array(
   { maxItems: 20 },
 );
 export const CreateIntakeSchema = Type.Object(
-  { organisationName: text(120), synthetic: Type.Literal(true), commandId: IdSchema },
+  {
+    organisationName: text(120),
+    exerciseAim: ProfileSchema.properties.exerciseAim,
+    synthetic: Type.Literal(true),
+    commandId: IdSchema,
+  },
   strict,
 );
 const command = {
@@ -116,13 +130,31 @@ export const UploadSourceSchema = Type.Object(
   },
   strict,
 );
+const answer = Type.Optional(text(160));
+const AnswersSchema = Type.Object(
+  { service: answer, system: answer, support: answer, business: answer, decision: answer },
+  strict,
+);
+export const AnswerIntakeSchema = Type.Object(
+  {
+    ...command,
+    answers: AnswersSchema,
+    synthetic: Type.Literal(true),
+    reviewedAnswers: Type.Literal(true),
+  },
+  strict,
+);
 export const ReviewIntakeSchema = Type.Object(
   { ...command, organisationName: text(120), ...ProposalSchema.properties, rationale: text(1000) },
   strict,
 );
 export const ExtractIntakeSchema = Type.Object(command, strict);
 export const ConfirmIntakeSchema = Type.Object(
-  { ...command, acknowledgeUncertainties: Type.Literal(true) },
+  {
+    ...command,
+    acknowledgeUncertainties: Type.Literal(true),
+    exerciseNotes: ProfileSchema.properties.exerciseNotes,
+  },
   strict,
 );
 export const ConfirmIntakeResultSchema = Type.Object(
@@ -135,6 +167,8 @@ export type Intake = Static<typeof IntakeSchema>;
 export type IntakeView = Static<typeof IntakeViewSchema>;
 export type Proposal = Static<typeof ProposalSchema>;
 export type UploadSource = Static<typeof UploadSourceSchema>;
+export type GuidedAnswers = Static<typeof AnswersSchema>;
+export type AnswerIntake = Static<typeof AnswerIntakeSchema>;
 export type ReviewIntake = Static<typeof ReviewIntakeSchema>;
 export type IntakeCommand = Static<typeof ExtractIntakeSchema>;
 export type CreateIntake = Static<typeof CreateIntakeSchema>;

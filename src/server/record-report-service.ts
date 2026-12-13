@@ -13,7 +13,7 @@ import { InterpretationService } from './interpretation-service.js';
 import { validateInterpretation } from './interpretation-content.js';
 import { AppError } from './errors.js';
 import { planClockReference, releasedExerciseClocks } from './record-report-clock.js';
-import { noResponseLine, plainEvidenceText } from './generation-content.js';
+import { noResponseLine, plainEvidenceHeading, plainEvidenceText } from './generation-content.js';
 
 function conflict(message: string): never {
   throw new AppError(409, 'REPORT_CONFLICT', message);
@@ -219,6 +219,13 @@ export class RecordReportService {
             injectRevisionId: release.injectRevisionId,
             approvalId: release.approvalId,
             recipientIds: release.recipientIds.join(', '),
+            ...(release.unassessedActions?.length
+              ? {
+                  notAssessed:
+                    'No matching question and criterion for these recipients. Not a team omission:\n' +
+                    release.unassessedActions.join('\n'),
+                }
+              : {}),
             body: release.body,
             ...Object.fromEntries(
               (release.deliveries ?? []).map((delivery) => [
@@ -268,7 +275,7 @@ export class RecordReportService {
               )?.body;
               if (!roleBody || !release.deliveries?.some((item) => item.body === roleBody))
                 continue;
-              const heading = "\n\nFrom the organisation's records:\n";
+              const heading = '\n\n' + plainEvidenceHeading(frozen);
               const stop =
                 followUp?.response === 'information-only'
                   ? roleBody.lastIndexOf('\n\n' + noResponseLine)

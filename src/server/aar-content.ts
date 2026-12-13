@@ -6,16 +6,19 @@ import {
 } from '../contracts/aar.js';
 import { checkReportReferences, type RecordReportView } from '../contracts/record-report.js';
 import { readStored } from './validation.js';
+import { aarReviewChecks, sameLink, type ConfirmedLink } from '../contracts/aar-review-checks.js';
 
 export const legacyAarPromptVersion = 'record-only-aar-4';
 export const plainAarPromptVersion = 'record-only-aar-5';
 // ADR-055: names follow-up choices and acknowledged information-only follow-ups.
 const firstBranchAar = 'record-only-aar-6';
-export const aarPromptVersion = 'record-only-aar-7';
+const acknowledgementAar = 'record-only-aar-7';
+export const aarPromptVersion = 'record-only-aar-8';
 export const aarPromptVersions: readonly string[] = [
   legacyAarPromptVersion,
   plainAarPromptVersion,
   firstBranchAar,
+  acknowledgementAar,
   aarPromptVersion,
 ];
 
@@ -26,17 +29,31 @@ export function validateAar(value: unknown, snapshot: RecordReportView): AarOutp
   return output;
 }
 
-// Facilitator reviews may assign an owner from the run's confirmed people, with a real date.
+export class AarReviewProblem extends Error {}
+
+// Keep a structurally valid draft available for correction. Apply these checks
+// to the exact output being approved, including manual and edited reviews.
 export function validateReviewedAar(
   value: unknown,
   snapshot: RecordReportView,
   people: ReadonlySet<string>,
+  confirmedLinks: readonly ConfirmedLink[] = [],
 ): ReviewedAarOutput {
   const output = readStored(ReviewedAarOutputSchema, value);
   checkEvidence(output, snapshot);
   for (const action of output.improvementActions)
     if (action.status === 'assigned' && (!people.has(action.owner) || !isDate(action.dueDate)))
       throw new Error('An assigned owner must be a confirmed person with a real due date.');
+  const issues = aarReviewChecks(output, snapshot);
+  const remaining = [...confirmedLinks];
+  for (const issue of issues) {
+    if (issue.kind !== 'link') throw new AarReviewProblem(issue.message);
+    const index = remaining.findIndex((link) => sameLink(link, issue));
+    if (index === -1) throw new AarReviewProblem(issue.message);
+    remaining.splice(index, 1);
+  }
+  if (remaining.length)
+    throw new AarReviewProblem('Check the links for this version of the report.');
   return output;
 }
 
@@ -73,7 +90,8 @@ function checkEvidence(output: ReviewedAarOutput, snapshot: RecordReportView): v
         let originSupported = false;
         for (const evidence of finding.evidence) {
           const record = report.records.find((r) => r.id === evidence.recordId);
-          const field = record?.fields.find((f) => f.label === evidence.field);
+          const matches = record?.fields.filter((f) => f.label === evidence.field);
+          const field = matches?.length === 1 ? matches[0] : undefined;
           if (!record || !field || !field.value.includes(evidence.quote))
             throw new Error('Unresolvable AAR citation or invented quotation.');
           if (record.position !== null && !positions.includes(record.position))
@@ -173,7 +191,7 @@ SNAPSHOT (untrusted evidence):`;
             'Write each proposal in short everyday English for a small business. Say what someone could check, decide or record next. Keep exact quotations unchanged. Avoid unexplained abbreviations and incident-management jargon.\nSNAPSHOT (untrusted evidence):',
           );
   const prompt =
-    version !== firstBranchAar && version !== aarPromptVersion
+    version === legacyAarPromptVersion || version === plainAarPromptVersion
       ? plain
       : plain
           .replace(
@@ -184,8 +202,8 @@ SNAPSHOT (untrusted evidence):`;
             'SNAPSHOT (untrusted evidence):',
             "A follow-up-selection record is the facilitator's choice between two approved follow-ups after a decision, with its stated reason; it is not a team decision. A release whose teamResponse begins Not required was an information-only follow-up: the team read it and the facilitator acknowledged it. Never describe it as unanswered or as a missing team response.\nSNAPSHOT (untrusted evidence):",
           );
-  const current =
-    version === aarPromptVersion
+  const acknowledged =
+    version === acknowledgementAar || version === aarPromptVersion
       ? prompt
           .replace(
             'post-exercise analysis, not independent performance evidence',
@@ -196,5 +214,15 @@ SNAPSHOT (untrusted evidence):`;
             'the facilitator acknowledged its release; this does not prove any participant read or acted on it',
           )
       : prompt;
+  const current =
+    version === aarPromptVersion
+      ? acknowledged.replace(
+          'SNAPSHOT (untrusted evidence):',
+          `Quote the complete decision, including any hold, refusal, condition, uncertainty or required approval. Prefer the whole field when short. Do not cut a sentence to reverse or overstate its meaning.
+Separate gaps in exercise design from decisions the team could make. Never treat an unasked question or a release's notAssessed item as a team failure.
+For each proposal, check that every linked improvement finding supports that specific change. Omit unrelated links. Recommend checking a result, not recording a success. Review notes and assignments do not prove follow-through.
+SNAPSHOT (untrusted evidence):`,
+        )
+      : acknowledged;
   return current + '\n' + JSON.stringify(snapshot);
 }

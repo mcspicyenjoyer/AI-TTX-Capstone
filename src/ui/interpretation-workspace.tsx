@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, Plus, RefreshCw, Save, Sparkles, Trash2, X } from 'lucide-react';
 import type { Static } from '@sinclair/typebox';
+import type { Review } from '../contracts/exercise.js';
 import {
   InterpretationListSchema,
   InterpretationViewSchema,
@@ -9,6 +10,7 @@ import {
   type ActionAssessment,
 } from '../contracts/interpretation.js';
 import { ApiError, request } from './api.js';
+import { UnassessedActions } from './exercise-blocks.js';
 import { date, optionLabel } from './exercise-format.js';
 import { useUnsavedGuard } from './unsaved-guard.js';
 
@@ -102,6 +104,10 @@ const reviewWords: Record<string, string> = {
   unclear: 'Unclear',
 };
 type Evidence = ActionAssessment['evidence'];
+// A blank is an unfinished facilitator choice, never a coverage label in a saved assessment.
+type AssessmentDraft = Omit<InterpretationOutput, 'actions'> & {
+  actions: (Omit<ActionAssessment, 'label'> & { label: ActionAssessment['label'] | '' })[];
+};
 
 function EvidenceEditor({
   label,
@@ -189,11 +195,11 @@ function AssessmentReview({
   submit: Model['submit'];
 }) {
   const record = view.record;
-  const initial: InterpretationOutput = record.review?.output ??
+  const initial: AssessmentDraft = record.review?.output ??
     record.proposal ?? {
       actions: record.input.expectedActions.map((action) => ({
         actionKey: action.key,
-        label: 'missing',
+        label: '',
         evidence: 'no supporting text',
       })),
       summary: { decision: 'no supporting text', rationale: 'no supporting text' },
@@ -202,12 +208,14 @@ function AssessmentReview({
       // An inject with approved follow-ups needs a stated recommendation or abstention.
       ...(record.input.followUps ? { followUpEvidence: 'no supporting text' as const } : {}),
     };
-  const [output, setOutput] = useState<InterpretationOutput>(structuredClone(initial));
+  const [output, setOutput] = useState<AssessmentDraft>(structuredClone(initial));
   const [notes, setNotes] = useState('');
   const changed = JSON.stringify(output) !== JSON.stringify(initial);
   useUnsavedGuard(changed || !!notes.trim());
   const matchesProposal = JSON.stringify(output) === JSON.stringify(record.proposal);
-  const finish = (decision: 'accept' | 'edit' | 'reject' | 'override') =>
+  const assessed = output.actions.every((action) => action.label !== '');
+  const finish = (decision: 'accept' | 'edit' | 'reject' | 'override') => {
+    if (decision !== 'reject' && !assessed) return;
     submit('/' + record.id + '/review', {
       expectedRevision: record.revision,
       expectedHash: view.hash,
@@ -215,15 +223,46 @@ function AssessmentReview({
       notes,
       output: ['edit', 'override'].includes(decision) ? output : null,
     });
+  };
   return (
     <fieldset className="interpretation-editor" disabled={disabled || view.stale}>
       <legend>Review the assessment</legend>
+      <h4>What to assess in this response</h4>
+      <ul aria-label="Approved criteria for this update">
+        {record.input.evaluationCriteria.map((criterion, index) => (
+          <li key={index}>{criterion}</li>
+        ))}
+      </ul>
+      <details>
+        <summary>What the coverage labels mean</summary>
+        <ul>
+          <li>
+            <strong>Covered:</strong> The team addressed the action or justified waiting.
+          </li>
+          <li>
+            <strong>Partly covered:</strong> The team addressed part of the action but left out a
+            required detail.
+          </li>
+          <li>
+            <strong>Not covered:</strong> The response omitted the action or proposed the opposite.
+          </li>
+          <li>
+            <strong>Unclear:</strong> Conflicting or vague statements leave the team's decision in
+            doubt.
+          </li>
+        </ul>
+        <p className="muted">
+          A team can make a clear decision while facts are unknown. An omission in the response does
+          not mean the organisation lacks the capability.
+        </p>
+      </details>
       {output.actions.map((action, index) => (
         <div className="interpretation-action" key={action.actionKey}>
           <label>
             {record.input.expectedActions.find((item) => item.key === action.actionKey)?.text}
             <select
               aria-label={optionLabel(action.actionKey) + ': coverage'}
+              required
               value={action.label}
               onChange={(event) =>
                 setOutput({
@@ -236,6 +275,9 @@ function AssessmentReview({
                 })
               }
             >
+              <option value="" disabled>
+                Not yet assessed
+              </option>
               {['present', 'partial', 'missing', 'unclear'].map((label) => (
                 <option key={label} value={label}>
                   {reviewWords[label]}
@@ -403,7 +445,7 @@ function AssessmentReview({
         </button>
         <button
           className="secondary"
-          disabled={!notes.trim() || !record.proposal || !changed}
+          disabled={!notes.trim() || !record.proposal || !changed || !assessed}
           onClick={() => finish('edit')}
         >
           <Save size={16} />
@@ -413,7 +455,11 @@ function AssessmentReview({
           <X size={16} />
           Reject assessment
         </button>
-        <button className="secondary" disabled={!notes.trim()} onClick={() => finish('override')}>
+        <button
+          className="secondary"
+          disabled={!notes.trim() || !assessed}
+          onClick={() => finish('override')}
+        >
           <Pencil size={16} />
           Save my own assessment
         </button>
@@ -454,20 +500,26 @@ export function InterpretationStatus({ model }: { model: Model }) {
 }
 export function InterpretationPanel({
   model,
+  review,
   releaseId,
   responseId,
   blocked,
 }: {
   model: Model;
+  review: Review | null;
   releaseId: string;
   responseId: string;
   blocked: boolean;
 }) {
   if (!model.view?.supported) return null;
+  const release = review?.releases.find((item) => item.id === releaseId);
+  const unassessed = release?.unassessedActions ?? [];
+  const inject = review?.package.injects.find((item) => item.id === release?.injectId);
+  const assessable = (inject?.expectedActions?.length ?? 0) > unassessed.length;
   const records = model.view.records.filter((item) => item.record.releaseId === releaseId);
   const current = records.at(-1);
   const waiting = records.some((item) => ['queued', 'running'].includes(item.record.status));
-  const disabled = blocked || model.busy || !!model.pending;
+  const disabled = blocked || model.busy || !!model.pending || !assessable;
   return (
     <section className="interpretation-panel" aria-label="Assessment of the team response">
       <div className="section-heading">
@@ -480,6 +532,7 @@ export function InterpretationPanel({
           </span>
         )}
       </div>
+      <UnassessedActions actions={unassessed} />
       <div className="run-actions">
         <button
           className="secondary"
@@ -503,10 +556,7 @@ export function InterpretationPanel({
           <p className="muted">Last updated: {date(current.record.updatedAt)}</p>
           {current.record.error && <p className="error">{current.record.error}</p>}
           {current.record.review && (
-            <p className="run-notice">
-              {reviewWords[current.record.review.decision]} by the facilitator:
-              {current.record.review.notes}
-            </p>
+            <p className="run-notice">Facilitator's reason: {current.record.review.notes}</p>
           )}
           {['queued', 'running'].includes(current.record.status) ? (
             <p role="status">

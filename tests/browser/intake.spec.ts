@@ -3,9 +3,10 @@ import type { Page } from '@playwright/test';
 import { diagram, docxBase64, pdfFixture } from '../intake-fixtures.js';
 import type { IntakeView } from '../../src/contracts/intake.js';
 
-async function createDraft(page: Page) {
+async function createDraft(page: Page, aim = 'Agree when to reopen bookings.') {
   await login(page, 'facilitator');
   await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
+  await page.getByLabel(/What do you want the team to achieve/).fill(aim);
   await page
     .getByLabel('Organisation name', { exact: true })
     .fill('Synthetic intake demonstration');
@@ -16,6 +17,7 @@ async function createDraft(page: Page) {
   await expect(page.getByText('Revision 1', { exact: true })).toBeVisible();
 }
 async function upload(page: Page, kind: string, name: string, buffer: Buffer) {
+  await page.getByRole('tab', { name: 'Document', exact: true }).click();
   await page.getByLabel('Source title', { exact: true }).fill(name);
   await page.getByLabel('Document type', { exact: true }).selectOption(kind);
   await page
@@ -36,6 +38,131 @@ async function upload(page: Page, kind: string, name: string, buffer: Buffer) {
   await expect(page.getByRole('button', { name: 'Import source', exact: true })).toBeEnabled();
   return response.json() as Promise<IntakeView>;
 }
+
+async function answerForBookings(page: Page) {
+  await page.getByRole('tab', { name: 'Guided answers' }).click();
+  await expect(page.getByLabel(/Which internal role/)).toHaveCount(0);
+  await page.getByLabel(/Which business service/).fill('Bookings');
+  await page.getByLabel(/Which shared file system/).fill('Booking files');
+  await page.getByLabel(/Which internal role/).fill('IT and security');
+  await page.getByLabel(/Which role represents/).fill('Front desk');
+  await page.getByLabel(/Which other role/).fill('Duty manager');
+}
+
+test('goal-first practice with no files or AI asks only for missing answers and keeps confirmation separate', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await createDraft(page);
+  await expect(page.getByText('Agree when to reopen bookings.', { exact: false })).toBeVisible();
+  await expect(page.getByText(/both optional/)).toBeVisible();
+  await answerForBookings(page);
+  await page.getByLabel(/Which business service/).fill('Reservations');
+  await expect(page.getByText('Reservations relies on Booking files.')).toBeVisible();
+  await expect(page.getByLabel(/Which other role/)).toHaveValue('Duty manager');
+  await page.getByLabel(/Which business service/).fill('Bookings');
+  await expect(page.getByText('IT and security directly supports Booking files.')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Document', exact: true })).toBeDisabled();
+  await fits(page);
+  await page.screenshot({ path: info.outputPath('intake-answers-mobile.png'), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const checked = page.getByLabel(/I checked these statements/);
+  await checked.check();
+  await page.getByLabel(/Which other role/).fill('Duty director');
+  await expect(checked).not.toBeChecked();
+  await checked.check();
+  await fits(page);
+  await page.screenshot({ path: info.outputPath('intake-answers-desktop.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Accept answers' }).click();
+  await expect(page.getByText('Revision 2', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Profile review' })).toBeVisible();
+  await expect(page.getByLabel(/^Answer for /)).toHaveCount(0);
+  await expect(page.locator('.intake-source-pane pre')).toHaveText(
+    'Bookings relies on Booking files.',
+  );
+  await expect(page.getByRole('button', { name: 'Confirm profile' })).toBeDisabled();
+  await page.getByLabel(/I checked the sources/).check();
+  await page.getByRole('button', { name: 'Confirm profile' }).click();
+  await expect(page.getByText('Confirmed profile', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Export confirmed profile' })).toBeVisible();
+});
+
+test('a recovery aim asks only about its gaps and keeps withheld detail out of confirmation', async ({
+  page,
+}, info) => {
+  await createDraft(
+    page,
+    'Decide recovery priority and timing, including which services are out of scope.',
+  );
+  await answerForBookings(page);
+  await page.getByLabel(/I checked these statements/).check();
+  await page.getByRole('button', { name: 'Accept answers' }).click();
+  await expect(page.getByLabel(/^Answer for /)).toHaveCount(3);
+  const checked = page.getByLabel(/I checked the sources/);
+  await expect(checked).toBeDisabled();
+  const priority = page.getByLabel('Which work needs to resume first?', { exact: true });
+  await priority.fill('Bookings before routine enquiries.');
+  const timing = page.getByLabel('What recovery target or business deadline matters?', {
+    exact: true,
+  });
+  await timing.fill('Discard this draft answer.');
+  await page.getByLabel('Answer for Scope exclusions').selectOption('not-assessed');
+  await checked.check();
+  await page.getByLabel('Answer for Recovery time').selectOption('private');
+  await expect(timing).toHaveCount(0);
+  await expect(checked).not.toBeChecked();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fits(page);
+  await page.screenshot({ path: info.outputPath('aim-notes-mobile.png'), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await fits(page);
+  await page.screenshot({ path: info.outputPath('aim-notes-desktop.png'), fullPage: true });
+  await checked.check();
+  const confirmation = page.waitForRequest(
+    (request) => request.url().endsWith('/confirm') && request.method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Confirm profile' }).click();
+  const payload = (await confirmation).postDataJSON();
+  expect(JSON.stringify(payload)).not.toContain('Discard this draft answer');
+  expect(payload.exerciseNotes).toContainEqual({ topic: 'timing', status: 'private' });
+  const notes = page.getByRole('list', { name: 'Exercise planning notes' });
+  await expect(notes).toContainText('Bookings before routine enquiries.');
+  await expect(notes).toContainText('Recovery time: Keep private');
+  await expect(notes).toContainText('Scope exclusions: Not assessed');
+});
+
+test('an IRP can stand alone and a reviewed service is not requested again', async ({ page }) => {
+  await createDraft(page);
+  await upload(page, 'irp', 'Response.pdf', pdfFixture('Bookings must continue during an outage.'));
+  await page.getByRole('tab', { name: 'People and resources (0)' }).click();
+  await page.getByRole('button', { name: 'Add a person or resource' }).click();
+  await page.getByLabel('Item name 1').fill('Bookings');
+  await page.getByLabel('Item type 1').selectOption('service');
+  await page.getByLabel('Item review decision 1').selectOption('accepted');
+  await page.getByRole('tab', { name: 'Statements (0)' }).click();
+  await page.getByRole('button', { name: 'Add a statement' }).click();
+  await page.locator('.intake-claim summary').click();
+  await page.getByLabel('Statement evidence status 1').selectOption('fact');
+  await page.getByLabel('Statement value 1').fill('Bookings must continue during an outage.');
+  await page
+    .getByLabel('Statement explanation 1')
+    .fill('The plan states a continuity requirement.');
+  await page.getByLabel('Statement review decision 1').selectOption('accepted');
+  await page
+    .getByLabel('Reason for these changes')
+    .fill('Checked the named service against the IRP.');
+  await page.getByRole('button', { name: 'Save review' }).click();
+  await expect(page.getByText('Revision 3', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Sources (1)', exact: true }).click();
+  await page.getByRole('tab', { name: 'Guided answers' }).click();
+  await expect(page.getByLabel(/Which business service/)).toHaveCount(0);
+  await expect(page.getByLabel(/Which shared file system does Bookings/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Review', exact: true }).click();
+  await expect(page.getByText(/Which network diagram/)).toHaveCount(0);
+  await page.getByLabel(/I checked the sources/).check();
+  await page.getByRole('button', { name: 'Confirm profile' }).click();
+  await expect(page.getByText('Confirmed profile', { exact: true })).toBeVisible();
+});
 
 test('the standard two PDFs import as distinct documents without inferred links', async ({
   page,
@@ -72,6 +199,7 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
 }, info) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await createDraft(page);
+  await page.getByRole('tab', { name: 'Document', exact: true }).click();
   await expect(page.getByLabel('Source type', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Document type', { exact: true }).locator('option')).toHaveText([
     'Network diagram',
@@ -83,6 +211,7 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
   ]);
   await page.getByRole('tab', { name: 'Written account', exact: true }).click();
   await expect(page.getByLabel('Document type', { exact: true })).toHaveValue('setup');
+  await expect(page.getByLabel('Document type', { exact: true })).toBeDisabled();
   await page.getByRole('tab', { name: 'Document', exact: true }).click();
   const imported = await upload(page, 'network', 'Network.drawio', Buffer.from(diagram));
   expect(imported.draft.entities).toHaveLength(2);
@@ -220,6 +349,9 @@ test('a committed-but-lost create response is retried exactly once without dupli
     } else await route.continue();
   });
   await page.getByLabel('Organisation name', { exact: true }).fill('Lost response test');
+  await page
+    .getByLabel(/What do you want the team to achieve/)
+    .fill('Check the response decision.');
   await page
     .getByLabel('This is an exercise organisation, not a real company profile.', { exact: true })
     .check();

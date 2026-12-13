@@ -23,6 +23,7 @@ import {
   generationPlan,
   generationProfile,
   generationTarget,
+  historicalQuestionPlan,
   secondPlan,
   secondProfile,
   secondTarget,
@@ -275,7 +276,7 @@ test('new ransomware cards distinguish decisions from supplier requests, availab
 });
 
 test('already-reviewed drafts without the branch wording marker keep their old compiled cards and approvals', () => {
-  const view = proposed(withFollowUps());
+  const view = proposed(withFollowUps(historicalQuestionPlan()));
   const saved = structuredClone(view.draft);
   delete saved.branchWordingVersion;
   saved.revision += 1;

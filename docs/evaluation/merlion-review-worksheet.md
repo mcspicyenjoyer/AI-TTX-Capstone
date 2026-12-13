@@ -2,7 +2,7 @@
 
 **Status: prepared, not completed.** Use this outside the company input folder. Do not upload it to the generator, show it to exercise participants, or enter author judgements in the independent-review fields. Copy the blank sections for a specific run. Use role codes rather than personal details in school-facing evidence.
 
-The [completed author rehearsal](classhub-rehearsal-2026-12-09.md) supplies the input editions, package matrix, one played route and draft AAR. Use only the network PDF and the IRP as company inputs. This worksheet, the AAR, the earlier BCP and the preparation workbook are not generator inputs. Independent fields below remain blank.
+The [completed author rehearsal](classhub-rehearsal-2026-12-09.md) supplies the input editions, package matrix, one played route and draft AAR. Use only the network PDF and the IRP as company inputs for that comparison. Other exercises may use [guided answers](../user-guide.md#1-check-the-organisation) instead. This worksheet, the AAR, the earlier BCP and the preparation workbook are not generator inputs. Independent fields below remain blank.
 
 ## What can be finished before a reviewer is available?
 
@@ -50,6 +50,8 @@ Rate the **output**, not the SME's maturity or the participant. For each dimensi
 Report agreements / independently rated cases, abstentions, disagreements and why they mattered. Report critical errors separately with their denominators. With no independent cases, report **not measured**, not 0% or 100%. Separately ask the user which decision they could make, where they needed help and which wording they would change. Record edits and elapsed preparation/review time; compare with a like-for-like manual baseline only if claiming a time saving.
 
 ## After-action record
+
+Use this short evidence sheet or the [full AAR template](aar-template.md) with the [tabletop evaluation guide](tabletop-evaluation-guide.md). Do not re-enter the same record twice.
 
 Complete only after a run. Start from the immutable exercise record; distinguish **said**, **agreed**, **authorised**, **observed in the app**, and **not established**. A receipt is not proof someone read a message. A request for a test is not a successful restore.
 

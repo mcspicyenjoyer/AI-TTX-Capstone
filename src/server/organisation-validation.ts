@@ -16,14 +16,16 @@ export const relationPredicates = new Set([
   'payment-request-via',
   'authorises-payments-for',
 ]);
-const numeric = new Set([
+export const integerPredicates = new Set([
   'quantity',
-  'rto-hours',
-  'rpo-hours',
   'recovery-priority',
   'backup-retention-days',
 ]);
+const numeric = new Set([...integerPredicates, 'rto-hours', 'rpo-hours']);
 const boolean = new Set(['mfa', 'backup-isolation', 'restore-tested']);
+export function scalarType(predicate: string) {
+  return numeric.has(predicate) ? 'number' : boolean.has(predicate) ? 'boolean' : 'string';
+}
 const normalise = (value: string) => value.replace(/\s+/g, ' ').trim();
 
 export function validateEnvironment(entities: Entity[], claims: Claim[]): void {
@@ -62,19 +64,12 @@ export function validateEnvironment(entities: Entity[], claims: Claim[]): void {
     } else {
       if (claim.objectId !== null || claim.value === null)
         throw new Error('Enter a value for this detail instead of linking it to another item.');
-      const expected = numeric.has(claim.predicate)
-        ? 'number'
-        : boolean.has(claim.predicate)
-          ? 'boolean'
-          : 'string';
+      const expected = scalarType(claim.predicate);
       if (typeof claim.value !== expected)
         throw new Error(
           `${claimTopics[claim.predicate]}: enter ${expected === 'number' ? 'a number' : expected === 'boolean' ? 'yes or no' : 'text'}.`,
         );
-      if (
-        ['quantity', 'recovery-priority', 'backup-retention-days'].includes(claim.predicate) &&
-        !Number.isInteger(claim.value)
-      )
+      if (integerPredicates.has(claim.predicate) && !Number.isInteger(claim.value))
         throw new Error('Counts, priorities and retention days must be whole numbers.');
     }
     if (['fact', 'proposal', 'conflict'].includes(claim.status) && claim.evidence.length === 0)
