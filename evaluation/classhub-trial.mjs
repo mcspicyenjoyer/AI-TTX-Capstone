@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { prepareDataDirectory } from '../src/server/config.js';
 import { Store } from '../src/server/storage.js';
 import { IntakeService } from '../src/server/intake-service.js';
+import { aimQuestions } from '../src/contracts/intake-guidance.js';
+import { claimChecks } from '../src/contracts/reconciliation.js';
 import { ExtractionJobs } from '../src/server/extraction-jobs.js';
 import { auditCodexBoundary } from '../src/server/codex-isolation.js';
 import {
@@ -19,7 +21,7 @@ import {
 } from '../src/server/codex-extraction.js';
 import { resolveExtraction } from '../src/server/extraction-prompt.js';
 import { GenerationService, packagePlayers } from '../src/server/generation-service.js';
-import { GeneratedPlanOutputSchema } from '../src/contracts/generation.js';
+import { generationProviderSchema, generationSchemaVersion } from '../src/contracts/generation.js';
 import { generationPrompt, validateGeneratedPlan } from '../src/server/generation-content.js';
 import { ArtefactImageService } from '../src/server/artefact-image-service.js';
 import { runCodexImage } from '../src/server/codex-images.js';
@@ -34,10 +36,14 @@ import {
 import { AarService } from '../src/server/aar-service.js';
 import { aarPrompt, validateAar } from '../src/server/aar-content.js';
 import { AarOutputSchema } from '../src/contracts/aar.js';
+import { decisions } from './classhub-seven.mjs';
 
 const [mode, externalRoot] = process.argv.slice(2);
 if (!externalRoot) throw Error('Provide the phase and an absolute external rehearsal directory.');
 const root = prepareDataDirectory(externalRoot);
+const integrated = process.argv.includes('--integrated');
+const exerciseAim =
+  'Test who can authorise ClassHub isolation, how to maintain minimum service for attendance and safe collection, and who decides when to restore and reopen.';
 const file = (name) => join(root, name + '.json');
 const save = (name, value) =>
   writeFileSync(file(name), JSON.stringify(value, null, 2), { flag: 'wx', mode: 0o600 });
@@ -72,6 +78,7 @@ async function extract() {
   let v = intake.create(actor, {
     commandId: randomUUID(),
     organisationName: 'Merlion Education',
+    ...(integrated ? { exerciseAim } : {}),
     synthetic: true,
   });
   const id = v.draft.id;
@@ -92,6 +99,7 @@ async function extract() {
   }
   save('intake', {
     id,
+    ...(integrated ? { exerciseAim } : {}),
     sources: v.draft.sources.map((s) => ({
       kind: s.kind,
       hash: s.contentHash,
@@ -130,6 +138,21 @@ async function extract() {
 function reviewSources() {
   const { id } = get('intake');
   let v = intake.get(actor, id);
+  if (integrated) {
+    assert.equal(
+      v.contentHash,
+      process.argv[4],
+      'Inspect this exact intake revision before review.',
+    );
+    console.log(
+      'Source review:',
+      v.draft.entities.length,
+      'entities,',
+      v.draft.claims.length,
+      'claims, checks:',
+      claimChecks(v.draft).map((c) => c.kind),
+    );
+  }
   const [network, irp] = v.draft.sources;
   const ref = (s, p, excerpt) => {
     const u = s.units.find(
@@ -164,6 +187,11 @@ function reviewSources() {
     6,
     'recovery target for ClassHub is 4 hours, with not more than 1 day of data loss',
   );
+  const fallback =
+    'If the Centre Manager cannot be reached, staff are to report directly to the Director.';
+  const handover =
+    'paper records are to be kept at the front desk and handed to the Operations Executive for updating ClassHub after recovery;';
+  const reconnect = 'check with the Centre Manager before reconnecting any device to the network.';
   const entities = [
     ['attendance', 'service', 'Attendance and authorised pick-up', row],
     ['classhub', 'system', 'ClassHub office server', n('Office server: ClassHub')],
@@ -234,11 +262,18 @@ function reviewSources() {
       'attendance',
       'description',
       null,
-      'If collection authority is uncertain, keep the student with staff and verify with the parent on record.',
-      p(
-        6,
-        'the student is to remain with a staff member while the front desk confirms with the parent using the contact number on record',
-      ),
+      integrated
+        ? 'If collection authority is uncertain, keep the student with staff, have the front desk call the parent on record and inform the Centre Manager.'
+        : 'If collection authority is uncertain, keep the student with staff and verify with the parent on record.',
+      integrated
+        ? p(
+            6,
+            'If staff are unsure, the student is to remain with a staff member while the front desk confirms with the parent using the contact number on record, and the Centre Manager is to be informed;',
+          )
+        : p(
+            6,
+            'the student is to remain with a staff member while the front desk confirms with the parent using the contact number on record',
+          ),
     ],
     [
       'classhub',
@@ -273,6 +308,13 @@ function reviewSources() {
       'Opening hours do not establish the next class or the incident start.',
       'unknown',
     ],
+    ...(integrated
+      ? [
+          ['manager', 'description', null, fallback, p(4, fallback)],
+          ['attendance', 'description', null, handover, p(6, handover)],
+          ['it', 'description', null, reconnect, p(6, reconnect)],
+        ]
+      : []),
   ].map(([subjectId, predicate, objectId, value, ref, explanation, status], i) => ({
     id: 'fact-' + (i + 1),
     subjectId,
@@ -284,15 +326,83 @@ function reviewSources() {
     evidence: [ref],
     review: 'accepted',
   }));
+  let reviewedEntities = [
+    ...v.draft.entities.map((e) => ({ ...e, review: 'rejected' })),
+    ...entities,
+  ];
+  let reviewedClaims = [...v.draft.claims.map((c) => ({ ...c, review: 'rejected' })), ...claims];
+  if (integrated) {
+    // The operator supplies the inspected candidate indices in the order of the
+    // reference items above. "=" retains a statement, "+" adds a sourced gap.
+    const selections = (items, count, argument) => {
+      const keys = argument.split(',');
+      assert.equal(keys.length, count);
+      const selected = keys.map((k) => (k === '+' ? null : items[Number(k.replace(/^=/, ''))]));
+      assert(selected.every((item) => item !== undefined));
+      const ids = selected.filter(Boolean).map((item) => item.id);
+      assert.equal(ids.length, new Set(ids).size);
+      return selected;
+    };
+    const selectedEntities = selections(v.draft.entities, entities.length, process.argv[5]);
+    const selectedClaims = selections(v.draft.claims, claims.length, process.argv[6]);
+    const skip = (items, selected) =>
+      items.filter((i) => !selected.includes(i)).map((i) => ({ ...i, review: 'rejected' }));
+    const ids = new Map();
+    reviewedEntities = entities.map((e, i) => {
+      const item = selectedEntities[i] ?? e;
+      assert.equal(item.kind, e.kind);
+      ids.set(e.id, item.id);
+      return {
+        ...item,
+        name: e.id === 'attendance' ? 'ClassHub attendance and authorised pick-up' : e.name,
+        review: 'accepted',
+      };
+    });
+    reviewedEntities.push(...skip(v.draft.entities, selectedEntities));
+    reviewedClaims = claims.map((c, i) => {
+      const selected = selectedClaims[i];
+      const edited = {
+        ...c,
+        id: selected?.id ?? c.id,
+        subjectId: ids.get(c.subjectId),
+        objectId: c.objectId ? ids.get(c.objectId) : null,
+      };
+      if (!process.argv[6].split(',')[i].startsWith('=')) return edited;
+      for (const k of ['subjectId', 'predicate', 'objectId', 'status'])
+        assert.equal(selected[k], edited[k]);
+      return { ...selected, review: 'accepted' };
+    });
+    reviewedClaims.push(...skip(v.draft.claims, selectedClaims));
+  }
   v = intake.review(actor, id, {
     ...command(v),
     organisationName: v.draft.organisationName,
-    entities: [...v.draft.entities.map((e) => ({ ...e, review: 'rejected' })), ...entities],
-    claims: [...v.draft.claims.map((c) => ({ ...c, review: 'rejected' })), ...claims],
-    rationale:
-      'Operator checked the two PDF sources for the ClassHub pathway; attendance, support, authority and recovery targets are sourced. Calendar time and restore-test outcome are not established.',
+    entities: reviewedEntities,
+    claims: reviewedClaims,
+    rationale: integrated
+      ? 'Synthetic rehearsal review only. Keep the ClassHub service and its office-server instance separate. The p.3 register ties this specific workload to internal IT. Narrow the authorities to the quoted clauses; retain the p.6 notification and handover. Exclude unrelated systems, not necessarily incorrect. No calendar or restore result established.'
+      : 'Operator checked the two PDF sources for the ClassHub pathway; attendance, support, authority and recovery targets are sourced. Calendar time and restore-test outcome are not established.',
   });
-  const { profile } = intake.confirm(actor, id, { ...command(v), acknowledgeUncertainties: true });
+  const details = {
+    continuity:
+      'Keep attendance and safe collection going, including uncertain collection and paper changes.',
+    restoration:
+      'Check the recovery source, reconcile records and separate reconnection from permission to reopen.',
+  };
+  const notes = aimQuestions(v.draft).map(({ topic }) => {
+    assert(details[topic], 'This new planning question needs a separate decision: ' + topic);
+    return { topic, status: 'reported', detail: details[topic] };
+  });
+  if (integrated)
+    console.log(
+      'Aim questions:',
+      notes.map((n) => n.topic),
+    );
+  const { profile } = intake.confirm(actor, id, {
+    ...command(v),
+    acknowledgeUncertainties: true,
+    ...(notes.length ? { exerciseNotes: notes } : {}),
+  });
   save('target', {
     profileId: id,
     profileRevisionId: profile.profile.revisionId,
@@ -318,6 +428,7 @@ function reviewSources() {
 }
 const gen = () => new GenerationService(store, get('target'), true);
 async function generate() {
+  if (integrated) assert.equal(store.generation.list().length, 0, 'Only one generation attempt.');
   const svc = gen(),
     target = get('target'),
     familyId = 'suspected-ransomware-file-unavailability';
@@ -333,7 +444,7 @@ async function generate() {
   await prepareCodex(
     exe,
     dir,
-    GeneratedPlanOutputSchema,
+    generationProviderSchema(job.familyId),
     'Compose structured synthetic tabletop packages from confirmed profile evidence, with a realistic storyline. Do not use tools. Return only the requested JSON.',
   );
   let result;
@@ -353,7 +464,7 @@ async function generate() {
     result = { output: null, inputTokens: -1, outputTokens: -1, failed: true };
   }
   const receipt = svc.complete({ id: job.id, ...result });
-  save('generation-' + job.id, { ...result, ...receipt });
+  save('generation-' + job.id, { schemaVersion: generationSchemaVersion, ...result, ...receipt });
   if (receipt.saved) save('package', { id: job.id });
   else if (result.output) {
     try {
@@ -362,7 +473,59 @@ async function generate() {
       console.error(err.message);
     }
   }
-  console.log('Generation:', job.id, receipt, result.inputTokens, result.outputTokens);
+  console.log('Generation:', receipt, result.inputTokens, result.outputTokens);
+}
+// One explicitly inspected, rejected proposal. Exercise the normal validator on
+// a separate offline fixture, not a new provider attempt or a rewrite of history.
+function replayCorrection() {
+  assert(integrated);
+  const svc = gen();
+  const all = store.generation.list();
+  assert.equal(all.length, 1);
+  const [failed] = all;
+  assert.equal(failed.status, 'failed');
+  const source = 'generation-' + failed.id;
+  const originalHash = createHash('sha256')
+    .update(readFileSync(file(source)))
+    .digest('hex');
+  assert.equal(originalHash, '24f452e152a9c7771b53758bcea7e31d65768ba4655de4fcaf674c26e759851b');
+  const { output, saved } = get(source);
+  assert.equal(saved, false);
+  const notes = output.positions[1].facilitatorNotes;
+  const remove = 'attacker-claims-unverified';
+  assert(notes.includes(remove));
+  output.positions[1].facilitatorNotes = notes.filter((n) => n !== remove);
+  const { draft } = svc.generate(actor, {
+    ...get('target'),
+    familyId: failed.familyId,
+    commandId: randomUUID(),
+  });
+  const job = svc.claim();
+  assert.equal(job.id, draft.id);
+  const receipt = svc.complete({
+    id: job.id,
+    failed: false,
+    inputTokens: -1,
+    outputTokens: -1,
+    output,
+  });
+  assert(receipt.saved);
+  const name = 'generation-' + job.id;
+  save(name, {
+    origin: 'offline-rehearsal-correction',
+    originalHash,
+    remove,
+    position: 2,
+    output,
+    ...receipt,
+  });
+  save('package', { id: job.id, origin: 'offline-rehearsal-correction' });
+  console.log(
+    'Corrected proposal for review:',
+    createHash('sha256')
+      .update(readFileSync(file(name)))
+      .digest('hex'),
+  );
 }
 const pkgCommand = (v) => ({
   commandId: randomUUID(),
@@ -418,12 +581,22 @@ function freezeReviewed() {
     'Pass the SHA-256 of the proposal you inspected.',
   );
   assert.equal(v.draft.status, 'review');
+  if (integrated) {
+    assert.equal(process.argv[5], 'omit');
+    assert.deepEqual(v.coverage, []);
+    assert.deepEqual(
+      v.draft.plan.positions.map((p) => p.decision),
+      [null, 'containment', 'minimum-continuity', null, 'authorised-restoration'],
+    );
+    assert(v.draft.plan.followUps.every((f) => f.response === 'information-only'));
+    assert(v.preview.injects.every((i) => i.roleBodies.length === 3));
+  }
   assert.deepEqual(
     v.draft.plan,
     get('generation-' + id).output,
     'Review the actual saved draft; the original proposal has changed.',
   );
-  const image = get('image');
+  const image = process.argv[5] === 'omit' ? { saved: false } : get('image');
   if (image.saved && process.argv[5] !== 'omit') {
     assert.equal(
       sha(join(root, 'image-preview.png')),
@@ -490,7 +663,9 @@ const responses = [
   ],
   [
     'player-it',
-    'I would check the date and integrity of the NAS copy and ask for the last restore-test result. With the Centre Manager approving a test restore, I would use a separate machine where possible.',
+    integrated
+      ? 'IT would check the NAS copy date, integrity, separation and last restore test. With Centre Manager approval, use a separate machine for a test restore. Operations and the front desk would check the records against paper changes. Keep normal access on hold. The Centre Manager will review progress with IT in 30 minutes.'
+      : 'I would check the date and integrity of the NAS copy and ask for the last restore-test result. With the Centre Manager approving a test restore, I would use a separate machine where possible.',
     'The four-hour target and nightly copy do not prove that data can be restored.',
     'Can we verify a usable copy without reconnecting it to the affected network?',
   ],
@@ -567,28 +742,111 @@ async function play() {
     'These five responses are for the reviewed ClassHub sequence, not an automatic player for a new package.',
   );
   const recipients = packagePlayers.map((p) => p.actorId);
-  for (const who of recipients) assert.deepEqual(svc.inbox(store.actor(who), 'technical', id), []);
-  svc.start(actor, 'technical', id, {
-    ...state(),
-    packageHash: hash,
-    assignmentHash: initial.assignmentHash,
-    acknowledgeBriefing: true,
-    acknowledgeGaps: true,
-    acknowledgeSimulation: true,
-  });
-  const released = [];
-  for (let step = 0; step < 8; step++) {
+  const released = initial.releases.map((r) => r.injectId);
+  const submit = (
+    release,
+    [who, actions, rationale, informationRequests],
+    previousResponseId = null,
+  ) =>
+    out.respond(store.actor(who), 'technical', id, {
+      ...state(),
+      releaseId: release.id,
+      previousResponseId,
+      actions,
+      rationale,
+      informationRequests,
+    });
+  const close = (card, release, answer) => {
+    const scripted = integrated && decisions[card.decisionPoint];
+    const [observation, unresolvedGaps] = scripted
+      ? [scripted.observation, scripted.gap]
+      : observations[card.position - 1];
+    const d = out.disposition(actor, 'technical', id, {
+      ...state(),
+      releaseId: release.id,
+      responseId: answer.id,
+      decision: 'reviewed',
+      observations: observation,
+      unresolvedGaps,
+    });
+    out.close(actor, 'technical', id, {
+      ...state(),
+      releaseId: release.id,
+      dispositionId: d.id,
+      rationale: 'Discussion reviewed; outstanding evidence remains open.',
+    });
+  };
+  if (!released.length) {
+    for (const who of recipients)
+      assert.deepEqual(svc.inbox(store.actor(who), 'technical', id), []);
+    svc.start(actor, 'technical', id, {
+      ...state(),
+      packageHash: hash,
+      assignmentHash: initial.assignmentHash,
+      acknowledgeBriefing: true,
+      acknowledgeGaps: true,
+      acknowledgeSimulation: true,
+    });
+  } else {
+    assert(
+      integrated && initial.run.state === 'active',
+      'Only a paused rehearsal can resume here.',
+    );
+    const release = initial.releases.at(-1);
+    const card = initial.package.injects.find((i) => i.id === release.injectId);
+    const scripted = decisions[card.decisionPoint];
+    const advice = interpretations
+      .list(actor, id)
+      .records.filter((v) => v.record.releaseId === release.id);
+    assert.equal(advice.length, 1);
+    const [{ record, hash: reviewHash, stale }] = advice;
+    assert(!stale && !record.review && !store.outcomes.closure(release.id));
+    const [expectedHash, decision, notes] = process.argv.slice(4);
+    assert.equal(expectedHash, reviewHash, 'Inspect this exact interpretation before continuing.');
+    assert(['accept', 'reject'].includes(decision) && notes?.startsWith('Simulation: '));
+    let answer = store.outcomes.responses(release.id).at(-1);
+    assert.equal(answer.id, record.responseId);
+    interpretations.review(actor, id, record.id, {
+      commandId: randomUUID(),
+      expectedRevision: record.revision,
+      expectedHash,
+      decision,
+      notes,
+      output: null,
+    });
+    if (scripted.revision) {
+      out.disposition(actor, 'technical', id, {
+        ...state(),
+        releaseId: release.id,
+        responseId: answer.id,
+        decision: 'clarification-required',
+        observations: 'No agreed decision on reopening.',
+        unresolvedGaps: scripted.clarification,
+      });
+      answer = submit(release, scripted.revision, answer.id);
+      assert.equal(interpretations.get(actor, id, record.id).stale, true);
+    }
+    close(card, release, answer);
+    if (scripted.revision || decision === 'reject')
+      assert.equal(review().followUpChoice.recommendation, null);
+  }
+  for (let step = released.length; step < 8; step++) {
     let v = review();
     if (v.followUpChoice && !v.followUpChoice.selectedInjectId) {
       const choice = v.followUpChoice,
         candidate = v.package.injects.find((i) => i.id === choice.optionIds[0]);
       const parent = v.package.injects.find((i) => i.id === candidate.followUpOf.injectId);
-      const [option, rationale] = branch[parent.decisionPoint];
+      const script = decisions[parent.decisionPoint];
+      const [option, rationale] = integrated
+        ? [script.option, script.reason]
+        : branch[parent.decisionPoint];
       svc.selectFollowUp(actor, 'technical', id, {
         ...state(),
         packageHash: hash,
         parentReleaseId: choice.parentReleaseId,
-        injectId: choice.optionIds.find((k) => k.endsWith('-' + option)),
+        injectId: choice.optionIds.find(
+          (k) => v.package.injects.find((i) => i.id === k).followUpOf.option === option,
+        ),
         rationale,
       });
       v = review();
@@ -626,16 +884,13 @@ async function play() {
       });
       continue;
     }
-    const [who, actions, rationale, informationRequests] = responses[card.position - 1];
-    const answer = out.respond(store.actor(who), 'technical', id, {
-      ...state(),
-      releaseId: release.id,
-      previousResponseId: null,
-      actions,
-      rationale,
-      informationRequests,
-    });
+    const response =
+      integrated && card.decisionPoint
+        ? decisions[card.decisionPoint].answer
+        : responses[card.position - 1];
+    const answer = submit(release, response);
     if (card.decisionPoint) {
+      if (integrated) assert(store.interpretations.list().length < 3);
       interpretations.request(actor, id, {
         commandId: randomUUID(),
         mode: 'ai',
@@ -643,6 +898,7 @@ async function play() {
         responseId: answer.id,
       });
       const job = interpretations.claim();
+      if (integrated) assert.equal(job.promptVersion, 'response-interpretation-5');
       const result = await structured(
         interpretationProviderSchema(job.input, job.promptVersion),
         'Interpret discussion evidence, not executed actions. No tools. Return only the requested JSON.',
@@ -650,22 +906,19 @@ async function play() {
       );
       const receipt = interpretations.complete({ id: job.id, ...result });
       save('interpretation-' + card.position, { ...receipt, ...result }); // Advice is not accepted or released automatically.
+      if (integrated) {
+        const pending = interpretations.get(actor, id, job.id);
+        console.log(
+          'Review before continuing:',
+          card.position,
+          pending.hash,
+          pending.record.status,
+          pending.record.proposal?.recommendedFollowUpId ?? 'no recommendation',
+        );
+        return;
+      }
     }
-    const [observation, unresolvedGaps] = observations[card.position - 1];
-    const d = out.disposition(actor, 'technical', id, {
-      ...state(),
-      releaseId: release.id,
-      responseId: answer.id,
-      decision: 'reviewed',
-      observations: observation,
-      unresolvedGaps,
-    });
-    out.close(actor, 'technical', id, {
-      ...state(),
-      releaseId: release.id,
-      dispositionId: d.id,
-      rationale: 'Discussion reviewed; outstanding evidence remains open.',
-    });
+    close(card, release, answer);
   }
   out.complete(actor, 'technical', id, {
     ...state(),
@@ -673,7 +926,10 @@ async function play() {
       'Five main responses and three information updates closed; no operational actions performed.',
   });
   const snapshot = new RecordReportService(store).capture(actor, id, randomUUID());
-  assert.equal(snapshot.report.records.filter((r) => r.kind === 'response').length, 5);
+  assert.equal(
+    snapshot.report.records.filter((r) => r.kind === 'response').length,
+    integrated ? 6 : 5,
+  );
   assert.equal(snapshot.report.records.filter((r) => r.kind === 'closure').length, 8);
   save('snapshot', snapshot);
   console.log('Completed releases:', released.join(', '));
@@ -682,6 +938,7 @@ async function report() {
   const { id } = get('run'),
     snapshot = get('snapshot'),
     svc = new AarService(store, true);
+  if (integrated) assert.equal(svc.list(actor, id).records.length, 0, 'Only one AAR attempt.');
   svc.request(actor, id, {
     commandId: randomUUID(),
     mode: 'ai',
@@ -705,7 +962,7 @@ async function report() {
   }
   const view = svc.get(actor, id, job.id);
   save('aar-' + job.id, { ...receipt, view, result });
-  console.log('Draft AAR:', job.id, view.record.status, receipt);
+  console.log('Draft AAR:', view.record.status, receipt);
 }
 function verifyLocal() {
   const { id, hash } = get('run'),
@@ -734,7 +991,7 @@ function verifyLocal() {
   assert.equal(fixed.hash, report.hash);
   for (const [kind, count] of [
     ['release', 8],
-    ['response', 5],
+    ['response', integrated ? 6 : 5],
     ['follow-up-selection', 3],
     ['closure', 8],
     ['completion', 1],
@@ -748,13 +1005,22 @@ function verifyLocal() {
   validateAar(draft.proposal, fixed);
   assert(draft.proposal.improvementActions.every((a) => a.status === 'proposed' && !a.owner));
   console.log(
-    'Two source hashes; frozen package and image; eight releases, five responses, three choices; cited unreviewed draft verified.',
+    'Two source hashes; frozen package; eight releases, five rounds, three choices; cited unreviewed draft verified. Images:',
+    images.length,
   );
 }
 try {
+  if (mode !== 'extract-live')
+    assert.equal(
+      get('intake').exerciseAim,
+      integrated ? exerciseAim : undefined,
+      'Use the same rehearsal mode throughout.',
+    );
+  if (integrated && mode === 'image-live') throw new Error('No image job in this rehearsal.');
   if (mode === 'extract-live') await extract();
   else if (mode === 'review-sources') reviewSources();
   else if (mode === 'generate-live') await generate();
+  else if (mode === 'replay-correction') replayCorrection();
   else if (mode === 'image-live') await imageTrial();
   else if (mode === 'freeze-reviewed') freezeReviewed();
   else if (mode === 'play-live') await play();

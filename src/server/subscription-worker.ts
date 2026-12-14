@@ -19,7 +19,11 @@ import { IntakeSourceSchema, type IntakeSource } from '../contracts/intake.js';
 import { readStored } from './validation.js';
 import { Type } from '@sinclair/typebox';
 import { IdSchema } from '../contracts/profile.js';
-import { GeneratedPlanOutputSchema, GenerationJobSchema } from '../contracts/generation.js';
+import {
+  GenerationJobSchema,
+  generationProviderSchema,
+  generationSchemaVersion,
+} from '../contracts/generation.js';
 import { generationPrompt, generationPromptVersionFor } from './generation-content.js';
 import { InterpretationJobSchema } from '../contracts/interpretation.js';
 import { interpretationPrompt, interpretationProviderSchema } from './interpretation-content.js';
@@ -189,7 +193,7 @@ try {
         await prepareCodex(
           exe,
           directory,
-          GeneratedPlanOutputSchema,
+          generationProviderSchema(job.familyId),
           'Compose structured synthetic tabletop packages from confirmed profile evidence, with a realistic storyline. Do not use tools. Return only the requested JSON.',
         );
       result = {
@@ -252,7 +256,7 @@ try {
             : 'input' in job
               ? { inputHash: fingerprint(job.input) }
               : 'profile' in job
-                ? { target: job.target }
+                ? { target: job.target, schemaVersion: generationSchemaVersion }
                 : {
                     sourceHashes: job.sources.map((s) => ({ title: s.title, hash: s.contentHash })),
                   }),

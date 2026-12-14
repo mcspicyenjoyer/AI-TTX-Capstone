@@ -2,6 +2,8 @@
 
 **Form B | Technical tabletop platform | 13 December 2026, retests through 14 December | Interim results, human review outstanding**
 
+**New evidence:** [Iteration 7](#iteration-7-integrated-rehearsal) used a fresh intake and six live subscription requests. It completed after a separate offline correction, not a first-pass generation success. The tables in sections 1-9 concern the original 9 December case.
+
 **Decision:** the prototype can demonstrate a controlled exercise on this synthetic case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
 
 **Evaluator material.** This report discloses the answer key. Give an unexposed reviewer only the three isolated decision sheets **before** sharing this report, the rehearsal, the source audits or their links. Do not upload this material as company input. [Research protocol](evaluation-methodology.md) · [Evidence synthesis](exercise-methods-evidence.md) · [Outstanding human observations](human-review-return.md)
@@ -91,7 +93,7 @@ The two intermediate branch pairs converge on the same subsequent main updates. 
 
 ### T4. Recorded recommendations and independent comparison
 
-The [trial script](../../evaluation/classhub-trial.mjs#L526) fixed the choices in advance. The [selection code](../../evaluation/classhub-trial.mjs#L583) used that map. The three archived recommendations were **2A, 3B, 5A**, matching **3/3** script choices. All three eligible requests produced an option. No advice was requested for 1 or 4. No interpretation was reviewed or promoted as AAR evidence. **Human agreement is not measured**, not 100% and not 0%. The older [interpretation experiment](interpretation-results.md) used different material and a different prompt; its results are not pooled.
+The [trial script](../../evaluation/classhub-trial.mjs#L701) fixed the choices in advance. The [selection code](../../evaluation/classhub-trial.mjs#L843) used that map. The three archived recommendations were **2A, 3B, 5A**, matching **3/3** script choices. All three eligible requests produced an option. No advice was requested for 1 or 4. No interpretation was reviewed or promoted as AAR evidence. **Human agreement is not measured**, not 100% and not 0%. The older [interpretation experiment](interpretation-results.md) used different material and a different prompt; its results are not pooled.
 
 The following is a challenge to the archived labels, not a second set of ratings. All 30 quoted occurrences were literal substrings of the designated response fields. There were ten labels: one present, seven partial, two missing, none unclear. These counts describe the model, not team quality.
 
@@ -264,3 +266,47 @@ The ambiguous quote was **not a third unsupported conclusion**. Its longer regis
 **Controls.** Adding the opposite approved ID to the new provider output was rejected on all three archived cases. No provider-supplied ID is accepted. The server requires one observation per condition, an exact field quote for support, contrary evidence or ambiguity, and no invented quote for an omission. Unclear conditions, an unclear decision or a contradiction between the decision assessment and the conditions leave the recommendation empty while retaining the assessment. An unrelated unclear action does not block advice. Option B is not a penalty. [Service checks](../../tests/follow-up-recommendation.test.ts) distinguish latest rejection, stale inputs and a reviewed abstention. All eight isolated no-AI routes still completed.
 
 **Limits and next evidence.** This proves the mapping for the supplied observations, not that a model will recognise a paraphrase, preserve a negation or spot an omitted checker. A genuine but irrelevant quote or misclassified condition can still mislead. No new live model call, change to the archive or independent review took place. Use the [blind comparison](evaluation-methodology.md#5-independent-comparison-of-advice) before showing reviewers this report. Record acceptable alternatives and abstentions, not just agreement with a single scripted letter. Keep archived version 2 results separate from any future version 5 run on unseen responses.
+
+## Iteration 7 integrated rehearsal
+
+**14 December 2026 | FB-03 to FB-11 | Completed with an intervention.** The integration question was whether a fresh synthetic ClassHub case could preserve a justified alternative, stop on a real disagreement and carry the final decision into a useful AAR. This was a service-level rehearsal with scripted participant accounts and simulated facilitator reviews, not an independent exercise. The starting application revision was `6467cf1`. The [operator runner](../../evaluation/classhub-trial.mjs) and [contrast script](../../evaluation/classhub-seven.mjs) were adapted for the trial. A provider constraint was added **after** the failed generation request.
+
+**Boundary.** The same two [versioned PDFs](classhub-rehearsal-2026-12-09.md#source-boundary) entered a new local intake. No historical package, responses or answer key went to the model. The operator used a source reference for reconciliation. Six signed-in subscription requests: extraction, package, three initial decision assessments and AAR. No image, paid fallback, second generation call or repeated scoring after clarification. The application checked worker isolation before each live stage. This does not test no-document intake in live play.
+
+| Stage | Result and interpretation |
+| --- | --- |
+| Intake | The aim named isolation authority, minimum service and reopening. One planning question concerned continuity. The aim used “restore and reopen”, not an explicit request to test restoration evidence. A single prompt is not proof that every relevant question was identified. |
+| Extraction | The new request saved 27 entities and 38 statements as pending. It captured the printed-list handover, Centre Manager notification and unknown restore-test result. The targeted checker raised zero issues. This did **not** establish readiness for generation. |
+| Reconciliation | The proposal linked internal support to the service, not the server instance required by the generator. The operator used the full p.3 register row to scope support to ClassHub on the office server. No general responsibility for other equipment was inferred. The new profile used seven entities and 18 statements: nine retained, seven edited and two added. Twenty-two other statements were excluded from this scenario, not counted as extraction errors. Of the 18, two remained unknown: the next class time and last restore-test outcome. |
+| Generation | **Failed on first submission.** Update 2 included the supplier-only facilitator note `attacker-claims-unverified`. The server rejected the proposal and the failed record remains. The broad provider schema had permitted a note the requested family prohibited. |
+| Recovery | On a copy of the exact rejected output the operator removed that single note and submitted a separate **offline fixture** to the normal validation and review path. It is not a second live result or an in-app recovery feature. Two unnecessary monitoring notes were removed during review. No other content edits were required. The new [family-specific provider schema](../../tests/generation-provider-schema.test.ts) rejects the original output and permits the corrected copy offline. First-pass success after the fix remains unmeasured. |
+| Package and delivery | Five main updates, six approved alternatives, 16 text artefacts and 33 role views. Every one of 15 expected actions had a matching question and criterion, including the owner and review-time question at 4. The previous plan had different assignments (15/16). Eight exact releases reached three recipients each; three information-only updates were acknowledged. Five response rounds produced six records because one answer changed. |
+
+### Advice and intervention
+
+The new interpreter (`response-interpretation-5`) supplied seven condition observations across three initial responses. The service, not the model, mapped these to approved options. The runner paused for an explicit, revision-bound review before each continuation. The choices were scripted independently of the provider output. A saved “accept” reflects the simulated facilitator workflow only.
+
+| Decision | Initial answer and live result | What was released |
+| --- | --- | --- |
+| 2 | A scoped hold, a named local decision maker and escalation if unavailable. Both conditions supported despite only partial coverage of the extent of disruption. | 2A, with reviewed advice. |
+| 3 | Requested the latest printed list and named the front desk to check it. All three conditions supported despite the current copy being unknown. The earlier case omitted a checker. | 3A, with reviewed advice. |
+| 5 | Both groups required checks but disagreed on the Director's approval. The model identified one unresolved disagreement. The service withheld a recommendation. | After a neutral question the team revised its answer to a hold pending checks and the Director's decision. The previous review became stale. The facilitator chose 5A without a current recommendation. |
+
+The nine action labels were five present, three partial and one unclear. These describe the model, not the team. The single clarification was intentionally designed into the script. Two recommendations and an abstention **must not** be reported as three correct model predictions or as human agreement. Only the two current reviewed assessments entered the snapshot; both response revisions remain in its history. These are related contrast cases, not a random sample or a held-out estimate.
+
+### Report and review
+
+The [reading copy of the live draft](classhub-aar-7.md) follows the [template](aar-template.md). The unapproved draft contains nine findings, eleven citations and four unassigned proposals. All response citations refer to current answers. In particular the reopening strength cites the clarified hold, not the initial disagreement. The structural and approval checks passed on a copy, without saving approval. The absence of automated warnings does not establish usefulness: the proposed calendar action may concern exercise design, and some proposals describe incident steps rather than an improvement in practice.
+
+**Next evidence:** give independent reviewers **only** the new isolated decision sheets before showing the route, conclusions or draft AAR. Record alternatives, opportunity and reasons in the [return form](human-review-return.md). For the AAR, ask which actions merit a change in practice. No live SME feedback, supervisor sign-off, demonstrated restore, savings estimate or Cyber Trust self-assessment is claimed.
+
+### Reproduce without live calls
+
+Use the private closed iteration 7 directory, including the rejected generation receipt. Do not run the live driver against an archive. The [audit](../../evaluation/classhub-integrated-audit.mjs) verifies the database hash, proposal correction, current package compilation, approvals, deliveries, revised answer, branch attribution, snapshot and AAR. The [sheet generator](../../evaluation/classhub-blind-review.mjs) uses only the initial interpretation inputs for the three decisions, not their outcomes. Provide a new folder outside both the archive and the repository.
+
+```powershell
+node --import tsx evaluation/classhub-integrated-audit.mjs "<iteration 7 archive>"
+node --import tsx evaluation/classhub-blind-review.mjs --integrated "<iteration 7 archive>" "<new reviewer folder>"
+```
+
+Package SHA-256: `b8e95bdf1d8211c24ef4f7b8bf238dc4addec6ba13e189ee14f013fc547eb521`. Snapshot SHA-256: `55ca99bc239472e11050d7893c81b3b146e8a65ce7ac6ddd117417ddd151add7`. Keep the original and new archives, sheets and subsequent human returns separate.

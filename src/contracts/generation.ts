@@ -1,4 +1,4 @@
-import { Type, type Static } from '@sinclair/typebox';
+import { CloneType, Type, type Static } from '@sinclair/typebox';
 import { IdSchema, ProfileSchema, type Profile } from './profile.js';
 import { PackageSchema } from './exercise.js';
 import { FamilyAssessmentSchema, ThreatPathwaySchema, threatFamilyIds } from './threat.js';
@@ -542,6 +542,16 @@ export const GeneratedPlanOutputSchema = Type.Object(
   },
   strict,
 );
+// Keep the shared admission schema and stored plans intact. Only the provider
+// sees the narrower note choices for its requested scenario family.
+export const generationSchemaVersion = 'family-notes-1';
+export function generationProviderSchema(family: ThreatFamilyId = ransomwareFamilyId) {
+  const schema = CloneType(GeneratedPlanOutputSchema);
+  for (const entries of [schema.properties.positions, schema.properties.followUps]) {
+    entries.items.properties.facilitatorNotes.items = choice(familyContent[family].notes);
+  }
+  return schema;
+}
 export const PackageDraftSchema = Type.Object(
   {
     id: IdSchema,
