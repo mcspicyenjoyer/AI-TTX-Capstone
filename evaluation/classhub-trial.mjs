@@ -1,4 +1,5 @@
 // Author-operated live rehearsal. State and provider output stay outside the repository.
+/* global Buffer, console, process, URL */
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,11 +27,10 @@ import { ExerciseService } from '../src/server/exercise-service.js';
 import { OutcomeService } from '../src/server/outcome-service.js';
 import { RecordReportService } from '../src/server/record-report-service.js';
 import { InterpretationService } from '../src/server/interpretation-service.js';
-import { interpretationPrompt, usesLegacyActions } from '../src/server/interpretation-content.js';
 import {
-  InterpretationFollowUpOutputSchema,
-  InterpretationFamilyFollowUpOutputSchema,
-} from '../src/contracts/interpretation.js';
+  interpretationPrompt,
+  interpretationProviderSchema,
+} from '../src/server/interpretation-content.js';
 import { AarService } from '../src/server/aar-service.js';
 import { aarPrompt, validateAar } from '../src/server/aar-content.js';
 import { AarOutputSchema } from '../src/contracts/aar.js';
@@ -644,11 +644,9 @@ async function play() {
       });
       const job = interpretations.claim();
       const result = await structured(
-        usesLegacyActions(job.input)
-          ? InterpretationFollowUpOutputSchema
-          : InterpretationFamilyFollowUpOutputSchema,
+        interpretationProviderSchema(job.input, job.promptVersion),
         'Interpret discussion evidence, not executed actions. No tools. Return only the requested JSON.',
-        interpretationPrompt(job.input),
+        interpretationPrompt(job.input, job.promptVersion),
       );
       const receipt = interpretations.complete({ id: job.id, ...result });
       save('interpretation-' + card.position, { ...receipt, ...result }); // Advice is not accepted or released automatically.

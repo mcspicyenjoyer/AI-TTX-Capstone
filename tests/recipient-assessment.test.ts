@@ -133,13 +133,30 @@ for (let mask = 1; mask < 2 ** packagePlayers.length; mask++) {
     const job = interpreter.claim()!;
     assert.deepEqual(job.input, manual);
     assert.equal(job.input.followUps?.length ?? 0, asked.has('obtain-isolation-authority') ? 2 : 0);
-    const output = fakeInterpretation(job.input);
-    if (job.input.followUps) output.followUpEvidence = 'no supporting text';
+    const plain = fakeInterpretation(job.input);
+    const output = job.input.followUps
+      ? {
+          actions: plain.actions,
+          summary: plain.summary,
+          risks: plain.risks,
+          branchChecks: ['scope', 'authority'].map((key) => ({
+            key,
+            status: 'omitted',
+            evidence: null,
+          })),
+        }
+      : plain;
     assert.equal(
       interpreter.complete({ id: job.id, failed: false, output, inputTokens: 1, outputTokens: 1 })
         .saved,
       true,
     );
+    const { record } = interpreter.get(args[0], args[2], job.id);
+    assert.equal(
+      record.proposal!.recommendedFollowUpId,
+      job.input.followUps?.find((item) => item.option === 'b')?.id ?? null,
+    );
+    assert.equal(!!record.branchChecks, asked.has('obtain-isolation-authority'));
   });
 }
 

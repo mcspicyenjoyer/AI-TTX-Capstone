@@ -8,6 +8,14 @@ The app keeps its structured records and writes separate sentences for the peopl
 
 For an older generated update, the participant inbox can also return a reading copy. The server checks the saved package, profile version, recipient and delivered text. It replaces only the known section written by the app for that role. It does not parse a person's email to decide what is a fact. If the records do not match, the inbox returns the original without a reading copy. Reports and quotations still use the saved record. See the [writing guide](writing-for-exercise-teams.md) for examples.
 
+## Evidence for follow-up advice
+
+The [source check](../src/server/interpretation-source.ts) binds the response, released questions, eligible criteria, package and assignments. No delivered decision question means no advice. At selection, the latest facilitator review for the release must still match that source. An unreviewed attempt is not a review. A later rejection or stale review leaves the facilitator free to choose without reviving an older recommendation. Past choices retain their original review references.
+
+For new jobs matching the current containment, minimum-service or restoration trigger pair, `response-interpretation-5` asks for [condition evidence](../src/server/branch-assessment.ts), not a follow-up ID. The server resolves the exact approved trigger texts to their IDs, independent of order or letter. A proposal may meet the narrower trigger even when broader action coverage is partial. The provider's original checks are preserved on the interpretation record, separate from the editable assessment, review and actual selection. They are not participant statements or automatic AAR findings.
+
+The [worker](../src/server/subscription-worker.ts) and completion service use the stored job version. Existing jobs, earlier trigger pairs, other families and positions without follow-ups retain their original recipes. Update the worker and app together after pending work finishes. There is no additional call, paid fallback, automatic review, selection or release.
+
 ## Historical baseline integration — 15 September 2026
 
 This remains the canonical architecture document. TASK-001A-E implement the bounded Docker-first profile, release, team response, disposition, closure and explicit completion workflow; TASK-005 adds an operational development entry. TASK-006 adds bounded native parsing, optional local subscription extraction and typed profile reconciliation. ADR-032 adds the bounded confirmed-profile five-inject generation/review path below. ADR-034 adds quote-backed response interpretation, a deterministic app-record report and snapshot-bound AAR drafting with independent facilitator review. Branching remains planned. Verification results belong in WORK.

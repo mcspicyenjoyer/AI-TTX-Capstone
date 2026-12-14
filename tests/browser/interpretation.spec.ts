@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { InterpretationService } from '../../src/server/interpretation-service.js';
+import { withFollowUps } from '../generation-fixture.js';
 import { prepareInterpretationRun, fakeInterpretation } from '../interpretation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
@@ -244,6 +245,117 @@ test('facilitator reviews interpretations on a completed run without changing it
     store.close();
   }
 });
+
+for (const status of ['supported', 'omitted', 'unclear'] as const) {
+  test(
+    'review a containment decision with authority ' + status,
+    async ({ page, exerciseServer }, testInfo) => {
+      const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+      try {
+        const context = prepareInterpretationRun(store, false, undefined, [], withFollowUps());
+        const { actor, runId, release, player, response, outcomes, state } = context;
+        const scope = 'Leave the design server connected for now.';
+        const authority = {
+          supported: 'Ask the director before disconnecting it.',
+          omitted: '',
+          unclear: 'We disagree on whether the director must approve disconnection.',
+        }[status];
+        const answer = outcomes.respond(player, 'technical', runId, {
+          ...state(),
+          releaseId: release.id,
+          previousResponseId: response.id,
+          actions: [scope, authority].join(' ').trim(),
+          rationale: 'Avoid interrupting work before the scope is clear.',
+          informationRequests: '',
+        });
+        const service = new InterpretationService(store, true);
+        service.request(actor, runId, {
+          commandId: crypto.randomUUID(),
+          releaseId: release.id,
+          responseId: answer.id,
+          mode: 'ai',
+        });
+        const job = service.claim()!;
+        const { actions, summary, risks } = fakeInterpretation(job.input);
+        const branchChecks = [
+          { key: 'scope', status: 'supported', evidence: { field: 'actions', quote: scope } },
+          {
+            key: 'authority',
+            status,
+            evidence: authority ? { field: 'actions', quote: authority } : null,
+          },
+        ];
+        expect(
+          service.complete({
+            id: job.id,
+            failed: false,
+            output: { actions, summary, risks, branchChecks },
+            inputTokens: 1,
+            outputTokens: 1,
+          }).saved,
+        ).toBe(true);
+        await login(page, 'facilitator');
+        await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+        await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
+        const panel = page.getByRole('region', { name: 'Assessment of the team response' });
+        const choice = panel.getByLabel('Recommended follow-up');
+        const warning = panel.getByText(
+          'No AI recommendation. Clarify who can authorise containment.',
+        );
+        const id = (option: string) => job.input.followUps!.find((f) => f.option === option)!.id;
+        await expect(choice).toHaveValue(
+          status === 'unclear' ? '' : id(status === 'omitted' ? 'b' : 'a'),
+        );
+        if (status === 'unclear') {
+          await expect(warning).toBeVisible();
+          await panel.getByText('Original AI checks').click();
+          await expect(panel.getByText(authority, { exact: true })).toBeVisible();
+          await page.setViewportSize({ width: 390, height: 900 });
+          await warning.scrollIntoViewIfNeeded();
+          await fits(page);
+          await page.screenshot({ path: testInfo.outputPath('unclear-authority-mobile.png') });
+          await panel
+            .getByLabel('Reason for the assessment decision')
+            .fill('Leave the choice open.');
+          await panel.getByRole('button', { name: 'Accept assessment' }).click();
+          await expect(panel.locator('.badge')).toHaveText('Accepted');
+          await expect(warning).toHaveCount(0);
+          return;
+        }
+        await expect(panel.getByText(/No AI recommendation/)).toHaveCount(0);
+        if (status === 'omitted') {
+          await expect(
+            panel.getByText(/The response does not say who can authorise containment/),
+          ).toBeVisible();
+          return;
+        }
+        const quotes = panel.getByLabel(/Quote supporting the recommendation quote/);
+        await expect(quotes).toHaveCount(2);
+        await panel.getByText('When each follow-up applies').click();
+        for (const item of job.input.followUps!) {
+          await expect(panel.getByText(item.trigger)).toBeVisible();
+        }
+        await choice.scrollIntoViewIfNeeded();
+        await fits(page);
+        await page.screenshot({ path: testInfo.outputPath('supported-containment.png') });
+        await choice.selectOption(id('b'));
+        await expect(quotes).toHaveCount(0);
+        await panel
+          .getByLabel('Reason for the assessment decision')
+          .fill('The local boundary is not explicit.');
+        await panel.getByRole('button', { name: 'Save edited assessment' }).click();
+        await expect(panel.locator('.badge')).toHaveText('Edited and saved');
+        const saved = service.get(actor, runId, job.id).record;
+        expect(saved.branchChecks).toEqual(branchChecks);
+        expect(saved.review?.output?.recommendedFollowUpId).toBe(id('b'));
+        expect(saved.review?.output?.followUpEvidence).toBe('no supporting text');
+        expect(store.exercises.followUpSelections(runId)).toEqual([]);
+      } finally {
+        store.close();
+      }
+    },
+  );
+}
 
 test('a revised response disables the old interpretation review', async ({
   page,

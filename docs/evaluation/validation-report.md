@@ -1,6 +1,6 @@
 # Validation and testing report: ClassHub
 
-**Form B | Technical tabletop platform | 13 December 2026 | Interim results, human review outstanding**
+**Form B | Technical tabletop platform | 13 December 2026, retests through 14 December | Interim results, human review outstanding**
 
 **Decision:** the prototype can demonstrate a controlled exercise on this synthetic case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
 
@@ -108,7 +108,7 @@ The following is a challenge to the archived labels, not a second set of ratings
 | 5. Restoration authority | Present | The response says “Hold normal use.” The Director would decide after checks. The 5A condition does not require actual reopening. |
 | 5. Owner and review time | Partial | The team asks when checks can be reported but sets no time. **No matching question.** Retain the label as model behaviour, not evidence of team failure. |
 
-**Counter-test:** with the first input unchanged, the validator rejected a fabricated quotation and an option belonging to another decision. It accepted switching to the opposite allowed option with the original evidence. This manufactured probe is not an observed recommendation error. It demonstrates why checking allowed options does not settle which option fits.
+**Counter-test:** with the first input unchanged, the validator rejected a fabricated quotation and an option belonging to another decision. It accepted switching to the opposite allowed option with the original evidence. This manufactured probe is not an observed recommendation error. It demonstrates why checking allowed options does not settle which option fits. [Iteration 6B](#iteration-6b-retests) removes direct option selection from the provider for the three current trigger pairs.
 
 **Adverse-case evidence, kept separate.** The [earlier Teralqen trial](interpretation-results.md#label-disagreements) recorded 30/32 development and 15/16 held-out action-label matches against a user-reviewed reference. In P4-H the model confused uncertainty about a target with uncertainty about the team's decision. In the held-out P1-B it treated a request for more information as a complete account of impact. These are reasons to challenge the ClassHub labels, not extra ClassHub observations. The [current branch tests](../../tests/follow-up-recommendation.test.ts) exercise abstention and the distinction between an unreviewed proposal and a reviewed recommendation. They do not test whether a model recognises when it should abstain.
 
@@ -244,3 +244,23 @@ The ambiguous quote was **not a third unsupported conclusion**. Its longer regis
 **Facilitator decision.** The server rechecks the submitted report against the fixed snapshot on acceptance, edit or manual submission. A disputed link can be explicitly retained with the existing review reason; that choice is saved with the reviewed output. It cannot waive a cropped quotation or an asserted result. [Service tests](../../tests/aar.test.ts) challenge other links, duplicate confirmations, altered requests, conflicting source fields and a disposition that was never used for closure. [Browser tests](../../tests/browser/aar.spec.ts) cover the resolution workflow and isolate the reviewed print view from draft text and other application content.
 
 **Limits.** The current checks recognise selected English word boundaries, qualifications and explicit test or recovery claims. The link suggestion requires one linked finding, no distinctive word in common and a phrase matching just one alternative. A paraphrase, separate sentence, multi-link proposal or plausible but weak interpretation can still require human judgement. These are targeted probes constructed after seeing the draft, not a false-positive rate, held-out accuracy estimate or measurement of time saved. The new instructions (`record-only-aar-8`) were tested offline, not regenerated against a live provider. Neither the report, its priorities nor any actions have independent acceptance.
+
+## Iteration 6B retests
+
+**14 December 2026, FB-09/11.** Can a different but justified decision meet the same approved condition? Can the software withhold contradictory advice without treating every unanswered question as a reason to intervene?
+
+**Method.** The [validation command](#10-reproduction) checks the archived input, response, package and proposal before running the [branch audit](../../evaluation/classhub-branch-audit.mjs) on copies. All three original version 2 proposals round-tripped unchanged. For version 5, the test supplies researcher-coded conditions, not fresh model judgements. It retains the original action assessments in the first three cases for comparison, including the historical opportunity limitation at 5. New runs still exclude unasked actions. Four further cases replace the response and its assessments together.
+
+| Input | Decisive evidence or omission | Software result |
+| --- | --- | --- |
+| Archived 2 | Server only, local authority sought and wider action reserved. The broader action was partial. | 2A |
+| Archived 3 | Paper attendance and class lists, but no checker for the list. Checking an individual collection is a different task. | 3B |
+| Archived 5 | Hold normal use pending recovery checks and a Director decision. No proof of reopening required. | 5A |
+| Alternative 2 | Stay connected until the Centre Manager approves local isolation. | 2A |
+| Alternative 3 | Request a current list and delegate the date check to reception. | 3A |
+| Contrary 5 | Reopen without checks or approval. | 5B |
+| Disputed 5 | Checks named, decision-making authority disputed. | No recommendation |
+
+**Controls.** Adding the opposite approved ID to the new provider output was rejected on all three archived cases. No provider-supplied ID is accepted. The server requires one observation per condition, an exact field quote for support, contrary evidence or ambiguity, and no invented quote for an omission. Unclear conditions, an unclear decision or a contradiction between the decision assessment and the conditions leave the recommendation empty while retaining the assessment. An unrelated unclear action does not block advice. Option B is not a penalty. [Service checks](../../tests/follow-up-recommendation.test.ts) distinguish latest rejection, stale inputs and a reviewed abstention. All eight isolated no-AI routes still completed.
+
+**Limits and next evidence.** This proves the mapping for the supplied observations, not that a model will recognise a paraphrase, preserve a negation or spot an omitted checker. A genuine but irrelevant quote or misclassified condition can still mislead. No new live model call, change to the archive or independent review took place. Use the [blind comparison](evaluation-methodology.md#5-independent-comparison-of-advice) before showing reviewers this report. Record acceptable alternatives and abstentions, not just agreement with a single scripted letter. Keep archived version 2 results separate from any future version 5 run on unseen responses.

@@ -25,6 +25,7 @@ import {
 import { Store } from './storage.js';
 import { AppError } from './errors.js';
 import { checkRunBinding } from './exercise-validation.js';
+import { interpretationStale } from './interpretation-source.js';
 import { fingerprint } from './integrity.js';
 import {
   expectedActionMatches,
@@ -150,32 +151,35 @@ export class ExerciseService {
     return { outstanding, next: undefined, choice: null, exhausted: true };
   }
 
-  // Only an interpretation the facilitator has reviewed counts, and only for the closed
-  // inject's current response under this exact package. An unreviewed AI proposal is ignored.
+  // Select the latest review before checking its result. A rejection or stale assessment
+  // must not bring an earlier recommendation back to life.
   private recommendation(
     context: ReturnType<ExerciseService['context']>,
     parentReleaseId: string,
   ): NonNullable<Review['followUpChoice']>['recommendation'] {
-    const responseId = this.store.outcomes.responses(parentReleaseId).at(-1)?.id;
     const reviewed = this.store.interpretations
       .list(context.run.id)
       .filter(
         (record) =>
           record.purpose === 'run' &&
+          record.ownerId === context.member.actorId &&
           record.releaseId === parentReleaseId &&
-          record.responseId === responseId &&
-          record.packageHash === context.hash &&
-          !!record.review?.output,
+          !!record.review,
       )
       .sort((a, b) => a.review!.recordedAt.localeCompare(b.review!.recordedAt))
       .at(-1);
-    return reviewed?.input.followUps
-      ? {
-          interpretationId: reviewed.id,
-          interpretationRevision: reviewed.revision,
-          recommendedInjectId: reviewed.review!.output!.recommendedFollowUpId,
-        }
-      : null;
+    if (
+      !reviewed?.input.followUps ||
+      !reviewed.review?.output ||
+      reviewed.review.decision === 'reject' ||
+      interpretationStale(this.store, this, reviewed)
+    )
+      return null;
+    return {
+      interpretationId: reviewed.id,
+      interpretationRevision: reviewed.revision,
+      recommendedInjectId: reviewed.review.output.recommendedFollowUpId,
+    };
   }
 
   // The approved plan holds the question keys. Never infer them from free text in an

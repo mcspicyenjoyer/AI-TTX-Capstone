@@ -10,7 +10,7 @@ import { buildApp } from '../src/server/app.js';
 import { Store } from '../src/server/storage.js';
 import { InterpretationService } from '../src/server/interpretation-service.js';
 import { readPackage } from '../src/server/exercise-validation.js';
-import { contentHash } from '../src/server/integrity.js';
+import { contentHash, fingerprint } from '../src/server/integrity.js';
 import { AppError } from '../src/server/errors.js';
 import {
   followUpPromptVersion,
@@ -326,6 +326,43 @@ test('a choice records the reviewed recommendation; an unreviewed proposal does 
   assert.equal('recommendation' in choose(optionB()), false);
   assert.equal(exercise().followUpSelections.length, 4);
   assert.equal(exercise().nextInject!.id, optionB());
+});
+
+test('rejecting a new assessment does not reinstate older advice or change earlier choices', () => {
+  const first = attempt((input) => output(input, { recommendedFollowUpId: optionA() }));
+  review(first.job.id, 'accept');
+  closeParent();
+  const second = attempt((input) => output(input, { recommendedFollowUpId: optionB() }));
+  const original = choose(optionA());
+  assert.equal(original.recommendation?.interpretationId, first.job.id);
+  review(second.job.id, 'reject');
+  assert.equal(exercise().followUpChoice!.recommendation, null);
+  assert.equal('recommendation' in choose(optionB()), false);
+  assert.deepEqual(exercise().followUpSelections[0], original);
+  assert.equal(exercise().nextInject!.id, optionB());
+});
+
+test('a matching response ID alone cannot revive a stale source or mismatched questions', () => {
+  const first = attempt((input) => output(input, { recommendedFollowUpId: optionA() }));
+  review(first.job.id, 'accept');
+  const second = attempt((input) => output(input, { recommendedFollowUpId: optionB() }));
+  const { record } = review(second.job.id, 'accept');
+  closeParent();
+  assert.equal(exercise().followUpChoice!.recommendation?.recommendedInjectId, optionB());
+
+  // Simulate stored reviews from a different question set, preserving the run, package,
+  // release and response identifiers. Both review surfaces must exclude the same advice.
+  const input = { ...record.input, evaluationCriteria: ['An earlier assessment criterion.'] };
+  const variants = [
+    { sourceHash: fingerprint('earlier source') },
+    { input, inputHash: fingerprint(input) },
+  ];
+  for (const [index, variant] of variants.entries()) {
+    store.interpretations.save({ ...record, ...variant, revision: record.revision + index + 1 });
+    assert.equal(service.get(context.actor, context.runId, record.id).stale, true);
+    assert.equal(exercise().followUpChoice!.recommendation, null);
+  }
+  assert.equal('recommendation' in choose(optionB()), false);
 });
 
 test('a manual interpretation of an inject with follow-ups may recommend, and must state its choice', () => {

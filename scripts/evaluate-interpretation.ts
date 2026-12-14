@@ -41,7 +41,10 @@ const manifest = read('evaluation/interpretation-manifest.json') as {
 };
 const recipeFiles = [
   'src/contracts/interpretation.ts',
+  'src/contracts/generation.ts',
+  'src/server/branch-assessment.ts',
   'src/server/interpretation-content.ts',
+  'src/server/interpretation-source.ts',
   'src/server/interpretation-validation.ts',
   'src/server/interpretation-service.ts',
   'src/server/subscription-worker.ts',

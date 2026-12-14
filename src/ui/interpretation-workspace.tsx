@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil, Plus, RefreshCw, Save, Sparkles, Trash2, X } from 'lucide-react';
 import type { Static } from '@sinclair/typebox';
 import type { Review } from '../contracts/exercise.js';
+import { followUpTriggers } from '../contracts/generation.js';
 import {
   InterpretationListSchema,
   InterpretationViewSchema,
   type InterpretationView,
   type InterpretationOutput,
   type ActionAssessment,
+  type BranchCheck,
 } from '../contracts/interpretation.js';
 import { ApiError, request } from './api.js';
 import { UnassessedActions } from './exercise-blocks.js';
@@ -185,6 +187,75 @@ function EvidenceEditor({
   );
 }
 
+const branchQuestions = {
+  scope: 'what to isolate or leave connected',
+  authority: 'who can authorise containment',
+  service: 'which service will continue',
+  records: 'which records or tools it needs',
+  checker: 'who will check the records or tools',
+  checks: 'whether restart depends on recovery checks',
+  approval: 'who can approve a restart',
+};
+
+// Keep the selector legible on a phone. The full frozen wording is available below it.
+const branchLabels = new Map([
+  [followUpTriggers['containment-approval-sought'], 'Scope and authority clear'],
+  [followUpTriggers['containment-approval-missing'], 'Scope or authority open'],
+  [followUpTriggers['working-set-agreed'], 'Minimum service defined'],
+  [followUpTriggers['working-set-open'], 'Minimum service incomplete'],
+  [followUpTriggers['restart-on-evidence'], 'Checks and approval required'],
+  [followUpTriggers['restart-pressed'], 'Restart conditions incomplete'],
+]);
+
+function BranchEvidence({ view, unchanged }: { view: InterpretationView; unchanged: boolean }) {
+  const { branchChecks, proposal, review } = view.record;
+  if (!branchChecks || !proposal) return null;
+  const current = unchanged && !review && !view.stale;
+  const questions = (status: BranchCheck['status']) =>
+    new Intl.ListFormat('en-GB').format(
+      branchChecks
+        .filter((item) => item.status === status)
+        .map((item) => branchQuestions[item.key]),
+    );
+  const unclear = questions('unclear');
+  const omitted = questions('omitted');
+  const contrary = questions('contrary');
+  const reason = contrary
+    ? 'The response contradicts the requirement about ' + contrary + '.'
+    : omitted
+      ? 'The response does not say ' + omitted + '.'
+      : 'The response addresses ' + questions('supported') + '.';
+  return (
+    <>
+      {current && !proposal.recommendedFollowUpId && (
+        <p className="run-notice" role="status">
+          {unclear
+            ? 'No AI recommendation. Clarify ' + unclear + '.'
+            : 'No AI recommendation. The assessment does not establish one clear decision.'}
+        </p>
+      )}
+      <details>
+        <summary>
+          {current && proposal.recommendedFollowUpId
+            ? 'AI assessment: ' + reason
+            : 'Original AI checks'}
+        </summary>
+        {branchChecks.map(({ key, status, evidence }) => (
+          <p key={key}>
+            <strong>{optionLabel(status)}:</strong> {branchQuestions[key]}
+            {evidence && (
+              <>
+                <br />
+                <q>{evidence.quote}</q>
+              </>
+            )}
+          </p>
+        ))}
+      </details>
+    </>
+  );
+}
+
 function AssessmentReview({
   view,
   disabled,
@@ -312,23 +383,32 @@ function AssessmentReview({
                 setOutput({
                   ...output,
                   recommendedFollowUpId: event.target.value || null,
-                  ...(event.target.value ? {} : { followUpEvidence: 'no supporting text' }),
+                  followUpEvidence: 'no supporting text',
                 })
               }
             >
-              <option value="">Neither: the response does not show which applies</option>
+              <option value="">No recommendation</option>
               {record.input.followUps.map((item) => (
                 <option key={item.id} value={item.id}>
-                  Follow-up {item.option.toUpperCase()}: {item.trigger}
+                  {item.option.toUpperCase()}: {branchLabels.get(item.trigger) ?? item.trigger}
                 </option>
               ))}
             </select>
           </label>
+          <BranchEvidence view={view} unchanged={matchesProposal} />
+          <details>
+            <summary>When each follow-up applies</summary>
+            {record.input.followUps.map((item) => (
+              <p key={item.id}>
+                <strong>{item.option.toUpperCase()}:</strong> {item.trigger}
+              </p>
+            ))}
+          </details>
           {output.recommendedFollowUpId && (
             <EvidenceEditor
               label="Quote supporting the recommendation"
               value={output.followUpEvidence ?? 'no supporting text'}
-              maximum={2}
+              maximum={record.branchChecks ? 3 : 2}
               length={500}
               onChange={(followUpEvidence) => setOutput({ ...output, followUpEvidence })}
             />

@@ -14,6 +14,7 @@ import {
 import { contentHash, fingerprint } from '../src/server/integrity.js';
 import { validateInterpretation } from '../src/server/interpretation-content.js';
 import { openArchive } from './classhub-archive.mjs';
+import { checkBranchAdvice } from './classhub-branch-audit.mjs';
 import { checkRoutes } from './classhub-routes.mjs';
 
 const db = openArchive(argv[2]);
@@ -282,6 +283,7 @@ function checkAdvice(pkg, { releases, selections, answers }) {
     waits,
     probes: 'wrong parent and fabricated quote rejected; opposite in-pair option accepted',
   });
+  checkBranchAdvice(jobs);
 }
 
 function audit() {

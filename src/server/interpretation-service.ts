@@ -5,18 +5,19 @@ import {
   InterpretationResultSchema,
   type InterpretationRecord,
   type InterpretationView,
-  type InterpretationInput,
   type InterpretationResponse,
   type RequestInterpretation,
   type ReviewInterpretation,
 } from '../contracts/interpretation.js';
 import type { Store } from './storage.js';
 import { ExerciseService } from './exercise-service.js';
+import { interpretationSource, interpretationStale } from './interpretation-source.js';
 import { AppError } from './errors.js';
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import {
   interpretationPromptVersionFor,
+  interpretProviderOutput,
   validateInterpretation,
 } from './interpretation-content.js';
 
@@ -37,78 +38,8 @@ export class InterpretationService {
   ) {
     this.exercises = new ExerciseService(store);
   }
-  private source(actor: Actor, runId: string, releaseId: string) {
-    const context = this.exercises.context(actor, 'technical', runId, true);
-    if (context.definition.kind !== 'generated-five-inject')
-      conflict('Interpretation requires a frozen generated package.');
-    const release = this.store.exercises.releases(runId).find((item) => item.id === releaseId);
-    const response = this.store.outcomes.responses(releaseId).at(-1);
-    const inject = context.definition.injects.find((item) => item.id === release?.injectId);
-    if (!release || !response || !inject?.expectedActions || !inject.evaluationCriteria)
-      conflict('A released position and recorded team response are required.');
-    const releasedRoleBodies: InterpretationInput['releasedRoleBodies'] = [];
-    for (const delivery of release.deliveries ?? []) {
-      const member = context.members.find((item) => item.actorId === delivery.actorId);
-      if (!member?.roleId || !release.recipientIds.includes(delivery.actorId))
-        conflict('Released role evidence is inconsistent.');
-      if (inject.roleBodies?.find((body) => body.roleId === member.roleId)?.body !== delivery.body)
-        conflict('The delivered questions differ from the approved update.');
-      const previous = releasedRoleBodies.find((item) => item.roleId === member.roleId);
-      if (previous && previous.body !== delivery.body) conflict('Released role bodies disagree.');
-      if (!previous) releasedRoleBodies.push({ roleId: member.roleId, body: delivery.body });
-    }
-    const eligible = this.exercises
-      .assessment(context, inject)
-      .filter(({ roleIds }) =>
-        releasedRoleBodies.some(({ roleId }) => roleIds.some((id) => id === roleId)),
-      );
-    if (!eligible.length)
-      conflict(
-        'No assessment questions reached these recipients. Record the discussion without an assessment.',
-      );
-    const followUps = context.definition.injects.flatMap((item) =>
-      item.followUpOf?.injectId === inject.id
-        ? [{ id: item.id, option: item.followUpOf.option, trigger: item.followUpOf.trigger }]
-        : [],
-    );
-    const input = readStored(InterpretationInputSchema, {
-      releasedRoleBodies,
-      expectedActions: eligible.map(({ key, action }) => ({ key, text: action })),
-      evaluationCriteria: inject.evaluationCriteria.filter((_, index) =>
-        eligible.some(({ criterionIndex }) => criterionIndex === index),
-      ),
-      response: {
-        actions: response.actions,
-        rationale: response.rationale,
-        informationRequests: response.informationRequests,
-      },
-      // Do not infer a negative branch from silence on an undelivered decision.
-      ...(followUps.length && eligible.some((item) => item.decision) ? { followUps } : {}),
-    });
-    return {
-      context,
-      response,
-      input,
-      sourceHash: fingerprint({
-        release,
-        response,
-        input,
-        packageHash: context.hash,
-        assignmentHash: context.assignmentHash,
-      }),
-    };
-  }
   private stale(record: InterpretationRecord): boolean {
-    try {
-      const source = this.source(this.store.actor(record.ownerId)!, record.runId, record.releaseId);
-      return (
-        source.response.id !== record.responseId ||
-        source.sourceHash !== record.sourceHash ||
-        source.context.hash !== record.packageHash
-      );
-    } catch {
-      return true;
-    }
+    return interpretationStale(this.store, this.exercises, record);
   }
   get(actor: Actor, runId: string, id: string): InterpretationView {
     this.exercises.context(actor, 'technical', runId, true);
@@ -140,7 +71,13 @@ export class InterpretationService {
     evaluation?: Evaluation,
   ): InterpretationView {
     return this.store.transaction(() => {
-      const source = this.source(actor, runId, input.releaseId);
+      const source = interpretationSource(
+        this.store,
+        this.exercises,
+        actor,
+        runId,
+        input.releaseId,
+      );
       const requestHash = fingerprint({
         operation: 'interpretation-request',
         actorId: actor.id,
@@ -267,11 +204,11 @@ export class InterpretationService {
       try {
         if (input.failed || this.stale(record))
           throw new Error('Provider failure or stale response');
-        const proposal = validateInterpretation(input.output, record.input);
+        const result = interpretProviderOutput(input.output, record.input, record.promptVersion);
         this.store.interpretations.save({
           ...record,
           ...usage,
-          proposal,
+          ...result,
           status: 'ready',
           revision: record.revision + 1,
           updatedAt: new Date().toISOString(),

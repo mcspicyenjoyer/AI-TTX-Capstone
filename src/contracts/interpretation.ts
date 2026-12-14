@@ -40,19 +40,19 @@ const actionAssessments = <T extends string>(keys: readonly T[]) =>
 export const ActionAssessmentsSchema = actionAssessments(actionKinds);
 export const ResponseEvidenceSchema = ActionAssessmentSchema.properties.evidence;
 export const EvaluationCaseIdSchema = Type.String({ pattern: '^[A-Za-z0-9][A-Za-z0-9-]{0,63}$' });
-const summaryEvidence = Type.Union([
-  Type.Array(
-    Type.Object(
-      {
-        ...ResponseQuoteSchema.properties,
-        quote: Type.String({ minLength: 1, maxLength: 500, pattern: '\\S' }),
-      },
-      strict,
-    ),
-    { minItems: 1, maxItems: 2, uniqueItems: true },
-  ),
-  Type.Literal('no supporting text'),
-]);
+const shortQuote = Type.Object(
+  {
+    ...ResponseQuoteSchema.properties,
+    quote: Type.String({ minLength: 1, maxLength: 500, pattern: '\\S' }),
+  },
+  strict,
+);
+const shortEvidence = (maxItems: number) =>
+  Type.Union([
+    Type.Array(shortQuote, { minItems: 1, maxItems, uniqueItems: true }),
+    Type.Literal('no supporting text'),
+  ]);
+const summaryEvidence = shortEvidence(2);
 const assessmentFor = <T extends string>(keys: readonly T[]) => ({
   actions: actionAssessments(keys),
   summary: Type.Object({ decision: summaryEvidence, rationale: summaryEvidence }, strict),
@@ -96,12 +96,36 @@ export const InterpretationFollowUpOutputSchema = followUpOutput(legacyActionKin
 // expected actions are not all among the original twelve.
 export const InterpretationFamilyPlainOutputSchema = plainOutput(actionKinds);
 export const InterpretationFamilyFollowUpOutputSchema = followUpOutput(actionKinds);
+// Only the provider supplies these observations. The service derives the option;
+// facilitator edits never replace the original observations.
+const branchCheck = Type.Object(
+  {
+    key: choice([
+      'scope',
+      'authority',
+      'service',
+      'records',
+      'checker',
+      'checks',
+      'approval',
+    ] as const),
+    status: choice(['supported', 'omitted', 'contrary', 'unclear'] as const),
+    evidence: Type.Union([shortQuote, Type.Null()]),
+  },
+  strict,
+);
+export type BranchCheck = Static<typeof branchCheck>;
+const branchChecks = Type.Array(branchCheck, { minItems: 2, maxItems: 3 });
+export const InterpretationConditionsSchema = Type.Object(
+  { ...assessmentFor(actionKinds), branchChecks },
+  strict,
+);
 // The stored form covers both; earlier records have no follow-up evidence.
 export const InterpretationOutputSchema = Type.Object(
   {
     ...assessmentFor(actionKinds),
     recommendedFollowUpId: Type.Union([IdSchema, Type.Null()]),
-    followUpEvidence: Type.Optional(summaryEvidence),
+    followUpEvidence: Type.Optional(shortEvidence(3)),
   },
   strict,
 );
@@ -172,6 +196,7 @@ export const InterpretationRecordSchema = Type.Object(
     inputTokens: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
     outputTokens: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
     proposal: nullableOutput,
+    branchChecks: Type.Optional(branchChecks),
     review: Type.Union([
       Type.Object(
         {
