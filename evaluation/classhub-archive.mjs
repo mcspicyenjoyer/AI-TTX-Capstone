@@ -25,6 +25,14 @@ export function openIntegratedArchive(directory) {
   );
 }
 
+export function openGenerationRetest(directory) {
+  return closedArchive(
+    directory,
+    '5e8ad3142b05c8021140e79a2382139cda86f607c08f237c7a87348c4bfc2f72',
+    'iteration 8 generation',
+  );
+}
+
 function closedArchive(directory, expected, label) {
   assert(/^[a-f0-9]{64}$/.test(expected), 'Archive hash not pinned.');
   assert(

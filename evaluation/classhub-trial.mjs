@@ -2,8 +2,8 @@
 /* global Buffer, console, process, URL */
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { prepareDataDirectory } from '../src/server/config.js';
 import { Store } from '../src/server/storage.js';
 import { IntakeService } from '../src/server/intake-service.js';
@@ -21,6 +21,8 @@ import {
 } from '../src/server/codex-extraction.js';
 import { resolveExtraction } from '../src/server/extraction-prompt.js';
 import { GenerationService, packagePlayers } from '../src/server/generation-service.js';
+import { GenerationStore } from '../src/server/generation-store.js';
+import { contentHash } from '../src/server/integrity.js';
 import { generationProviderSchema, generationSchemaVersion } from '../src/contracts/generation.js';
 import { generationPrompt, validateGeneratedPlan } from '../src/server/generation-content.js';
 import { ArtefactImageService } from '../src/server/artefact-image-service.js';
@@ -37,9 +39,19 @@ import { AarService } from '../src/server/aar-service.js';
 import { aarPrompt, validateAar } from '../src/server/aar-content.js';
 import { AarOutputSchema } from '../src/contracts/aar.js';
 import { decisions } from './classhub-seven.mjs';
+import { openIntegratedArchive } from './classhub-archive.mjs';
 
 const [mode, externalRoot] = process.argv.slice(2);
 if (!externalRoot) throw Error('Provide the phase and an absolute external rehearsal directory.');
+const retest = mode === 'retest-package-live';
+if (retest) {
+  assert.equal(process.argv.length, 5);
+  assert(isAbsolute(externalRoot) && isAbsolute(process.argv[4]));
+  assert.equal(realpathSync(dirname(externalRoot)), realpathSync(dirname(process.argv[4])));
+  assert(!existsSync(externalRoot), 'Use a new sibling of the closed archive.');
+  prepareDataDirectory(dirname(externalRoot));
+  mkdirSync(externalRoot, { mode: 0o700 });
+}
 const root = prepareDataDirectory(externalRoot);
 const integrated = process.argv.includes('--integrated');
 const exerciseAim =
@@ -427,8 +439,47 @@ function reviewSources() {
     );
 }
 const gen = () => new GenerationService(store, get('target'), true);
+
+// Import only the previously confirmed synthetic profile, never the old plan or play history.
+// The local confirmation is a replay of the pinned fixture, not a new human judgement.
+function stageRetest(archive) {
+  const db = openIntegratedArchive(archive);
+  try {
+    const drafts = new GenerationStore(db).list();
+    const { target, ownerId } = drafts.find((d) => d.status === 'failed');
+    assert.equal(ownerId, actor.id);
+    assert.deepEqual(drafts.find((d) => d.status === 'frozen').target, target);
+    const row = db
+      .prepare(
+        'SELECT p.payload FROM profile_revisions p JOIN confirmations c ON c.profile_id=p.profile_id AND c.revision_id=p.revision_id AND c.content_hash=p.content_hash WHERE p.content_hash=? AND c.actor_id=?',
+      )
+      .get(target.profileHash, ownerId);
+    assert.equal(contentHash(row.payload), target.profileHash);
+    const profile = JSON.parse(row.payload);
+    assert(profile.synthetic && profile.exerciseAim === exerciseAim);
+    store.transaction(() => {
+      store.addActor(actor, actor.id, 'not-a-login');
+      store.publishIntakeProfile(profile, actor);
+    });
+    save('target', target);
+    save('retest', { source: 'iteration-7-confirmed-profile', schema: generationSchemaVersion });
+    assert.equal(
+      contentHash(JSON.stringify(gen().requireTarget(actor, target))),
+      target.profileHash,
+    );
+    console.log(
+      'Replayed confirmed synthetic profile:',
+      target.profileHash,
+      generationSchemaVersion,
+    );
+  } finally {
+    db.close();
+  }
+}
+
 async function generate() {
-  if (integrated) assert.equal(store.generation.list().length, 0, 'Only one generation attempt.');
+  if (integrated || retest)
+    assert.equal(store.generation.list().length, 0, 'Only one generation attempt.');
   const svc = gen(),
     target = get('target'),
     familyId = 'suspected-ransomware-file-unavailability';
@@ -1010,7 +1061,8 @@ function verifyLocal() {
   );
 }
 try {
-  if (mode !== 'extract-live')
+  if (retest) stageRetest(process.argv[4]);
+  else if (mode !== 'extract-live')
     assert.equal(
       get('intake').exerciseAim,
       integrated ? exerciseAim : undefined,
@@ -1019,7 +1071,7 @@ try {
   if (integrated && mode === 'image-live') throw new Error('No image job in this rehearsal.');
   if (mode === 'extract-live') await extract();
   else if (mode === 'review-sources') reviewSources();
-  else if (mode === 'generate-live') await generate();
+  else if (mode === 'generate-live' || retest) await generate();
   else if (mode === 'replay-correction') replayCorrection();
   else if (mode === 'image-live') await imageTrial();
   else if (mode === 'freeze-reviewed') freezeReviewed();

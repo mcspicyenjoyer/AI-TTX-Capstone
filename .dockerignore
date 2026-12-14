@@ -16,11 +16,9 @@
 !tests/**
 !scripts/
 !scripts/**
-!evaluation/
 !evaluation/interpretation-manifest.json
 !evaluation/interpretation-development.json
 !evaluation/interpretation-holdout.json
 !evaluation/interpretation-freeze.json
-!docs/
-!docs/evaluation/
 !docs/evaluation/interpretation-label-review.md
+!docs/organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf

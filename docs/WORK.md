@@ -1,5 +1,9 @@
 # Work and handover
 
+**14 December 2026: Form B evidence and handover, iteration 8 (FB-07/11/12).** Verified the published 6B and 7 checkpoint at `ae8f900`. The [current assessment map](form-b-alignment.md) links all objectives, outputs and scope boundaries to the [operator and review pack](handover/README.md), [offline case walkthrough](handover/classhub.html), [speaker script](handover/demonstration.md) and [report draft](handover/report-draft.md). The [post-blind exporter](../evaluation/classhub-review-copy.mjs) checks the closed case and separates the 33 role views from the first-judgement sheets. Do not show outcomes before those judgements are returned.
+
+[Separate live check](evaluation/validation-report.md#iteration-8-generation-retest): one fresh subscription generation using the same confirmed ClassHub profile reached review without correction. All eleven entries are pending. The earlier rejected proposal and intervened rehearsal remain the demonstration evidence. No new exercise, AAR or independent judgement. [Handover checks](evaluation/validation-report.md#iteration-8-handover-checks) cover a clean install, 362 automated tests, all 49 browser cases, Docker build contents and startup with AI disabled. The narrower build includes only the required test documents and evaluation inputs.
+
 **14 December 2026: integrated ClassHub rehearsal, iteration 7 (FB-03 to FB-11).** [Fresh evidence](evaluation/validation-report.md#iteration-7-integrated-rehearsal) from six subscription requests, not a first-pass success. Extraction saved 38 statements. One prohibited family note blocked the package. The failed attempt remains separate from the offline correction, which passed the regular checks and review. New generation requests use `family-notes-1` in the worker. The archived failure and corrected proposal were checked against it offline, without another request. Restart the worker after active work finishes to use the change.
 
 Live interpretation identified a bounded hold, accepted a delegated check and abstained on a disagreement. The revised response excluded stale advice. Eight releases, five response rounds, three acknowledgements and a [draft AAR](evaluation/classhub-aar-7.md) were verified against the closed synthetic archive. No human sign-off, action assignments or measured time savings. Issue only the isolated decision sheets before any contextual review.
@@ -306,11 +310,9 @@ Read this file for current status and the next bounded task. Dated handovers thr
 
 ## Next milestones
 
-| Remaining work | Finish without an independent reviewer | Leave for independent review |
-| --- | --- | --- |
-| Input sufficiency and traceability | Fix the two source editions. For every objective record the minimum fact, page, acceptable unknown and stop condition. Include the extraction failure and what manual correction cost; do not count the workbook as a success. | Blind comparison of source interpretations and which gaps actually limit usefulness. |
-| Exercise and scoring | Freeze the 11-entry matrix (role, evidence/assumption, question, criterion, alternative trigger). Attach the tested eight-release route, the unplayed alternatives and an AI-unavailable fallback. Use the existing [worksheet](evaluation/merlion-review-worksheet.md) to rate the authored output separately from team decisions. | Independent ratings of realism, branch agreement and usefulness; keep reviewer, signature and score blank. |
-| AAR and submission | Check every finding against the fixed discussion record, separate missing evidence from inadequate actions, and keep recommendations unassigned until an owner accepts them. Index each Form B deliverable to an artefact, version and check. Finish handover, capstone report, slides and timed two-PDF demo. | External prioritisation, SME feedback and assessor acceptance; request a later review or a supervisor-agreed alternative if timing prevents it. |
+1. Candidate: collect the three isolated iteration 7 decisions first. Then coordinate the six review subjects and intended-user tasks in the [human return](evaluation/human-review-return.md). Keep private returns outside the repository.
+2. With permission, analyse coded results and disagreements, revise affected outputs and retest. Review AAR proposals without assigning commitments for others. Do not infer labour savings.
+3. Candidate: rehearse the [demonstration](handover/demonstration.md), confirm the recipient can use the [handover](handover/operator-guide.md), and finish the report and presentation in the school's required format. Record missing evidence honestly.
 
 ### Historical milestones
 

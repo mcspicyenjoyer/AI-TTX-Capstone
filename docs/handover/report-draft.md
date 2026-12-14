@@ -1,0 +1,55 @@
+# AI-assisted technical tabletop exercises for SMEs
+
+**Capstone working draft | 14 December 2026 | Synthetic evidence only.** This text covers the technical contribution. It is not an approved submission, an exercise after-action report or a finding of compliance. It reveals the branch outcomes.
+
+## Abstract
+
+Can a small organisation turn its own incident response plan into a discussion exercise without giving a model the authority to judge its readiness or deliver the next event? The prototype links source review, controlled scenario generation, role-specific delivery, response interpretation and an evidence-linked draft report. A scripted rehearsal for a fictional education centre completed eight releases from eleven prepared entries. The first live package failed validation. An operator corrected a copy offline and put it through the regular review path. Two initial decisions received recommendations; a disagreement on the third required clarification and a manual choice. The record preserved the revision and excluded the obsolete interpretation. The case demonstrates control of one assisted workflow, not first-pass reliability, independent agreement or reduced preparation effort.
+
+## Problem and contribution
+
+For an organiser who also covers IT and security, the work starts before the meeting. They must find the relevant plan passages, translate them into credible pressures for different functions, decide what would count as a good response and justify any conclusions afterwards. The design aims to reduce duplicate work without transferring unchecked assumptions to the exercise.
+
+A generic pack provides prompts. A chat tool can draft alternatives, and a spreadsheet can record decisions. The contribution examined here is the connection between them: which source justified an exercise premise, which role actually received the question, who released a follow-up and which revision supports a finding. The prototype trades some convenience for inspectable decisions. It still requires an operator, preparation review and facilitator judgement. The comparison is a design rationale, not a measured advantage over those alternatives.
+
+## Design and implementation
+
+The [Form B requirements](../form-b-alignment.md) bound the proof to one technical discussion. In the project's [methodology synthesis](../evaluation/exercise-methods-evidence.md), NIST SP 800-84 informs planning, facilitation and review; ENISA's exercise methodology connects objectives, events and indicators. The project adapts these into an [observation guide](../evaluation/tabletop-evaluation-guide.md) and [report template](../evaluation/aar-template.md). The [Cyber Trust mapping](../cyber-trust.md#incident-response) focuses on practising responsibilities and reviewing improvements. Participation, plan adequacy and implementation of an improvement require different evidence. The SME retains its assessment.
+
+A browser client uses a local application server and SQLite record. Optional workers receive bounded jobs. Imported material is source data, not instructions. The organiser states the aim, reviews cited candidates and confirms a revision. A diagram is useful for locating a system, but text order cannot establish connectivity or authority. An organiser can instead supply guided context for a limited practice case; this cannot validate an undisclosed plan. The operator must bind generation to the correct confirmed revision.
+
+The threat library checks eligibility against the profile. For ClassHub, loss of access to a shared server puts attendance and collection decisions under pressure. The scenario does not establish how a real attacker entered. The generator proposes content within a reviewed family. The facilitator checks objectives, evidence, recipient messages, expected actions, criteria and options before locking. During play, selecting a branch is separate from approving a release and sending it to the correct recipients. The application maps interpretation evidence to reviewed conditions. It can withhold advice, and the facilitator can continue without it. A fixed record anchors the draft after-action report (AAR). See the [source and instruction inventory](README.md#what-is-being-handed-over).
+
+## Evaluation design
+
+The [evaluation protocol](../evaluation/evaluation-methodology.md) separates product controls from team decisions. This report uses three kinds of evidence:
+
+1. **Software tests.** Parser limits, confirmation, content checks, recipient-specific assessment, release authority, manual continuation and record integrity. Browser tests use disposable data. They are not user observations.
+2. **Controlled cases.** The 9 December case supplies historical defects and a separate exercise of all eight manual routes. The [14 December case](../evaluation/validation-report.md#iteration-7-integrated-rehearsal) uses the same two PDFs, a new profile, deliberately contrasting scripted answers, simulated facilitator reviews and six live requests. It is neither a random sample nor a held-out effectiveness trial.
+3. **Human evidence, pending.** Collect private first judgements before disclosing recommendations. Then ask for source, scenario, branch, report and final review alongside the profile design review. Observe an intended organiser actually completing tasks. The evaluation unit for advice is a decision at a specified revision, not every quotation, role or model label.
+
+The known-answer material itself required correction: for uncertain collection, informing the Centre Manager mattered as well as supervision and parent contact. The [revised source key](../evaluation/classhub-decision-reference-v2.md) remains subject to independent checking. No model reviewed its own output as a substitute for that comparison.
+
+## Findings
+
+**Traceability did not guarantee relevance.** The new extraction produced 38 pending statements. The targeted rules raised no issue, but internal support had been linked to the business service rather than the server instance required by the scenario. Reviewing the p.3 register corrected the scope without inferring responsibility for other equipment. The operator retained nine statements, edited seven and added two. Twenty-two others were outside the exercise, not necessarily erroneous. The confirmed set retained two unknowns: next class time and latest restore-test outcome. These dispositions cannot be converted into a precision score.
+
+**A rejected draft was a useful failure.** A supplier-only note appeared in an internally supported case. The server refused the single live proposal. An operator removed the note on an offline copy and submitted it to normal validation. Two further notes were dropped during review. The tightened provider schema subsequently rejected the original and allowed the corrected copy offline. The product did not repair itself. In a [separate live retest](../evaluation/validation-report.md#iteration-8-generation-retest) with the same confirmed profile, one new proposal reached review at the first attempt. All eleven entries remain pending. This demonstrates a possible successful path, not a reliability estimate or proof of causation.
+
+**Opportunity to answer mattered.** Five main updates and two alternatives at each of three decisions gave eleven prepared entries. The three functions had 33 prepared views and 24 delivered messages across eight releases. Five rounds produced six answer records because one changed. The three selected follow-ups were informational. All 15 intended action keys in this package matched a question and criterion. This is a structural check, not proof that each question was understandable. The historical package had a different set of 16 actions, one not asked. The fractions should not be treated as a matched improvement estimate.
+
+**The useful distinction was between a proposed check and a completed check.** At update 2 a bounded hold respected decision authority. At update 3 the team requested the latest list and delegated verification. That satisfied the decision condition without claiming the list was current. At update 5 the speakers disagreed about authority. No recommendation was offered. The team clarified it would hold normal use pending checks and a Director decision. The facilitator selected the follow-up manually. Neither the abstention nor that later choice is a third successful prediction.
+
+**The record constrained reporting.** The [integrity check](../../evaluation/classhub-integrated-audit.mjs) compared approvals, assignments, delivered text, closures, current and superseded answers and report references. Both answer versions remained, but the earlier interpretation was excluded. The [unapproved report](../evaluation/classhub-aar-7.md) contains nine findings, eleven citations and four proposals. A practical candidate for review is a handover using changed collection permissions. In contrast, a missing scenario time may call for an exercise edit rather than a corrective action against the SME. None of the proposals is an assigned commitment.
+
+## Limitations and next work
+
+One fictional case cannot establish cross-sector transfer. The intervention, prior familiarity with the sources, scripted contrasts and lack of independent participants limit inference. A simulated acceptance is not a human rating. The two sources did not demonstrate restoration, and no-file intake was checked separately. The app requires setup and review effort; a reduction in total organiser time has not been measured.
+
+The priority is to collect the [independent returns](../evaluation/human-review-return.md), report disagreements and revise or retain each disputed outcome with reasons. Observe where the intended user needs help. If testing the burden hypothesis, compare equivalent outputs against the organiser's normal method, recording setup, active review, operator effort, waiting and failed attempts separately. Testing the same controls on unfamiliar inputs would address transfer beyond this case. The later successful proposal does not change what happened in the rehearsal.
+
+**Conclusion.** The prototype carried a source-specific discussion through controlled releases to a reviewable report after an intervention. Its strongest evidenced contribution is preserving what was proposed, who decided and what remained unknown. Whether that is useful enough to justify the work for an SME is still an empirical question.
+
+## Before submission
+
+Candidate: add the actual review dates, experience and independence of reviewers, first choices with denominators and disagreements, resulting changes and retests, observed usefulness and permissions. Include limitations even when no return is available. Apply the institution's required format, authorship and assistance disclosures, references and submission checks. Use the [source appendix](../evaluation/exercise-methods-evidence.md) for editions and page locators and the [validation report](../evaluation/validation-report.md) for results. Remove this editorial note only in the assessed copy.

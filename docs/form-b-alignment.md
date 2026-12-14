@@ -1,14 +1,12 @@
 # Form B alignment
 
-Reconciled on 5 October 2026 with the laptop's 29 September source review and the implementation branch. Dates/timeline are audit metadata, not delivery authority. Form B is the assessment authority at the user's explicit direction. [PROJECT](PROJECT.md) owns the requirements, [architecture](architecture.md) the design, [DECISIONS](DECISIONS.md#adr-021---form-b-first-with-a-parallel-operational-skeleton) the reconciliation, [QUALITY](QUALITY.md) the acceptance evidence and [WORK](WORK.md) execution status. This matrix records coverage; it is not evidence that the planned capabilities exist.
+**Iteration 8 | 14 December 2026 | Technical proof of concept.** The [handover index](handover/README.md) identifies the working files. This is the assessment map, not a certificate of acceptance. For a blind branch comparison, issue only the isolated sheets before sharing any of these materials.
+
+**Where the evidence stops:** the integrated rehearsal was completed with an offline intervention. The controls have automated evidence. Independent judgement, user usefulness and the final assessed submission remain open. These are different questions, not percentages of a single score. [PROJECT](PROJECT.md) defines the requirements, [QUALITY](QUALITY.md) the checks and [validation](evaluation/validation-report.md#iteration-7-integrated-rehearsal) the actual observations.
 
 ## Source and authorised interpretation
 
-- 14 December 2026, iteration 6A: FB-02/10/11 now include a [worked ClassHub AAR](evaluation/classhub-aar-6a.md), an [ENISA-adapted template](evaluation/aar-template.md), [review integrity retests](evaluation/validation-report.md#iteration-6a-retests) and facilitator printing of a reviewed report. The worked example is not a signed report. Human review of the findings, priorities and commitments is outstanding.
-
-- 13 December 2026, iteration 5: FB-04/05 and FB-11 now include [source checks and an offline replay](evaluation/validation-report.md#iteration-5-retests). The new output constraints reject invalid location links. The facilitator can resolve ambiguous citations and distinguish contacts from confirmed duties without a further SME questionnaire. No independent extraction score, live rerun with the revised instructions or measured reduction in effort is claimed.
-
-- 13 December 2026, iteration 4: FB-03 to 05 now include [aim-specific planning notes](user-guide.md#1-check-the-organisation). FB-07 to 11 include [recipient-specific assessment checks](evaluation/validation-report.md#iteration-4-retests). These controls do not replace the source-ingestion demonstration, independent advice comparison, exercise review or end-user evidence.
+- The [14 December ClassHub run](evaluation/validation-report.md#iteration-7-integrated-rehearsal) is the demonstration case. Use the [9 December study](evaluation/classhub-rehearsal-2026-12-09.md) only for comparison. Earlier iterations are in [WORK](WORK.md); do not pool different scripts, model versions or reference keys.
 
 - 13 December 2026: the user made the network diagram and IRP optional **per exercise**. The Form B overview describes a diagram upload and Objective 4 requires ingestion and extraction. Keep the diagram demonstration and continuity-format checks. A guided-only run is an additional case, not a replacement for that evidence. Check with the supervisor before replacing the assessed example.
 
@@ -17,63 +15,85 @@ Reconciled on 5 October 2026 with the laptop's 29 September source review and th
 - Source: `references/GPT_ICT4011_Form_B_AI_Assisted_TTX.docx` in the primary checkout, supplied locally in the ignored references folder. Source title: *AI-Assisted Technical TTX-in-a-Box*. The neutral product name remains TTX Platform.
 - SHA-256 of the reviewed source: `df83c3f0d4f5daeca5b3eb72e778f75627a94aecbee839be92b1972416a462ea`.
 - Reviewed the complete ordered body/table text, including Project Overview, all twelve Project Objectives, Industry Relevancy, Project Scope, all deliverables and training/review expectations. No tracked changes were present. The source was not edited; personal/contact details and administrative comments are not reproduced here.
-- 11 November 2026 (ADR-048): the user now directs five main injects as the final count, with Form B's 10-15 entries met by five main injects plus two approved follow-ups at each of the three decision points. On 30 November 2026 the user reported that their supervisor has accepted this reading. The next bullet and the "then ten" wording in the tables below are the earlier staging, kept as history.
-- The user explicitly requests five injects as an intermediate checkpoint, then ten for final acceptance within Form B's 10-15 range. Three key decision points, 3-4 functional roles and all other workflow objectives remain. This is a delivery sequence, not assessor approval to reduce final scope. A deterministic engineering run does not complete the generated five-inject milestone.
+- ADR-048: the user reported supervisor acceptance on 30 November 2026 of five main entries plus two alternatives at each of three decisions. Count **11 prepared** against Form B's 10-15 MSEL entries. Selecting one at each decision produced **8 delivered**, of which **5** required a team response. This replaces the earlier ten-main-entry staging. It is not approval of the exercise content.
+- Cross-check against the signed project brief: the twelve objectives and fourteen outputs agree. Its emphasis on validating plans in a fictitious SME and integrating AI within the web workflow matters: show the actual document-based case and distinguish browser tests from scripted service calls. The change form describes the transition away from a standalone report evaluator; it does not remove the evaluation or AAR outputs.
 - The platform includes both technical and operational discussion exercises. The user owns the technical contribution; the other worker owns operational exercises. Form B's exclusion of operation-based testing does not exclude that operational workstream.
 - The prototype continues to use synthetic inputs. This is within Form B's synthetic-or-redacted testing scope and does not authorise live organisation uploads or external processing.
 
 ## Objective coverage
 
-Requirement IDs refer to [PROJECT's requirements](PROJECT.md#requirements); work IDs refer to [WORK](WORK.md). All statuses below describe the repository at this review, not expected future success.
+Use the [requirements register](PROJECT.md#requirements) for the full wording. **Defined** means a specification exists; **tested** means bounded checks, **rehearsed** means observed in a synthetic run, and **open** means the stated evidence is not in hand. Neither passing tests nor simulated reviews count as human acceptance.
 
-| Form B objective | Repository requirement | Delivery and current evidence |
-| --- | --- | --- |
-| 1. Use case, roles, functional/non-functional requirements, constraints and acceptance | REQ-001-007/011/013/016/017/025 | Planning baseline and bounded input specification exist; scenario/evaluation criteria remain open. TASK-000/009; no claim of full acceptance. |
-| 2. Translate CTM, ENISA and NIST guidance into exercise/system requirements | REQ-009/010/012/016/017 | [Cyber Trust map](cyber-trust.md), [role guide](research/cyber-trust-exercise-roles.md) and [review sheet](evaluation/merlion-review-worksheet.md#cyber-trust-evidence) trace participation and SME responsibilities. The [source synthesis](evaluation/exercise-methods-evidence.md) and [methodology](evaluation/evaluation-methodology.md) translate ENISA and NIST guidance into criteria, observations, reporting and validation tests. This is a project adaptation, not independent acceptance. |
-| 3. Input specification and structured organisation/source schema | REQ-001/008/021 | TASK-006 adds typed entities, relations, service recovery claims, provenance and uncertainty alongside legacy statements. Generator contract and representative input validation remain. |
-| 4. Agreed diagram format and text-based continuity ingestion, with guided questions | REQ-008/021 | Bounded draw.io/DOCX/PDF/UTF-8 intake, guided questions and optional subscription extraction are implemented. Two synthetic runs checked known answers and changed inputs, including DOCX content controls (ADR-035). The [Merlion intake trial](evaluation/merlion-subscription-intake-2026-12-01.md) distinguished incoming fees from outbound payments but proposed an unsupported system-specific support relationship. All candidates remained pending. Independent human acceptance and held-out evaluation remain; no image-only OCR is claimed. |
-| 5. Reconciliation and user validation before generation | REQ-001/002/022 | Review/correction and exact confirmation implemented; confirmation refuses contradictory accepted single-value claims unless a conflict is recorded (ADR-035). ADR-032 binds generation to the user-authorised confirmed revision-8 content; no further profile correction. Independent semantic evaluation remains. |
-| 6. Controlled threat selection and pathway mapping to impact/recovery | REQ-023 | ADR-037/054/056: all three wordings are approved, not universally eligible. In the [Merlion comparison](evaluation/merlion-profile-comparison-2026-12-01.md), all three requests were refused before a job was queued. The payment and supplier-access facts were absent; the two-supplier requirement also excluded a credible ClassHub continuity case. ADR-057 subsequently enabled internally supported ransomware without relaxing the payment or supplier-access checks. The pathway map remains facilitator-only. |
-| 7. Generated reviewed package, roles, decision points, injects, artefacts and criteria | REQ-002/003/009/015/024 | ADR-048/055/056: five main entries and six reviewed alternatives, three decisions and three player roles, with exact approval/freeze. The [first Teralqen run](evaluation/fake-payment-playtest-2026-12-01.md) used locally authored content. In the [subscription trial](evaluation/teralqen-subscription-payment-2026-12-01.md), one live output passed structure, needed substantive story edits and reached a complete eight-release run. This does not establish raw model quality across cases or human acceptance. |
-| 8. Web play, response capture and facilitator controls | REQ-003-007 | The facilitator reviews open decisions, can clarify, choose a reviewed follow-up, override advice, and approve and release it separately. Browser and service tests verify routing and visibility. Independent human usability is outstanding. |
-| 9. AI response interpretation and approved follow-up recommendation | REQ-007/018 | ADR-034/051: [Iteration 6B](evaluation/validation-report.md#iteration-6b-retests) derives advice from condition evidence. [Iteration 7](evaluation/validation-report.md#iteration-7-integrated-rehearsal) observed two recommendations and an abstention live. The revised answer invalidated the earlier advice. Independent agreement remains unmeasured. |
-| 10. Timeline, responses, decisions, observations, draft AAR and improvement actions | REQ-004/010 | The immutable exercise record includes released branches, rationales, responses, acknowledged information-only updates and debriefs. It supports evidence-linked AI or manual AARs for facilitator review. The [reusable AAR template](evaluation/aar-template.md) complements the app draft. Release and facilitator acknowledgement do not prove participants read or acted; independent report acceptance remains. |
-| 11. Controlled evaluation of extraction, grounding, consistency, interpretation, branches, controls, fallback and usefulness | REQ-012 | The [ClassHub report](evaluation/validation-report.md) distinguishes the original rehearsal, eight isolated no-AI paths and a fresh integrated run. The latter needed a corrected offline proposal after a live generation failure. [Draft AAR](evaluation/classhub-aar-7.md), branch agreement and intended-user usefulness require human review. Do not pool these with earlier development/holdout results. |
-| 12. Prototype, source, documentation, guide, tests, handover, demonstration, report and presentation | REQ-025 | Partial source/planning documentation and synthetic company content exist. TASK-009 owns complete handover evidence; neither planning nor a five-inject fixture completes it. |
+| Objective | Evidence and remaining boundary |
+| --- | --- |
+| FB-01 Use case and constraints | **Defined.** [Roles and requirements](PROJECT.md#problem-and-users), [acceptance](QUALITY.md#form-b-workflow-acceptance) and [operating boundaries](handover/operator-guide.md). Real-organisation operation is not established. |
+| FB-02 Exercise guidance | **Defined.** [Cyber Trust](cyber-trust.md), [ENISA/NIST source analysis](evaluation/exercise-methods-evidence.md) and [exercise criteria](evaluation/tabletop-evaluation-guide.md). The SME owns its assessment. |
+| FB-03 Profile and provenance | **Tested and rehearsed.** [Typed profile](../src/contracts/profile.ts), [source model](../src/contracts/intake.ts) and [intake checks](../tests/intake.test.ts) cover relationships, duties, proposed targets, uncertainty and conflicts. The case exercises only a subset. Review the model and decision-critical omissions. |
+| FB-04 Input and extraction | **Tested and rehearsed.** [Format tests](../tests/intake.test.ts), [grounding](../tests/extraction.test.ts), [guided path](../tests/browser/intake.spec.ts) and [document study](evaluation/merlion-minimum-inputs-2026-12-09.md). Two PDFs in the integrated run; text continuity and file-free practice are separate checks. No claim about OCR or unseen plans. |
+| FB-05 Reconciliation | **Rehearsed.** [Source rules](../src/contracts/reconciliation.ts) flagged nothing in the new draft. The operator still corrected the support relationship from the p.3 register before binding the profile. Recheck against the [source key](evaluation/classhub-decision-reference-v2.md), not a count of alerts. |
+| FB-06 Threat and impact | **Tested and rehearsed.** [Library](../src/server/threat-library.ts) and [eligibility tests](../tests/threat-families.test.ts). In-house support permits the ClassHub file-unavailability scenario. Loss of access threatens attendance and collection; the cause is a scenario premise, not an inferred compromise. Check the story with a reviewer. |
+| FB-07 Reviewed package | **Rehearsed with intervention.** One live proposal failed. A corrected offline copy passed validation and simulated review. Three functions, three decisions, 11 entries, 16 text artefacts and 33 role views. [New schema](../tests/generation-provider-schema.test.ts) checked offline and in [one separate live retest](evaluation/validation-report.md#iteration-8-generation-retest). The new proposal is pending, not the played package. Independent realism review open. |
+| FB-08 Web and control | **Tested.** [Release and pause](../tests/browser/exercise.spec.ts), [branch selection](../tests/browser/branching.spec.ts), [recipient fairness](../tests/recipient-assessment.test.ts) and [manual play](../evaluation/classhub-routes.mjs). Integrated delivery was via services, not an observed user session. |
+| FB-09 AI interpretation | **Rehearsed.** [Condition checks](evaluation/validation-report.md#iteration-6b-retests) and [live contrasts](evaluation/validation-report.md#iteration-7-integrated-rehearsal). Two suggestions, one abstention; revised final answer, manual selection. Blind agreement pending. |
+| FB-10 Record and improvement | **Rehearsed.** [Snapshot audit](../evaluation/classhub-integrated-audit.mjs) and [worked AAR](evaluation/classhub-aar-7.md). No assigned improvement, facilitator sign-off or demonstrated recovery. |
+| FB-11 Controlled evaluation | **Partial.** [Methods](evaluation/evaluation-methodology.md), [results and errors](evaluation/validation-report.md), [human returns](evaluation/human-review-return.md). Independent ratings and usefulness observations absent. |
+| FB-12 Handover and submission | **Prepared for review.** [Source inventory](handover/README.md), [operation](handover/operator-guide.md), [demonstration](handover/demonstration.md), [presentation](handover/classhub.html) and [report draft](handover/report-draft.md). Final evidence, institutional formatting, presentation and submission remain with the candidate. |
 
 ## Deliverable coverage
 
-**Evaluation and review:** Objectives 7 and 9 require criteria tied to the expected actions and an interpretation of the response. Use the [tabletop evaluation guide](evaluation/tabletop-evaluation-guide.md) before, during and immediately after play. Objective 10 and the outputs table require a draft summary, AAR structure, findings and improvement actions derived from the record for human review. A blank form alone is not sufficient. Form B prescribes neither a numeric team score nor a specific file format for a template.
+Numbers follow the output table, **not** the objective IDs. Each row names a file to open, not just a work item.
 
-Objective 11 tests the **platform**. Use the separate [review worksheet](evaluation/merlion-review-worksheet.md) for output quality and blind branch comparison. Document methods, counts, disagreements, errors, corrections, limits and user usefulness. The training section calls for work-supervisor or subject-matter reviews at profile design, extraction, scenario/MSEL, branch logic, AAR and final validation. Record who reviewed which version, what changed and what remains open. Do not count scripted play, a model critique or a solo self-check as independent feedback.
+| Output | Inspect | Acceptance boundary |
+| --- | --- | --- |
+| D01 Requirements, scope, data handling | [Specification](PROJECT.md#requirements), [architecture](architecture.md), [operator](handover/operator-guide.md) | Synthetic local trial; separate authority for any provider use. |
+| D02 Synthetic SME reference pack | [Inputs, guided example and reference answers](handover/README.md#example-inputs) | Keep the BCP comparison and answer key out of the two-PDF run. |
+| D03 Profile schema and source model | [Profile](../src/contracts/profile.ts), [intake](../src/contracts/intake.ts) | Inspect accepted facts separately from assumptions, conflict and unknowns. |
+| D04 Ingestion and extraction | [Parsers](../src/server/intake-parsers.ts), [accuracy audit](evaluation/classhub-extraction-audit.md) | Earlier audit is not a precision estimate for the new run. |
+| D05 Reconciliation and confirmation | [Review service](../src/server/intake-service.ts), [tests](../tests/reconciliation.test.ts) | Check the supporting asset, not only the service label. |
+| D06 Threat library and mapping | [Selection](../src/server/threat-library.ts), [design review](research/threat-family-review.md) | Eligibility and a plausible pathway are not incident evidence. |
+| D07 TTX package generator | [Generator](../src/server/generation-content.ts), [failed and corrected cases](evaluation/validation-report.md#iteration-7-integrated-rehearsal) | Do not present the correction as a successful live retry. |
+| D08 Role-specific injects and artefacts | [Post-blind inspection](handover/README.md#human-evidence), [delivery audit](../evaluation/classhub-integrated-audit.mjs) | Inspect 33 prepared views vs 24 delivered bodies. Verify realism and whether recipients could answer. |
+| D09 Web and facilitator interface | [User guide](user-guide.md), [one-update check](handover/operator-guide.md#check-delivery) | Check recipient isolation and separate approval and send. |
+| D10 Interpretation and branches | [Interpreter](../src/server/interpretation-content.ts), [response comparisons](evaluation/validation-report.md#iteration-6b-retests) | Compare to first human choices, including clarification and reasonable alternatives. |
+| D11 Exercise record, AAR and actions | [AAR template](evaluation/aar-template.md), [worked draft](evaluation/classhub-aar-7.md), [exercise rubric](evaluation/tabletop-evaluation-guide.md) | Judge decision evidence, not general preparedness. Disposition of proposals outstanding. |
+| D12 Validation and testing report | [Interim report](evaluation/validation-report.md), [return](evaluation/human-review-return.md) | Add missing observations, disagreements, changes and retests. |
+| D13 Guide and handover | [Operator and maintainer pack](handover/README.md), [SME guide](user-guide.md) | Record recipient setup result and limitations. Do not transfer runtime data. |
+| D14 Demonstration, report, presentation | [Script](handover/demonstration.md), [offline slides](handover/classhub.html), [draft](handover/report-draft.md) | Synthetic rehearsal only. Complete and submit the assessed versions after review. |
 
-9 December 2026: the preferred assessment case is Merlion, not a second required SME. The [source-withholding check](evaluation/merlion-minimum-inputs-2026-12-09.md) supports FB-03/04/11; six tested input combinations establish coverage of seven case-specific reference questions, not AI accuracy or end-user usefulness. That study stopped before generation. The subsequent [ClassHub author rehearsal](evaluation/classhub-rehearsal-2026-12-09.md) used only the two PDFs, prepared eleven entries, released eight, recorded five scripted responses and saved an unapproved draft AAR. The [pre-review evidence matrix](evaluation/merlion-review-worksheet.md) separates author work from results still requiring people.
+## Scope checks
 
-The source's Project Outputs and Deliverables table defines the following outputs. This table assigns them to work items without treating a document describing a feature as its implementation.
-
-| Form B deliverable | Work and remaining evidence |
+| Inclusion in Form B order | Where to check it |
 | --- | --- |
-| Requirements, Scope, and Data-Handling Specification | TASK-000/006/009; current PROJECT/QUALITY/architecture plus reviewed format limits, data/provider decisions and acceptance criteria. |
-| Synthetic SME Reference Pack | TASK-004/006; existing company context must be extended with the agreed network diagram, selected continuity input, guided answers and expected extracted facts. |
-| Organisation Profile Schema and Source Model | TASK-006; full typed entities/relationships and source model beyond current statement fixtures. |
-| Input Ingestion and Extraction Module | TASK-006; implemented agreed-format parsing and known-answer accuracy/source checks. |
-| Reconciliation and User-Validation Workflow | TASK-006; working review/correction flow, not just confirmation of a seeded profile. |
-| Threat Library and Pathway Mapping Module | TASK-007; reviewed pattern provenance and links from technical events to service/recovery consequences. |
-| TTX Package Generator | TASK-007; grounded package generated from confirmed inputs, at five positions first, then ten for final acceptance. |
-| Role-Specific Inject and Artefact Set | TASK-007/003; reviewed synthetic evidence mapped to scenario, recipients, expected actions and evaluation criteria. |
-| Web-Based Exercise and Facilitator Interface | TASK-001C/D/E/003; working authority, editing, release, response and lifecycle controls. |
-| AI Response Interpretation and Branch Recommendation Module | TASK-002/008; grounded interpretation, approved choices, abstention and recorded human decisions. |
-| Exercise Record, AAR, and Improvement-Action Output | TASK-008; generated draft from recorded activity, with human review and no invented actions. |
-| Validation and Testing Report | TASK-009; [methodology](evaluation/evaluation-methodology.md) and [interim report](evaluation/validation-report.md) cover test data, methods, results, error analysis, corrections and limitations. [Human returns](evaluation/human-review-return.md) and final review outstanding. |
-| User Guide and Handover Package | TASK-009; source/configuration, schemas, prompt/instruction versions, samples, operation and troubleshooting. |
-| Final Demonstration, Capstone Report, and Presentation | TASK-009; synthetic input-to-exercise-to-review demonstration, contribution and evidence, with five-inject progress distinguished from ten-entry final acceptance. |
+| 01 One fictional SME and incident | D02, D07: Merlion, loss of ClassHub access. Other cases are regression fixtures. |
+| 02 Validated diagram format | D04: [input limits](user-guide.md#operator-handoff-and-current-limits) and parser tests. Selectable PDF text is not topology. |
+| 03 Optional continuity text and questions | D02, D04: text BCP and guided alternative. Not three separate live BCP/BIA/DRP trials. |
+| 04 Structured business and technical profile | D03: assets, links, roles, services, dependencies, recovery and constraints. |
+| 05 Extraction, conflicts, provenance, review | D04-D05: candidates do not confirm themselves. |
+| 06 Controlled threat pathway | D06: check the service impact against confirmed relationships. |
+| 07 Objectives, roles, MSEL, decisions, criteria | D07-D08: review main entries and both alternatives at each decision. |
+| 08 Integrated web planning, delivery, logging | D09-D11: browser fixtures and service evidence have distinct boundaries. |
+| 09 Bounded AI advice | D10: no new branch or automatic release. |
+| 10 Summary, AAR and improvement | D11: trace to the current response and closing observations. |
+| 11 Controlled tests and human review | D12: human part open. |
+| 12 Documentation and handover | D01, D12-D14: drafts available, acceptance pending. |
 
-## Reconciled differences
+**Exclusions, in source order.** These are limits to defend, not missing features.
 
-1. ADR-018's prepared-package approach displaced objectives 3-7. Prepared fixtures remain for deterministic tests, manual comparison and fallback; they cannot replace the input-driven generator.
-2. Five injects are the intermediate checkpoint, followed by ten. A deterministic five-inject run proves controls only; intake, pathway mapping, generation, three decision points and 3-4 roles remain required before claiming the integrated Form B workflow.
-3. Targeted coaching, coached retries and the additional readiness engine are deferred until Form B is implemented and verified. Core interpretation and reviewed branches remain required, without forced passes.
-4. Optional continuity upload means a particular exercise may omit a BCP/BIA/DRP, using guided questions to fill gaps. It does not remove the required supported text-document ingestion capability. A guided-only route cannot stand in for the assessed diagram-ingestion demonstration.
-5. Operational exercises remain in platform scope under separate ownership. The bounded operational development skeleton is implemented under TASK-005 and ADR-023 as the explicit parallel-work exception. It is an isolated read/validation path, not a complete operational exercise or mixed-track run.
+| Excluded | How the handover respects it |
+| --- | --- |
+| 01 Cyber Trust assessment or certification | Map discussion evidence only; no grade or compliance decision. |
+| 02 Universal formats, sectors or threats | Use the bounded input contract and one assessment case. |
+| 03 Acceptance without review | Confirm facts, review options, lock the package and control release separately. |
+| 04 Live attacks, system changes or range | Discuss fictional messages only. |
+| 05 Proof of recovery targets | Record proposed checks; a scheduled test is not its result. |
+| 06 Autonomous or unapproved delivery | Select an approved option; recheck revision, recipients and state before sending. |
+| 07 Production deployment or enterprise support | Use a local isolated test, not a public service. |
+| 08 Reliable OCR | Require supported structured or selectable text. |
+| 09 Unapproved confidential processing | No real SME documents or private records in presentation materials. |
+| 10 Replacement of human judgement | Collect the six reviews below. A script, a model or self-review cannot supply them. |
 
-The contribution to demonstrate is organisation-specific preparation grounded in validated inputs, followed by bounded adaptive play and evidence-linked improvement. Naming AI, adding branches to an unchanged public pack, or producing a generic report does not establish that contribution. [QUALITY](QUALITY.md#form-b-workflow-acceptance) defines the planned checks.
+## Review record
+
+Use [one return](evaluation/human-review-return.md) to record role, actual date, version, example, judgement, resolution and any retest at each stage. **Outstanding:** 1 profile design, 2 extraction, 3 scenario/MSEL, 4 adaptive branching, 5 AAR and 6 final validation. These are review subjects, not a required number of meetings. Start with isolated branch decisions to avoid revealing the answer. The [coordinator sequence](handover/README.md#human-evidence) separates those from the intended-user walkthrough. A numerical team score is not a substitute for any of these reviews.
+
+The technical exercise is the candidate's contribution. The separate [operational handoff](operational-handoff.md) is not evidence for a second playable exercise or a mixed-track run.

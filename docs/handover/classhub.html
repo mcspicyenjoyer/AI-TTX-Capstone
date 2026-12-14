@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ClassHub | Technical tabletop case record</title>
+<style>
+* { box-sizing:border-box }
+:root { --ink:#122f2b; --green:#006851; --line:#b9ccc6; --muted:#47615b; --alert:#ab3c19; --paper:#fbfcf9 }
+body { margin:0; font: 23px/1.42 "Segoe UI",Arial,sans-serif; color:var(--ink); background:var(--paper) }
+header,main { width:min(88%,1160px); margin:auto }
+header,nav,.switch { display:flex; align-items:center; gap:12px }
+header { padding:18px 0; border-bottom:1px solid var(--line); justify-content:space-between; font-size:16px }
+header strong { display:flex; align-items:center; gap:12px }
+svg { fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; width:24px; height:24px; flex:none }
+nav { display:none; font-variant-numeric:tabular-nums }
+.ready nav { display:flex }
+button { font:inherit; color:inherit; cursor:pointer; background:none; border:0; padding:0 }
+nav button { display:grid; place-items:center; height:44px; width:44px; border:1px solid var(--green); color:var(--green); border-radius:50% }
+nav button:hover:enabled, nav button:last-child:enabled { background:var(--green); color:white }
+nav button:disabled { cursor:default; opacity:.32 }
+:focus-visible { outline:3px solid var(--alert); outline-offset:4px }
+section { display:flex; flex-direction:column; min-height:calc(100svh - 82px); padding:36px 0 24px; gap:25px; justify-content:center }
+section + section { border-top:1px solid var(--line) }
+.ready section { border:0 }
+[hidden] { display:none }
+h1,h2,p,blockquote,dl,dd,figure { margin:0 }
+h1,h2 { line-height:1.08; text-wrap:balance }
+h1 { font-size:64px; max-width:980px }
+h2 { font-size:44px }
+h1:focus,h2:focus { outline:none }
+p { max-width:80ch; text-wrap:pretty }
+.kicker,figcaption,small { color:var(--green); font-size:17px; font-weight:650 }
+.kicker { margin-top:auto; text-transform:uppercase }
+footer { margin-top:auto; padding-top:15px; font-size:15px; color:var(--muted); border-top:1px solid var(--line) }
+blockquote { font-family:Georgia,serif; font-size:30px; line-height:1.28; max-width:55ch; text-wrap:pretty }
+figure { padding-left:24px; border-left:5px solid #da5934 }
+figcaption { margin-top:12px }
+dl div { display:grid; grid-template-columns:24% 1fr; gap:26px; padding:17px 0; border-top:1px solid var(--line) }
+dt,.good,b { color:var(--green); font-weight:650 }
+.warn { color:var(--alert) }
+.counts { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; border-block:1px solid var(--line); padding:16px 0 }
+.counts b { display:block; font-size:52px; line-height:1.15; font-weight:600 }
+.route { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; padding:0; list-style:none; margin:0; font-size:20px }
+.route li { border-top:5px solid var(--green); padding-top:8px }
+.route b { font-size:28px }
+.route span { display:block; margin-top:6px; font-size:17px }
+.route .played { color:var(--green); font-weight:650 }
+.route .unused { color:var(--muted); border-top:1px dashed var(--line); padding-top:6px }
+.switch { display:none; border-bottom:1px solid var(--line); align-items:stretch; gap:24px; font-size:20px }
+.ready .switch { display:flex }
+.switch button { padding:6px 0 10px; border-bottom:4px solid transparent }
+.switch button[aria-pressed=true] { border-color:var(--green); color:var(--green); font-weight:650 }
+.switch button:hover { color:var(--alert) }
+.role { min-height:104px }
+.role strong { display:block; margin-bottom:6px }
+.ready .role strong { display:none }
+details { border-block:1px solid var(--line); padding:16px 0 }
+summary { color:var(--green); cursor:pointer; font-weight:650 }
+details p { padding-top:12px }
+@media (max-width:1050px), (max-height:740px) {
+ body { font-size:20px }
+ h1 { font-size:52px }
+ h2 { font-size:38px }
+ blockquote { font-size:26px }
+ section { gap:18px; padding-top:26px }
+ dl div { padding:12px 0 }
+}
+@media (max-width:760px) {
+ header,main { width:91% }
+ header { position:sticky; top:0; background:var(--paper); z-index:1; padding:10px 0; font-size:14px }
+ header strong { gap:6px }
+ nav { gap:6px; flex:none }
+ body { font-size:18px }
+ h1 { font-size:37px }
+ h2 { font-size:32px }
+ section { min-height:calc(100svh - 68px); gap:20px }
+ blockquote { font-size:23px }
+ figure { padding-left:15px }
+ dl div { grid-template-columns:1fr; gap:4px }
+ .kicker,small,figcaption { font-size:15px }
+ .counts { font-size:16px; gap:8px }
+ .counts b { font-size:38px }
+ .route { grid-template-columns:1fr; font-size:18px }
+ .route li { border-width:1px; padding-top:4px }
+ .route b { font-size:18px }
+ .route span { font-size:16px; margin:0 }
+ .route .unused { border:0; padding:0 }
+ .switch { font-size:16px; gap:12px }
+ .switch button { flex:1 }
+ footer { font-size:14px }
+}
+@page { size:A4 landscape; margin:14mm }
+@media print {
+ header,.ready .switch { display:none }
+ body { font-size:15pt }
+ main { width:100% }
+ section,section[hidden] { display:flex; min-height:171mm; padding:0; break-after:page; break-inside:avoid; gap:14px }
+ section:last-child { break-after:auto }
+ .role,.role[hidden],.ready .role strong { display:block; min-height:0 }
+ h1 { font-size:38pt }
+ h2 { font-size:28pt }
+ blockquote { font-size:18pt }
+ .kicker { margin-top:0 }
+}
+</style>
+</head>
+<body>
+<header>
+  <!-- Lucide BookOpenText, ArrowLeft and ArrowRight (ISC). -->
+  <strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v16M16 13h2M16 9h2M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2zM6 13h2M6 9h2"/></svg>ClassHub rehearsal</strong>
+  <nav aria-label="Case record">
+    <output aria-live="polite"></output>
+    <button id="prev" title="Previous section" aria-label="Previous section"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg></button>
+    <button id="next" title="Next section" aria-label="Next section"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
+  </nav>
+</header>
+<main>
+<section>
+  <p class="kicker">Merlion Education, Tampines &nbsp; / &nbsp; 14 December 2026</p>
+  <h1>Who can collect a student when ClassHub is offline?</h1>
+  <figure>
+    <blockquote>&ldquo;A relative may collect my child, but I'm not sure the record includes them. Please explain how you will check before releasing my child.&rdquo;</blockquote>
+    <figcaption>Simulated parent call to service operations, 65 minutes into the scenario</figcaption>
+  </figure>
+  <p>An AI-assisted tabletop exercise for a small education centre. The team has to decide how to keep attendance and collection safe until it can trust the records again.</p>
+  <footer>Technical tabletop case record. Fictional organisation, scripted decisions and simulated facilitator. No live incident.</footer>
+</section>
+
+<section>
+  <p class="kicker">Preparation &nbsp; / &nbsp; Organisation profile</p>
+  <h2>The reviewer caught a support mismatch</h2>
+  <p>The organiser wanted to test who could isolate the server, what could continue on paper and who could reopen ClassHub.</p>
+  <dl>
+    <div><dt>Sources</dt><dd>A network diagram and the incident response plan identified ClassHub on the office server.</dd></div>
+    <div><dt class="warn">AI proposal</dt><dd>The draft linked internal IT support to the service. The automated checks raised no warning.</dd></div>
+    <div><dt>Correction</dt><dd>The reviewer checked the register on page 3 and linked support to the specific server. The last restore-test result remained unknown.</dd></div>
+  </dl>
+  <footer>Merlion network diagram, p. 1 and incident response plan v1.2, p. 3. The confirmed profile retained 16 facts and two unknowns.</footer>
+</section>
+
+<section>
+  <p class="kicker">Preparation &nbsp; / &nbsp; Scenario generation</p>
+  <h2>The server rejected the first draft</h2>
+  <dl>
+    <div><dt class="warn">One live attempt</dt><dd>Update 2 included a supplier note that did not belong in a case with internal IT support. The server refused the package.</dd></div>
+    <div><dt>Offline correction</dt><dd>The operator removed that note from a separate copy and submitted it to the usual validation checks. The failed attempt stayed on record.</dd></div>
+    <div><dt>Review</dt><dd>The simulated facilitator removed two unnecessary notes, checked role messages and approved the package before play.</dd></div>
+  </dl>
+  <p><b>Separate retest:</b> with the revised rules, one new live draft reached review on its first attempt. All eleven entries still need approval.</p>
+  <footer>ClassHub validation report, iterations 7 and 8. The team played the corrected package. The later retest stopped before approval.</footer>
+</section>
+
+<section>
+  <p class="kicker">Exercise record &nbsp; / &nbsp; Master Scenario Events List</p>
+  <h2>Which updates reached the team?</h2>
+  <div class="counts"><div><b>11</b>prepared entries</div><div><b>8</b>updates sent</div><div><b>5</b>response rounds</div></div>
+  <ol class="route">
+    <li><b>1</b> Discovery<span>+0 min</span></li>
+    <li><b>2</b> Isolation<span>+25 min</span><span class="played">2A sent at +35</span><span class="unused">2B unused</span></li>
+    <li><b>3</b> Continuity<span>+65 min</span><span class="played">3A sent at +80</span><span class="unused">3B unused</span></li>
+    <li><b>4</b> Backup<span>+135 min</span></li>
+    <li><b>5</b> Reopening<span>+200 min</span><span class="played">5A sent at +215</span><span class="unused">5B unused</span></li>
+  </ol>
+  <p>At each of three decisions the facilitator chose one of two approved follow-ups. These updates provided information without asking for another answer.</p>
+  <footer>ClassHub release record. Times are fictional minutes after discovery. Three roles received each release, giving 24 delivered messages.</footer>
+</section>
+
+<section>
+  <p class="kicker">Update 3 &nbsp; / &nbsp; Minimum service</p>
+  <h2>What can continue on paper?</h2>
+  <div class="switch" role="group" aria-label="Question received by role">
+    <button aria-pressed="true">Service operations</button>
+    <button aria-pressed="false">Leadership</button>
+    <button aria-pressed="false">Internal IT</button>
+  </div>
+  <div class="role"><strong>Service operations</strong><blockquote>&ldquo;What work can continue, what records or tools does it need, and who will check them?&rdquo;</blockquote></div>
+  <div class="role"><strong>Leadership</strong><blockquote>&ldquo;What time are we aiming for? What evidence would let us give a reliable estimate?&rdquo;</blockquote></div>
+  <div class="role"><strong>Internal IT</strong><blockquote>&ldquo;What does that work need before it can start? What can wait?&rdquo;</blockquote></div>
+  <dl>
+    <div><dt>Team response</dt><dd>Keep attendance on paper. Request the latest list and have the front desk check the date and collection permissions.</dd></div>
+    <div><dt>Follow-up 3A</dt><dd>The team named the records and a checker. That met the condition for 3A. Nobody had yet verified the list.</dd></div>
+  </dl>
+  <footer>ClassHub role questions at +65 minutes and response 3. The team proposed a check. The exercise did not establish that it happened.</footer>
+</section>
+
+<section>
+  <p class="kicker">Update 5 &nbsp; / &nbsp; Authorising normal use</p>
+  <h2>Who has the last word on reopening?</h2>
+  <figure>
+    <blockquote>&ldquo;We disagree about reopening: one group would resume after those checks without asking the Director. The other would wait for Director approval.&rdquo;</blockquote>
+    <figcaption>First team response, +200 minutes</figcaption>
+  </figure>
+  <p><b class="warn">No recommendation.</b> The facilitator asked: &ldquo;What is the agreed decision on normal use, and what would change it?&rdquo;</p>
+  <details>
+    <summary>Revised answer and facilitator decision</summary>
+    <p>The team agreed to hold normal use pending checks and a Director decision. The revision invalidated the earlier assessment. The facilitator chose <b>5A manually</b>, then approved and sent it.</p>
+  </details>
+  <footer>ClassHub responses 5.1 and 5.2. The record preserved both answers. Only the revised answer supports the closing decision.</footer>
+</section>
+
+<section>
+  <p class="kicker">After-action report &nbsp; / &nbsp; Draft for review</p>
+  <h2>Can the front desk verify a changed permission?</h2>
+  <dl>
+    <div><dt>Finding m-i1</dt><dd>The team named a checker, but the front desk still needed to establish which copy was current.</dd></div>
+    <div><dt>Proposal a2</dt><dd>Check the date and collection permissions before relying on the list. Record the result.</dd></div>
+    <div><dt>Review question</dt><dd>Try a fictional change of collector. Where would the front desk record the check, and how would Operations reconcile the change?</dd></div>
+  </dl>
+  <p>The draft contains <b>nine findings</b> with eleven citations. All four proposed actions still need review. Nobody has agreed to an assignment or deadline.</p>
+  <footer>ClassHub after-action report, revision 3. The suggested handover exercise is a review idea, not an observed activity.</footer>
+</section>
+
+<section>
+  <p class="kicker">Validation &nbsp; / &nbsp; Technical proof of concept</p>
+  <h2>What did the rehearsal establish?</h2>
+  <dl>
+    <div><dt>Delivery</dt><dd>All 24 messages matched the approved text for their recipients. Delivery alone cannot establish understanding.</dd></div>
+    <div><dt>Branching</dt><dd>The system suggested two options across three decisions and withheld advice once. The facilitator controlled every release.</dd></div>
+    <div><dt class="warn">Still to test</dt><dd>Would independent reviewers choose the same follow-ups? Can an SME organiser prepare and review the exercise with less work?</dd></div>
+  </dl>
+  <p>The rehearsal tested application services with scripted responses. It did not demonstrate real recovery, user acceptance or certification.</p>
+  <footer>ClassHub validation and testing report, 14 December 2026. Browser checks used separate test data.</footer>
+</section>
+</main>
+<script>
+const sections = Array.from(document.querySelectorAll('section'));
+const prev = document.querySelector('#prev');
+const next = document.querySelector('#next');
+const choices = document.querySelectorAll('.switch button');
+const roles = document.querySelectorAll('.role');
+const detail = document.querySelector('details');
+let page = 0;
+
+function show(index, focus = true) {
+  if (!sections[index]) return;
+  page = index;
+  sections.forEach((s, i) => { s.hidden = i !== index; });
+  prev.disabled = index === 0;
+  next.disabled = index === sections.length - 1;
+  document.querySelector('output').textContent = (index + 1) + ' / ' + sections.length;
+  const heading = sections[index].querySelector('h1, h2');
+  heading.tabIndex = -1;
+  if (focus) heading.focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+
+function question(index) {
+  choices.forEach((b,i) => b.setAttribute('aria-pressed', String(i === index)));
+  roles.forEach((r,i) => { r.hidden = i !== index; });
+}
+choices.forEach((b,i) => b.addEventListener('click', () => question(i)));
+prev.addEventListener('click', () => show(page - 1));
+next.addEventListener('click', () => show(page + 1));
+document.addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const keys = { ArrowLeft:page-1, ArrowRight:page+1, Home:0, End:sections.length-1 };
+  if (!Object.hasOwn(keys, e.key)) return;
+  e.preventDefault();
+  if (e.key === 'Home') { question(0); detail.open = false; }
+  show(keys[e.key]);
+});
+let wasOpen;
+window.addEventListener('beforeprint', () => { wasOpen = detail.open; detail.open = true; });
+window.addEventListener('afterprint', () => { detail.open = wasOpen; });
+document.body.classList.add('ready');
+question(0);
+show(0,false);
+</script>
+</body>
+</html>

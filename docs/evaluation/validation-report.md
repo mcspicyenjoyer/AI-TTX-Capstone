@@ -4,6 +4,8 @@
 
 **New evidence:** [Iteration 7](#iteration-7-integrated-rehearsal) used a fresh intake and six live subscription requests. It completed after a separate offline correction, not a first-pass generation success. The tables in sections 1-9 concern the original 9 December case.
 
+**Iteration 8, evidence handover:** [Assessment map](../form-b-alignment.md), [review sequence and post-blind export](../handover/README.md#human-evidence) and [synthetic demonstration](../handover/demonstration.md). The export allows a reviewer to compare all 33 prepared messages to the intended questions, follow-up conditions, response revisions and closing observations. It adds no participant data or human judgements. The [separate generation retest](#iteration-8-generation-retest) below used one new subscription request.
+
 **Decision:** the prototype can demonstrate a controlled exercise on this synthetic case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
 
 **Evaluator material.** This report discloses the answer key. Give an unexposed reviewer only the three isolated decision sheets **before** sharing this report, the rehearsal, the source audits or their links. Do not upload this material as company input. [Research protocol](evaluation-methodology.md) · [Evidence synthesis](exercise-methods-evidence.md) · [Outstanding human observations](human-review-return.md)
@@ -279,7 +281,7 @@ The ambiguous quote was **not a third unsupported conclusion**. Its longer regis
 | Extraction | The new request saved 27 entities and 38 statements as pending. It captured the printed-list handover, Centre Manager notification and unknown restore-test result. The targeted checker raised zero issues. This did **not** establish readiness for generation. |
 | Reconciliation | The proposal linked internal support to the service, not the server instance required by the generator. The operator used the full p.3 register row to scope support to ClassHub on the office server. No general responsibility for other equipment was inferred. The new profile used seven entities and 18 statements: nine retained, seven edited and two added. Twenty-two other statements were excluded from this scenario, not counted as extraction errors. Of the 18, two remained unknown: the next class time and last restore-test outcome. |
 | Generation | **Failed on first submission.** Update 2 included the supplier-only facilitator note `attacker-claims-unverified`. The server rejected the proposal and the failed record remains. The broad provider schema had permitted a note the requested family prohibited. |
-| Recovery | On a copy of the exact rejected output the operator removed that single note and submitted a separate **offline fixture** to the normal validation and review path. It is not a second live result or an in-app recovery feature. Two unnecessary monitoring notes were removed during review. No other content edits were required. The new [family-specific provider schema](../../tests/generation-provider-schema.test.ts) rejects the original output and permits the corrected copy offline. First-pass success after the fix remains unmeasured. |
+| Recovery | On a copy of the exact rejected output the operator removed that single note and submitted a separate **offline fixture** to the normal validation and review path. It is not a second live result or an in-app recovery feature. Two unnecessary monitoring notes were removed during review. No other content edits were required. The new [family-specific provider schema](../../tests/generation-provider-schema.test.ts) rejects the original output and permits the corrected copy offline. At the end of iteration 7 the fix had only offline evidence. See the separate iteration 8 result below. |
 | Package and delivery | Five main updates, six approved alternatives, 16 text artefacts and 33 role views. Every one of 15 expected actions had a matching question and criterion, including the owner and review-time question at 4. The previous plan had different assignments (15/16). Eight exact releases reached three recipients each; three information-only updates were acknowledged. Five response rounds produced six records because one answer changed. |
 
 ### Advice and intervention
@@ -310,3 +312,29 @@ node --import tsx evaluation/classhub-blind-review.mjs --integrated "<iteration 
 ```
 
 Package SHA-256: `b8e95bdf1d8211c24ef4f7b8bf238dc4addec6ba13e189ee14f013fc547eb521`. Snapshot SHA-256: `55ca99bc239472e11050d7893c81b3b146e8a65ce7ac6ddd117417ddd151add7`. Keep the original and new archives, sheets and subsequent human returns separate.
+
+## Iteration 8 generation retest
+
+**14 December 2026 | FB-07/11 | One fresh proposal reached review without intervention.** This was a new generation job, not a replay of play, an additional round of the earlier exercise or a substitute for its rejected output.
+
+**Question and criteria.** On the same confirmed synthetic ClassHub profile, can the revised provider schema produce a first proposal that passes the normal server checks? Count an unmodified proposal saved for review. Inspect question and criterion coverage separately. Do not count an edited answer, a retry, an approved exercise or a facilitator rating.
+
+**Control.** The [runner](../../evaluation/classhub-trial.mjs) opened the exact closed iteration 7 archive read-only, checked the failed and frozen targets matched and replayed the confirmed profile in a fresh isolated fixture. Profile SHA-256 `12b7d8ad4bf3808db4ba9be7e88aee528bac5f7799ce7f1b9e4b5197652cc03a`. The replayed confirmation is a fixture, not a new human review. Same family, instructions `internal-support-2-scope-1`, provider schema `family-notes-1`. Only profile-based generation went to the subscription after the isolation check. No prior responses, answer key, previous package, image, paid API, retry or other live stage.
+
+**Observation.** One request (10,865 input and 5,788 output tokens as recorded by the adapter). The server saved the output unchanged. No prohibited supplier note. Five main updates and six alternatives compiled to 33 role views. The 15 expected actions had matching questions and criteria. All 11 reviews remained pending; no freeze, release, interpretation or AAR. The draft still includes permitted monitoring reminders at 1 and 2, like the notes removed during earlier review. They do not establish that monitoring is absent. These are editorial checks for a facilitator, not questions for the SME.
+
+**Inference.** The earlier failed draft and corrected copy demonstrate the schema boundary under fixed inputs. A new stochastic sample shows one successful handoff to review. It cannot attribute the difference solely to the schema, estimate a success rate, establish realism or show a reduction in labour. The blind comparison and AAR still belong to iteration 7.
+
+**Offline verification.** From the source root, with the original operator's two closed folders, run the [read-only comparison](../../evaluation/classhub-generation-audit.mjs). It checks the database and receipt hashes, target and source bytes, provider and application validation, identity of the saved proposal, coverage and pending status. Do not run a live driver on either folder.
+
+```powershell
+node --import tsx evaluation/classhub-generation-audit.mjs "<closed iteration 7 archive>" "<closed generation retest>"
+```
+
+Retest SQLite SHA-256 `5e8ad3142b05c8021140e79a2382139cda86f607c08f237c7a87348c4bfc2f72`. Receipt SHA-256 `5c241c4b75f4536cb8521cd2554f5b2314c4b26efc0c0e89b913ace3c715de60`.
+
+## Iteration 8 handover checks
+
+A clean extraction of the staged source installed from the locked npm cache on Windows with Node 24.19.0. `npm run check` passed (362 tests, no skips, existing Vite bundle-size warning) and all 49 Playwright cases passed on disposable fixtures. The operator-only scripts in `evaluation/` and the static demonstration are checked separately from that suite.
+
+The first Docker verification image included 92 files under `docs` and 18 under `evaluation`. Broad directory exceptions had allowed more than the named fixtures. Removing those exceptions and explicitly including the v1.2 IRP reduced these to two and four respectively. The narrowed Docker verify stage passed. Local Compose returned healthy with AI off. Separate facilitator, participant and observer browser sessions confirmed the aim field, empty inboxes and denial of profile access to the latter two accounts. No exercise was sent in that instance. The disposable Playwright suite separately exercised release, pause, recovery, branches and review. This operator check does not constitute independent recipient acceptance.

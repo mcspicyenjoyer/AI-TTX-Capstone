@@ -2,7 +2,7 @@
 
 A tabletop exercise (TTX) is a discussion about an incident. The facilitator shares an update, the team decides what it would do and one person records why. A decision to wait for evidence can be as useful as a decision to act.
 
-**Taking part?** Read [Participant instructions](#participant-instructions). **Running the discussion?** Start with the five steps below. **Setting up the app?** See the [operator handoff](#operator-handoff-and-current-limits). For a presentation of the earlier saved example, use its [demo route](evaluation/full-demo-rehearsal-2026-11-05.md#suggested-demo-route), not a new exercise.
+**Taking part?** Read [Participant instructions](#participant-instructions). **Running the discussion?** Start with the five steps below. **Setting up the app?** See the [operator guide](handover/operator-guide.md). **Presenting the synthetic example?** Use the [ClassHub demonstration](handover/demonstration.md) only after independent reviewers have returned their first decisions. It reveals what happened.
 
 ## Before you begin
 
