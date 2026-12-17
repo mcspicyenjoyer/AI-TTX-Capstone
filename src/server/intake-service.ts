@@ -42,10 +42,12 @@ function changedPlanClaims(draft: Intake, proposals: Iterable<Intake>): PlanChan
       .filter((source) => ['irp', 'bcp', 'bia', 'drp'].includes(source.kind))
       .map((source) => source.id),
   );
-  const retained = new Set(
-    draft.entities.filter((item) => item.review === 'accepted').map((item) => item.id),
+  const retained = new Map(
+    draft.entities.filter((item) => item.review === 'accepted').map((item) => [item.id, item.name]),
   );
-  if (!plans.size || (draft.confirmedProfile && !draft.planReview)) return [];
+  // A historical review shows only the decisions recorded at confirmation.
+  const recorded = draft.confirmedProfile ? new Set(draft.planReview?.map((r) => r.claimId)) : null;
+  if (!plans.size || recorded?.size === 0) return [];
   const originals = new Map<string, PlanChange>();
   for (const proposal of proposals) {
     const names = new Map(proposal.entities.map((item) => [item.id, item.name]));
@@ -66,6 +68,10 @@ function changedPlanClaims(draft: Intake, proposals: Iterable<Intake>): PlanChan
   for (const current of draft.claims) {
     const before = originals.get(current.id);
     if (!before || current.review === 'pending') continue;
+    if (recorded) {
+      if (recorded.has(current.id)) changes.push(before);
+      continue;
+    }
     // Excluding an unrelated service need not reopen all of its details.
     if (
       current.review === 'rejected' &&
@@ -75,6 +81,8 @@ function changedPlanClaims(draft: Intake, proposals: Iterable<Intake>): PlanChan
       continue;
     if (
       current.review === 'rejected' ||
+      (before.original.predicate === 'authority' &&
+        retained.get(current.subjectId) !== before.subjectName) ||
       fingerprint({ ...before.original, review: current.review }) !== fingerprint(current)
     )
       changes.push(before);

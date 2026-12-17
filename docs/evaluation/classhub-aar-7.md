@@ -1,6 +1,6 @@
 # ClassHub: after-action report for review
 
-**14 December 2026 | Synthetic tabletop | Draft, unapproved | For the exercise team and authorised reviewers.** Do not give this report to a branch reviewer before their first judgement. This is a reading copy of the rehearsal evidence with analyst comments, not a replacement for the saved AI draft.
+**14 December 2026 | Synthetic tabletop | Draft, unapproved | For the exercise team and authorised reviewers.** Keep this report out of both judgement passes. This is a reading copy of the rehearsal evidence with analyst comments, not a replacement for the saved AI draft.
 
 ## What needs a decision?
 
@@ -39,6 +39,6 @@ These are the four saved proposals, in their original wording. The review consid
 | a1 / c-i1 | Check which desks and systems are affected, and record the approval before changing connections. | Check an example decision record against the scope and actual authority needed. Do not presume every action requires a new approval. |
 | a3 / m-i2 | Confirm and record the next class time and incident start before estimating when service is needed. | Treat this as exercise design if testing deadlines. An elapsed-time discussion does not establish an SME deficiency. |
 
-**For the reviewer:** Are the closing decisions represented fairly? Which proposals would improve practice, rather than restate the plan or fill in exercise assumptions? Record corrections or acceptance on the [review return](human-review-return.md), identifying iteration 7. Do not assign an owner or date without agreement.
+**Subsequent assessment, 17 December:** the [delegated AI review](classhub-review-2026-12-17.md#report-decisions) recommends editing the report. It leaves the original wording and status intact. Any human decision belongs on the [review return](human-review-return.md), identifying iteration 7. No owner or date is assigned without agreement.
 
-**Evidence:** package `package-16`; snapshot SHA-256 `55ca99bc239472e11050d7893c81b3b146e8a65ce7ac6ddd117417ddd151add7`; AAR revision 3, `record-only-aar-8`, SHA-256 `64f0342078ba73884ff41a0d90841ab696d09b99aa401f4d98ce6c646ea625c1`. The [audit](../../evaluation/classhub-integrated-audit.mjs) checks the private copy. Reviewer, date and sign-off: pending.
+**Evidence:** package `package-16`; snapshot SHA-256 `55ca99bc239472e11050d7893c81b3b146e8a65ce7ac6ddd117417ddd151add7`; AAR revision 3, `record-only-aar-8`, SHA-256 `64f0342078ba73884ff41a0d90841ab696d09b99aa401f4d98ce6c646ea625c1`. The [audit](../../evaluation/classhub-integrated-audit.mjs) checks the private copy. Facilitator sign-off: pending.

@@ -81,7 +81,7 @@ test('goal-first practice with no files or AI asks only for missing answers and 
     'Bookings relies on Booking files.',
   );
   await expect(page.getByRole('button', { name: 'Confirm profile' })).toBeDisabled();
-  await page.getByLabel(/I checked the sources/).check();
+  await page.getByLabel(/The reviewer has checked the sources/).check();
   await page.getByRole('button', { name: 'Confirm profile' }).click();
   await expect(page.getByText('Confirmed profile', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export confirmed profile' })).toBeVisible();
@@ -98,7 +98,7 @@ test('a recovery aim asks only about its gaps and keeps withheld detail out of c
   await page.getByLabel(/I checked these statements/).check();
   await page.getByRole('button', { name: 'Accept answers' }).click();
   await expect(page.getByLabel(/^Answer for /)).toHaveCount(3);
-  const checked = page.getByLabel(/I checked the sources/);
+  const checked = page.getByLabel(/The reviewer has checked the sources/);
   await expect(checked).toBeDisabled();
   const priority = page.getByLabel('Which work needs to resume first?', { exact: true });
   await priority.fill('Bookings before routine enquiries.');
@@ -160,7 +160,7 @@ test('an IRP can stand alone and a reviewed service is not requested again', asy
   await expect(page.getByLabel(/Which shared file system does Bookings/)).toBeVisible();
   await page.getByRole('tab', { name: 'Review', exact: true }).click();
   await expect(page.getByText(/Which network diagram/)).toHaveCount(0);
-  await page.getByLabel(/I checked the sources/).check();
+  await page.getByLabel(/The reviewer has checked the sources/).check();
   await page.getByRole('button', { name: 'Confirm profile' }).click();
   await expect(page.getByText('Confirmed profile', { exact: true })).toBeVisible();
 });
@@ -278,7 +278,7 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
   await page.getByRole('tab', { name: 'Review', exact: true }).click();
   await page
     .getByLabel(
-      'I checked the sources and the remaining assumptions and gaps. Confirming a profile does not turn an estimate into a fact.',
+      'The reviewer has checked the sources, assumptions and open questions. Estimates remain unconfirmed.',
       {
         exact: true,
       },

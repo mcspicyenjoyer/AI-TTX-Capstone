@@ -89,12 +89,17 @@ test('facilitator resolves only material evidence questions and prints the revie
     await issues.getByRole('button', { name: 'Use final wording' }).click();
     await issues.getByRole('button', { name: 'Keep current link' }).click();
     await issues.getByRole('button', { name: 'Edit action 2' }).click();
-    await expect(workspace.getByLabel('Improvement proposal 2')).toBeFocused();
+    const action = workspace.getByLabel('Improvement proposal 2');
+    await expect(action).toBeFocused();
     const submit = workspace.getByRole('button', { name: 'Submit edited review' });
     await expect(submit).toBeDisabled();
-    await workspace
-      .getByLabel('Improvement proposal 2')
-      .fill('Check whether the restore test succeeded.');
+    await action.fill('The Director approved reopening.');
+    await expect(issues).toContainText('The Director approved reopening.');
+    await expect(submit).toBeDisabled();
+    await action.fill('Check whether the Director approved reopening.');
+    await expect(issues).toHaveCount(0);
+    await expect(submit).toBeEnabled();
+    await action.fill('Check whether the restore test succeeded.');
     await expect(issues).toHaveCount(0);
     await workspace
       .getByLabel('Improvement proposal 1')
@@ -130,6 +135,7 @@ test('facilitator resolves only material evidence questions and prints the revie
     await expect(copy).toContainText('Check whether the restore test succeeded.');
     await expect(copy).toContainText(snapshot.hash);
     await expect(copy).not.toContainText('Record that the restore test succeeded.');
+    await expect(copy).not.toContainText('The Director approved reopening.');
     await expect(copy).not.toContainText('Unsaved note');
     await copy.screenshot({ path: info.outputPath('reviewed-aar.png') });
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));

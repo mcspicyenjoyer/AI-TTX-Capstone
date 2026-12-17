@@ -51,12 +51,11 @@ export function PlanChanges({
     return { ...item, number: index + 1, current: draft.claims[index]! };
   });
   return (
-    <section className="intake-checks plan-changes" aria-label="Plan changes">
-      <h3>Plan changes</h3>
+    <section className="intake-checks plan-changes" aria-label="Changes to plan statements">
+      <h3>Changes to plan statements</h3>
       {!frozen && (
-        <p>
-          {changes.length - decisions.length} of {changes.length} still to check. Which details
-          changed or no longer apply?
+        <p role="status">
+          Reasons selected: {decisions.length} of {changes.length}. The source plan is unchanged.
         </p>
       )}
       {(['accepted', 'rejected'] as const).map((status) => {
@@ -70,18 +69,35 @@ export function PlanChanges({
             {group.map(({ original, subjectName, objectName, current, number }) => {
               const id = original.id;
               const decision = decisions.find((item) => item.claimId === id)?.decision;
+              const currentName = names.get(current.subjectId)!;
+              const renamed =
+                !excluded &&
+                original.predicate === 'authority' &&
+                original.subjectId === current.subjectId &&
+                subjectName !== currentName;
               return (
                 <section key={id}>
                   <strong>Statement {number}</strong>
-                  <p>Suggested: {claimWording(original, subjectName, objectName)}</p>
-                  {!excluded && (
-                    <p>
-                      Kept:{' '}
-                      {claimWording(
-                        current,
-                        names.get(current.subjectId)!,
-                        current.objectId ? names.get(current.objectId)! : null,
-                      )}
+                  <dl>
+                    <dt>Suggested</dt>
+                    <dd>{claimWording(original, subjectName, objectName)}</dd>
+                    {!excluded && (
+                      <>
+                        <dt>Revised</dt>
+                        <dd>
+                          {claimWording(
+                            current,
+                            currentName,
+                            current.objectId ? names.get(current.objectId)! : null,
+                          )}
+                        </dd>
+                      </>
+                    )}
+                  </dl>
+                  {renamed && !frozen && (
+                    <p className="intake-warning">
+                      The name linked to this duty changed in People and resources. Restoring the
+                      statement does not change the name.
                     </p>
                   )}
                   <details>

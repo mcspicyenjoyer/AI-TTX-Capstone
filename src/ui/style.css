@@ -189,11 +189,41 @@
 .plan-changes h4 {
   margin: 20px 0 0;
 }
+.plan-changes dl {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 8px 0;
+}
+.plan-changes dt {
+  font-weight: 600;
+  color: #465d5b;
+}
+.plan-changes dd {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .plan-changes dl {
+    display: block;
+  }
+  .plan-changes dt {
+    margin-top: 8px;
+  }
+}
 .plan-changes summary {
   margin-top: 8px;
 }
 .plan-changes .check-actions label {
   min-width: 0;
+}
+.intake-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.intake-review-history {
+  margin-top: 22px;
 }
 .intake-checks blockquote {
   margin: 10px 0 2px;

@@ -316,7 +316,7 @@ export function IntakeWorkspace({
     if (!edit || pending || busy || reading || stale || edit.confirmedProfile) return false;
     if (
       planReview.length &&
-      !window.confirm('Changing this draft clears your unsaved reasons for plan changes. Continue?')
+      !window.confirm('Editing this draft clears the selected reasons for plan changes. Continue?')
     )
       return false;
     setPlanReview([]);
@@ -1217,12 +1217,16 @@ export function IntakeWorkspace({
                       ))}
                     </ul>
                   )}
-                  <p>
-                    People and resources kept:{' '}
-                    {edit.entities.filter((item) => item.review === 'accepted').length}
-                    {' / '}Statements kept:{' '}
-                    {edit.claims.filter((item) => item.review === 'accepted').length}
-                    {' / '}Pending decisions: {pendingDecisions}
+                  <p className="intake-counts">
+                    <span>
+                      People and resources kept:{' '}
+                      {edit.entities.filter((item) => item.review === 'accepted').length}
+                    </span>
+                    <span>
+                      Statements kept:{' '}
+                      {edit.claims.filter((item) => item.review === 'accepted').length}
+                    </span>
+                    {pendingDecisions > 0 && <strong>Awaiting review: {pendingDecisions}</strong>}
                   </p>
                   {!reviewDirty && !pendingDecisions && !checks.length && changes.length > 0 && (
                     <PlanChanges
@@ -1266,10 +1270,10 @@ export function IntakeWorkspace({
                           disabled={reviewLocked || !completeNotes || !completeReview}
                           onChange={(event) => setAcknowledged(event.target.checked)}
                         />
-                        I checked the sources and the remaining assumptions and gaps. Confirming a
-                        profile does not turn an estimate into a fact.
+                        The reviewer has checked the sources, assumptions and open questions.
+                        Estimates remain unconfirmed.
                         {!!prompts.length &&
-                          ' My planning notes contain no real company or personal information.'}
+                          ' The planning notes contain no real company or personal information.'}
                       </label>
                       <div className="run-actions">
                         <button
@@ -1300,20 +1304,22 @@ export function IntakeWorkspace({
                       </button>
                     </div>
                   )}
-                  <h3>Source review history</h3>
-                  <ol className="intake-history">
-                    {view.events.map((event) => (
-                      <li key={event.revision}>
-                        <strong>
-                          Revision {event.revision} / {optionLabel(event.action)}
-                        </strong>
-                        <span>
-                          {event.actorName} / {new Date(event.at).toLocaleString('en-SG')}
-                        </span>
-                        <p>{event.rationale}</p>
-                      </li>
-                    ))}
-                  </ol>
+                  <details className="intake-review-history">
+                    <summary>Source review history</summary>
+                    <ol className="intake-history">
+                      {view.events.map((event) => (
+                        <li key={event.revision}>
+                          <strong>
+                            Revision {event.revision} / {optionLabel(event.action)}
+                          </strong>
+                          <span>
+                            {event.actorName} / {new Date(event.at).toLocaleString('en-SG')}
+                          </span>
+                          <p>{event.rationale}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
                 </>
               )}
               {reviewDirty && (
@@ -1385,12 +1391,7 @@ export function IntakeWorkspace({
                     ))}
                   </select>
                 </label>
-                {unit && (
-                  <>
-                    <p className="muted">{unit.locator}</p>
-                    <pre>{unit.text}</pre>
-                  </>
-                )}
+                {unit && <pre aria-label={unit.locator}>{unit.text}</pre>}
                 {source?.warnings.map((warning) => (
                   <p className="intake-warning" key={warning}>
                     {warning}

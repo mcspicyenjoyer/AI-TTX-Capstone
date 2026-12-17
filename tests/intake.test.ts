@@ -652,7 +652,22 @@ test('confirmation compares the original plan even after multiple reviews and a 
       rationale: 'Reviewed the scope and wording.',
     });
   const [authority, check] = proposed.draft.claims;
+  // The statement keeps its ID and text, but a different role now appears
+  // to have the authority. Only the decision-making duty needs a reason.
   v = save(proposed, [
+    { ...authority!, review: 'accepted' },
+    { ...check!, review: 'accepted' },
+  ]);
+  assert.deepEqual(
+    v.planChanges?.map((item) => item.original),
+    [authority],
+  );
+  assert.equal(v.planChanges![0]!.subjectName, 'Supervisor');
+  assert.throws(
+    () => service.confirm(actor, id, { ...command(v), acknowledgeUncertainties: true }),
+    /plan statement/,
+  );
+  v = save(v, [
     { ...check!, review: 'rejected', value: 'Validate records.' },
     { ...authority!, review: 'accepted', value: 'Decides when staff return.' },
   ]);

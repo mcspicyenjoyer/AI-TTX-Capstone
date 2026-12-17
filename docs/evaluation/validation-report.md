@@ -2,7 +2,7 @@
 
 **Form B | Technical tabletop platform | 13 December 2026, checks through 17 December | Interim results, human review outstanding**
 
-**17 December | [Evidence and review checks](#exercise-evidence-and-independent-review).** The demonstration and retest used the same extraction, not the same confirmed profile. Both omitted one advisory role during profile review. The comparison now separates first answers from later information. No new exercise, model request or independent result is claimed.
+**17 December | [Delegated AI review](classhub-review-2026-12-17.md).** The assessment supports a supervised demonstration. It identifies a misleading question about reconnection, distinguishes the initial disagreement from the revised hold and recommends edits to both reports. [Verification](#delegated-review-and-retests) was offline. The [earlier evidence checks](#exercise-evidence-and-independent-review) and all human evidence remain separate.
 
 **[Iteration 10](classhub-alignment-10.md)** took the corrected profile through a fresh scenario, three interpretations and an AAR. The proposal needed two changes to who received what before a decision. One AI coverage label was corrected. The report retained all four recovered details, including the qualification on off-network checks. These are scripted results, not independent participant ratings.
 
@@ -15,6 +15,29 @@
 **Decision:** the prototype can demonstrate a controlled exercise on this synthetic case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
 
 **Evaluator material.** This report discloses the answer key. Give the reviewer one decision at a time. Record all three first judgements and then each judgement with context **before** sharing this report, the rehearsal, the source audits or their links. Do not upload this material as company input. [Research protocol](evaluation-methodology.md) · [Evidence synthesis](exercise-methods-evidence.md) · [Outstanding human observations](human-review-return.md)
+
+## Delegated review and retests
+
+**17 December 2026 | FB-03 to FB-11.** Codex assessed [revision 8c6f77a](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/commit/8c6f77aa3d1180df2fa836edacd609fadef4f1a8) and the two closed rehearsals. The [decision comparison](classhub-review-2026-12-17.md#decisions-before-disclosure) records earlier exposure, order, disagreements and limits. The three first sheets, three context sheets and coordinator copy matched fresh offline exports byte for byte. The original returns remain separate from the repository. There was no new extraction, generation request, exercise or human rating.
+
+**Source review.** The reviewer checked all 38 suggestions against the [network drawing](../organisation/example-sme-02/01-Merlion-Network-Diagram.pdf) and [plan v1.2](../organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf). A matching quotation does not necessarily support the whole summary. Suggestions 27 and 29 combined duties that needed other passages on pp. 4 and 6. Suggestion 30 lost the restriction to affected devices. Suggestion 35 shortened a likelihood condition. Suggestion 36 applied a time limit to two communications where p. 7 explicitly timed only one. The last three were excluded from both profiles. These are comparisons with the fictional plan, not findings about legal duties or about participants.
+
+**Evidence available during play.** Update 1 asked for a contact and identity check. The answer covered investigation and evidence preservation, not that contact procedure. At update 4 the script mentioned a nightly copy. The plan contains that detail, but the earlier briefings and delivered messages did not state its frequency. The answer cannot establish that the exercise supplied it. The next review time was proposed, not observed. These limits matter even when a finding quotes the response exactly.
+
+**Two software defects were reproduced on copies and corrected after assessment.** Neither is reported as an event in the played case.
+
+| Check | Before | After correction |
+| --- | --- | --- |
+| [Plan duties](../../tests/intake.test.ts) | Renaming a decision maker while keeping the statement and its reference unchanged could avoid a request for a reason. | Confirmation requires a reason for the changed name on a suggested authority statement. The [screen](../../tests/browser/extraction.spec.ts) shows both names. Earlier confirmed reviews show only recorded decisions. |
+| [Proposed actions](../../tests/aar-action-checks.test.ts) | "Report that the Director approved reopening" was stopped, but "The Director approved reopening" passed with the same finding link. | The direct claim is also stopped before acceptance. "Check whether the Director approved reopening" remains a valid proposal. The [service tests](../../tests/aar.test.ts) cover edits and manual review. The [browser check](../../tests/browser/aar.spec.ts) confirms that only the corrected version reaches print. This is a narrow wording check, not a truth test. |
+
+**Manual continuation.** The [integrated audit](../../evaluation/classhub-integrated-audit.mjs) now tests the approval wording on each copied draft and [replays all eight routes](../../evaluation/classhub-routes.mjs) for each package with AI disabled. Per package: 64 releases, 192 recipient deliveries, 40 team answers and 24 acknowledgements. It refused 64 releases without approval, 64 participant approval attempts, eight stale approvals after resuming, 24 mismatched follow-ups and 24 requests for disabled assistance. These are repeated checks on in-memory copies, not additional participant sessions. Both original archives remained unchanged.
+
+**Verification after correction.** A separate source checkout passed `npm run check` (370 tests, none skipped) and `npm run test:browser` (51 cases). The review screen was checked at desktop and mobile widths. The build retained the existing size warning for the main script. The input, source, extraction, earlier case, report, generation, confirmation and both integrated archive checks passed offline. These results verify the software, not the quality of a human decision.
+
+One repeat run during a separate build stopped at the test server's five-second readiness check, before the participant access test began. The same case passed on a separate run without changing the timeout or access checks.
+
+The [revised presentation](../handover/classhub.html) was checked offline at ten screen sizes, from a narrow phone to a projector. All nine sections, the three role choices and the revised answer were accessible. Small screens scroll vertically. The nine-page print copy included every role question and the clarification.
 
 ## Exercise evidence and independent review
 
@@ -312,7 +335,7 @@ The new interpreter (`response-interpretation-5`) supplied seven condition obser
 | Decision | Initial answer and live result | What was released |
 | --- | --- | --- |
 | 2 | A scoped hold, a named local decision maker and escalation if unavailable. Both conditions supported despite only partial coverage of the extent of disruption. | 2A, with reviewed advice. |
-| 3 | Requested the latest printed list and named the front desk to check it. All three conditions supported despite the current copy being unknown. The earlier case omitted a checker. | 3A, with reviewed advice. |
+| 3 | Requested the most recent class list and named the front desk to check it. The plan specifies a printed list; the answer proposed paper attendance without confirming possession of a printout. The earlier case omitted a checker. | 3A, with reviewed advice. |
 | 5 | Both groups required checks but disagreed on the Director's approval. The model identified one unresolved disagreement. The service withheld a recommendation. | After a neutral question the team revised its answer to a hold pending checks and the Director's decision. The previous review became stale. The facilitator chose 5A without a current recommendation. |
 
 The nine action labels were five present, three partial and one unclear. These describe the model, not the team. The single clarification was intentionally designed into the script. Two recommendations and an abstention **must not** be reported as three correct model predictions or as human agreement. Only the two current reviewed assessments entered the snapshot; both response revisions remain in its history. These are related contrast cases, not a random sample or a held-out estimate.

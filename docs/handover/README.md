@@ -1,6 +1,8 @@
 # TTX Platform | Form B handover
 
-**17 December 2026 | Technical proof of concept.** This pack is for the coordinator, not participants or independent reviewers. Use the fictional [14 December demonstration](../evaluation/validation-report.md#iteration-7-integrated-rehearsal), which needed an offline correction. The [15 December retest](../evaluation/classhub-alignment-10.md) used a revised profile and two facilitator edits. Keep its results separate. Neither is an independent evaluation.
+**17 December 2026 | Technical proof of concept.** This pack is for the coordinator. It reveals the outcomes. The fictional [14 December demonstration](../evaluation/validation-report.md#iteration-7-integrated-rehearsal) needed an offline correction. The [15 December retest](../evaluation/classhub-alignment-10.md) used a revised profile and two facilitator edits. Neither was a participant study.
+
+**Review decision:** Suitable for a supervised demonstration. Revise the exercise questions and draft report before reuse. The [delegated AI review](../evaluation/classhub-review-2026-12-17.md) gives the reasons, including which issues belong to the exercise rather than the organisation. It is separate from supervisor feedback and report approval.
 
 | I need to... | Open |
 | --- | --- |
@@ -13,7 +15,14 @@
 
 The demonstration baseline [ae8f900](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/commit/ae8f90046086f4b3840c3648569945597a98a415) includes the post-rehearsal schema change. The integrated trial started on `6467cf1` with the [trial runner](../../evaluation/classhub-trial.mjs) adapted for the [script](../../evaluation/classhub-seven.mjs). Iteration 8 adds documentation, an offline review export and the Docker test-fixture inclusion. The [separate subscription retest](../evaluation/validation-report.md#iteration-8-generation-retest) used one request and stopped at an unapproved package. It did not replace the played case.
 
-Use the [15 December alignment record](../evaluation/classhub-alignment-10.md) for the separate corrected run. Before transfer, check the actual source bundle for that record, the [plan review interface](../../src/ui/plan-changes.tsx), the [corrected exercise script](../../evaluation/classhub-ten.mjs) and the [confirmation audit](../../evaluation/classhub-confirmation-audit.mjs). The working application and offline checks depend on files that are not in the demonstration baseline.
+The [reviewed source revision](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/commit/8c6f77aa3d1180df2fa836edacd609fadef4f1a8) includes four files missing from the earlier baseline. They are project files, not additional software to install.
+
+| File | Purpose |
+| --- | --- |
+| [Plan review screen](../../src/ui/plan-changes.tsx) | Required to build the application. Shows changed and excluded statements before confirmation. |
+| [Corrected case](../../evaluation/classhub-ten.mjs) | Supplies the revised profile and scripted decisions for the retest. The trial runner and offline audit import it. |
+| [Confirmation check](../../evaluation/classhub-confirmation-audit.mjs) | Replays profile review on a separate copy of the 14 December evidence. It does not contact the AI provider. |
+| [Alignment record](../evaluation/classhub-alignment-10.md) | Explains the 15 December corrections, remaining limitations and evidence. It is not an application input. |
 
 Use the source tree as one unit. Keep [package-lock.json](../../package-lock.json) with the code, [config example](../../.env.example), [Compose](../../compose.yaml), [Dockerfile](../../Dockerfile), tests, scripts, evaluation fixtures and versioned sample documents. The compiled app, dependency directory, signed school paperwork, machine accounts, operator archives, reviewer returns and external AI login are not part of the source distribution. The source includes answer keys and scripts capable of requesting AI; do not run a trial script as a setup step.
 
@@ -31,7 +40,7 @@ The linked TypeScript functions are the actual instruction templates. Do not mai
 
 ## Example inputs
 
-**Assessed case.** Merlion Education, Tampines. Aim: test who can authorise ClassHub isolation, keep attendance and safe collection going, and decide when to reopen. Import only the [network PDF](../organisation/example-sme-02/01-Merlion-Network-Diagram.pdf) and [IRP v1.2](../organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf). Match the [source editions](../evaluation/classhub-rehearsal-2026-12-09.md#source-boundary). The one continuity note was to include uncertain collection and paper changes. Do not add a next-class time or a successful test result.
+**Assessed case.** Merlion Education, Tampines. Aim: test who can authorise ClassHub isolation, keep attendance and safe collection going, and decide when to reopen. Import only the [network PDF](../organisation/example-sme-02/01-Merlion-Network-Diagram.pdf) and [incident response plan v1.2](../organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf). The earlier three-page plan is not interchangeable with this edition. Match the [source editions](../evaluation/classhub-rehearsal-2026-12-09.md#source-boundary). The one continuity note was to include uncertain collection and paper changes. Do not add a next-class time or a successful test result.
 
 **Separate comparisons, not additional inputs to that run:**
 
@@ -41,7 +50,7 @@ The linked TypeScript functions are the actual instruction templates. Do not mai
 
 ## Human evidence
 
-**The candidate coordinates.** Keep first returns, reviewer identities, permissions and any follow-up files outside Git and out of the presentation. Use role codes and actual dates. Do not backdate retrospective reviews.
+**For any subsequent human review:** the coordinator keeps first returns, reviewer identities, permissions and any follow-up files outside Git and out of the presentation. Use role codes and actual dates. Keep the AI assessment out of both judgement passes.
 
 1. **Collect the first judgements.** Give an unexposed reviewer one iteration 7 decision sheet at a time, in order 2, 3, 5. Keep the original response, alternatives and reasons before sending the next. If someone has already seen the outcomes, record that limitation and use their views as informed feedback.
 2. **Add context without the outcome.** Once all first returns are recorded, supply the two original source PDFs and one context sheet at a time, again 2, 3, 5. The sheet adds common and role briefings and only messages sent before that decision. A later sheet may reveal how an earlier decision developed. Collect each judgement before releasing the next. Never distribute the entire folder.

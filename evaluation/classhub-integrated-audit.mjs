@@ -1,11 +1,12 @@
 /* global structuredClone */
-// A closed, single-run research copy only. Use the read adapters, never Store startup/migrations.
+// The closed archive is read-only. Manual route checks use fresh in-memory stores.
 import assert from 'node:assert/strict';
 import { log } from 'node:console';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { argv } from 'node:process';
 import { openIntegratedArchive, openCorrectedArchive } from './classhub-archive.mjs';
+import { checkRoutes } from './classhub-routes.mjs';
 import { opportunityGaps, reviewedPlan, reviewedReceipt } from './classhub-ten.mjs';
 import { aarReviewChecks } from '../src/contracts/aar-review-checks.js';
 import { generationProviderSchema } from '../src/contracts/generation.js';
@@ -448,6 +449,15 @@ try {
     }
     const issues = aarReviewChecks(output, snapshot).map((i) => i.kind);
     validateReviewedAar(output, snapshot, new Set());
+    // Keep the cited finding fixed. An assertion about approval must not
+    // pass as a proposal just because the source reference still resolves.
+    const probe = structuredClone(output);
+    const action = one(probe.improvementActions.filter((a) => a.id === 'a4'));
+    action.proposal = 'The Director approved reopening.';
+    validateAar(probe, snapshot);
+    assert.throws(() => validateReviewedAar(probe, snapshot, new Set()), /completed action/);
+    action.proposal = 'Check whether the Director approved reopening.';
+    validateReviewedAar(probe, snapshot, new Set());
     if (corrected) {
       // Trace the four recovered qualifications to current answers actually
       // quoted in the right objective, not just words found in the snapshot.
@@ -512,6 +522,7 @@ try {
     };
   });
   assert.equal(one(aar).status, 'ready');
+  const manualRoutes = checkRoutes({ draft, profile, pkg, members });
   log(
     JSON.stringify(
       {
@@ -526,6 +537,7 @@ try {
         acknowledgements: branches.length,
         branches,
         aar,
+        manualRoutes,
       },
       null,
       2,

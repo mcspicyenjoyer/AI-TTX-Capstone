@@ -38,6 +38,13 @@ function draft(proposal: string, findingIds = ['restore']): ReviewedAarOutput {
 
 test('a proposal is not proof of action, approval or a recovery result', () => {
   for (const text of [
+    'The Director approved reopening.',
+    'The report says the Director approved the reopening.',
+    'The team requested checks. The Director approved reopening.',
+    'The backup was disconnected.',
+    'IT disconnected the backup drive.',
+    'Staff reopened the service.',
+    'Reconnection was approved.',
     'Record that the NAS was disconnected.',
     'Check the incident log and record that the NAS was disconnected.',
     'Report that the Director approved reopening.',
@@ -63,6 +70,18 @@ test('a proposal is not proof of action, approval or a recovery result', () => {
 
 test('leave future steps, missing evidence and uncertain results alone', () => {
   for (const text of [
+    'Record whether the Director approved reopening.',
+    'Ask who approved reopening.',
+    'Find out which staff member approved the return to normal use.',
+    'Review the approved reopening criteria.',
+    'Record the approved reopening procedure.',
+    'Use approved reopening criteria.',
+    'Follow approved reconnection procedures.',
+    'Keep an approved reopening checklist.',
+    'Who disconnected the backup drive?',
+    'The team has not confirmed whether the backup was disconnected.',
+    'It is unclear who reopened the service.',
+    'Before using the service, check if reconnection was approved.',
     'If ransomware is suspected, ask IT to disconnect the NAS.',
     'Check whether the NAS was disconnected.',
     'Record who can approve reopening.',

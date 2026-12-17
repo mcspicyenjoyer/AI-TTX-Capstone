@@ -152,6 +152,10 @@ test('AAR holds misleading drafts for correction and verifies every review route
   change.objectives[0]!.strengths[0]!.evidence[0]!.quote = 'No reconnection; review at 13:30.';
   change.improvementActions[0]!.findingIds = ['gap-1'];
   assert.throws(() => review(current, 'edit', change), /test or recovery/);
+  change.improvementActions[1]!.proposal = 'The Director approved reopening.';
+  assert.throws(() => review(current, 'edit', change), /completed action/);
+  assert.throws(() => review(manual, 'override', change), /completed action/);
+  assert.deepEqual(service.get(context.actor, context.runId, ai.record.id), current);
   change.improvementActions[1]!.proposal = 'Check whether the restore test succeeded.';
   assert.equal(review(current, 'edit', change).record.review?.decision, 'edit');
   assert.equal(review(manual, 'reject').record.review?.output, null);

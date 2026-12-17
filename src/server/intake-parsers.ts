@@ -362,7 +362,7 @@ export async function parseSource(
     return {
       units: bounded(units),
       warnings: [
-        'UTF-8 text only; Markdown is not rendered and links or embedded instructions are never executed.',
+        'The document appears as plain text. The application does not open links or run instructions in the file.',
       ],
     };
   }

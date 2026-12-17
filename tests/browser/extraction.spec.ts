@@ -276,6 +276,7 @@ test('plan changes show edited wording and let reviewers restore or explain excl
     const anchor = 'The Bookings service records appointment requests.';
     const revised = 'Records appointment requests.';
     const conditional = 'If the primary backup is unavailable, check the reserve copy.';
+    const duty = 'The supervisor approves a return to normal use.';
     const source = await service.upload(actor, id, {
       commandId: 'upload',
       expectedRevision: 1,
@@ -284,7 +285,7 @@ test('plan changes show edited wording and let reviewers restore or explain excl
       kind: 'irp',
       version: '1',
       format: 'text',
-      content: Buffer.from([anchor, conditional].join('\n')).toString('base64'),
+      content: Buffer.from([anchor, conditional, duty].join('\n')).toString('base64'),
       synthetic: true,
     });
     const sourceId = source.draft.sources[0]!.id;
@@ -304,11 +305,18 @@ test('plan changes show edited wording and let reviewers restore or explain excl
             evidence: evidence(anchor, 1),
             review: 'pending',
           },
+          {
+            id: 'lead',
+            kind: 'role',
+            name: 'Supervisor',
+            evidence: evidence(duty, 3),
+            review: 'pending',
+          },
         ],
-        claims: [anchor, conditional].map((value, index) => ({
+        claims: [anchor, conditional, duty].map((value, index) => ({
           id: 'fact-' + (index + 1),
-          subjectId: 'service',
-          predicate: 'description',
+          subjectId: value === duty ? 'lead' : 'service',
+          predicate: value === duty ? 'authority' : 'description',
           objectId: null,
           value,
           status: 'fact',
@@ -323,7 +331,10 @@ test('plan changes show edited wording and let reviewers restore or explain excl
       expectedRevision: 3,
       expectedHash: proposed.contentHash,
       organisationName,
-      entities: [{ ...proposed.draft.entities[0]!, review: 'accepted' }],
+      entities: [
+        { ...proposed.draft.entities[0]!, review: 'accepted' },
+        { ...proposed.draft.entities[1]!, name: 'Duty supervisor', review: 'accepted' },
+      ],
       claims: [
         {
           ...proposed.draft.claims[0]!,
@@ -332,6 +343,7 @@ test('plan changes show edited wording and let reviewers restore or explain excl
           review: 'accepted',
         },
         { ...proposed.draft.claims[1]!, value: 'Check the reserve copy.', review: 'rejected' },
+        { ...proposed.draft.claims[2]!, review: 'accepted' },
       ],
       rationale: 'Keep the booking process only.',
     });
@@ -345,9 +357,15 @@ test('plan changes show edited wording and let reviewers restore or explain excl
     await login(page, 'facilitator');
     await openReview();
     await expect(page.getByRole('tab', { name: /Source checks/ })).toHaveCount(0);
-    const changes = page.getByRole('region', { name: 'Plan changes' });
-    await expect(changes.getByText('Suggested: Bookings: ' + anchor)).toBeVisible();
-    await expect(changes.getByText('Kept: Bookings: ' + revised)).toBeVisible();
+    const changes = page.getByRole('region', { name: 'Changes to plan statements' });
+    await expect(changes.getByRole('status')).toContainText('Reasons selected: 0 of 3');
+    await expect(changes.locator('dd').first()).toHaveCSS('text-align', 'left');
+    await expect(changes.getByText('Bookings: ' + anchor)).toBeVisible();
+    await expect(changes.getByText('Bookings: ' + revised)).toBeVisible();
+    const renamed = changes.locator('section').filter({ hasText: duty });
+    await expect(renamed.getByText(/What Supervisor can approve/)).toBeVisible();
+    await expect(renamed.getByText(/What Duty supervisor can approve/)).toBeVisible();
+    await expect(renamed.getByText(/The name linked to this duty changed/)).toBeVisible();
     const edited = changes.locator('section').filter({ hasText: anchor });
     await edited.getByText('Source passages', { exact: true }).click();
     await expect(edited.getByText('Suggested only')).toBeVisible();
@@ -357,7 +375,8 @@ test('plan changes show edited wording and let reviewers restore or explain excl
     await excluded.getByText('Source passages', { exact: true }).click();
     await changes.getByRole('button', { name: 'Response plan / line 2' }).click();
     await expect(page.locator('.intake-source-pane pre')).toHaveText(conditional);
-    const checked = page.getByLabel(/I checked the sources/);
+    await expect(page.getByText(/The document appears as plain text/)).toBeVisible();
+    const checked = page.getByLabel(/The reviewer has checked the sources/);
     await expect(checked).toBeDisabled();
     await fits(page);
     await page.screenshot({ path: info.outputPath('plan-changes-desktop.png'), fullPage: true });
@@ -382,17 +401,29 @@ test('plan changes show edited wording and let reviewers restore or explain excl
     await changes
       .getByRole('combobox', { name: 'Reason for statement 1' })
       .selectOption('corrected');
+    await expect(checked).toBeDisabled();
+    await expect(changes.getByRole('status')).toContainText('Reasons selected: 2 of 3');
+    await renamed
+      .getByRole('combobox', { name: 'Reason for statement 3' })
+      .selectOption('corrected');
     await expect(checked).toBeEnabled();
     await checked.check();
     await page.getByRole('button', { name: 'Confirm profile' }).click();
     await expect(page.getByText('Confirmed profile', { exact: true })).toBeVisible();
     await page.reload();
     await openReview();
-    await expect(changes.getByText('Corrected the statement')).toBeVisible();
+    await expect(changes.getByText('Corrected the statement')).toHaveCount(2);
     await expect(changes.getByText('Outside this exercise')).toBeVisible();
+    const history = page.getByText('Exclude backup procedures.');
+    await expect(history).toBeHidden();
+    await page.getByText('Source review history', { exact: true }).click();
+    await expect(history).toBeVisible();
     const ref = service.get(actor, id).draft.confirmedProfile!;
     const { profile } = store.profile(ref.profileId, ref.revisionId)!;
-    expect(profile.environment?.claims).toMatchObject([{ id: 'fact-1', value: revised }]);
+    expect(profile.environment?.claims).toMatchObject([
+      { id: 'fact-1', value: revised },
+      { id: 'fact-3', subjectId: 'lead', value: duty },
+    ]);
   } finally {
     store.close();
   }
