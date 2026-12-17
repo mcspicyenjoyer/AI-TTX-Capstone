@@ -2,7 +2,7 @@
 
 **Form B | Technical tabletop | Blank coordinator copy.** Use only the relevant sections. Keep the completed return outside the repository. Use role codes and dates, not names or contact details. Participation and sharing must follow the agreed study conditions.
 
-**Order matters.** For independent branch comparison issue only the three blank decision sheets first. Do not send the project folder, worksheet, audit, AAR or report. Save each person's private first return before discussion. The coordinator can then provide the full context for a second pass and collect the other evidence below. Do not ask someone who knows the answers to certify a blind judgement.
+**Order matters.** Use the [coordinator sequence](../handover/README.md#human-evidence). Issue decisions 2, 3 and 5 individually. Save all first answers, then issue the earlier context for each decision in that order. Record each contextual judgement before the next sheet. Only then reveal recommendations, actual choices and later outcomes. Do not share the project folder, this return, the AAR or the presentation in either pass.
 
 ## 1. Independent decisions
 
@@ -10,13 +10,13 @@ Each numbered decision sheet already contains the response, action criteria and 
 
 Reviewer code and relevant experience: __________   Date: __________   Case/version: __________
 
-| Decision | Return reference and first choice (A/B/clarify/abstain) | Blind and complete? If not, why? | After seeing wider context, any change and reason? |
+| Decision | First return, date and choice (A/B/clarify/abstain) | Blind and complete? If not, why? | Context return, date and choice before disclosure |
 | --- | --- | --- | --- |
 | 2 | | | |
 | 3 | | | |
 | 5 | | | |
 
-The analyst can calculate comparisons **after** the first returns are locked. Keep missing, exposed and unrateable cases separate. Do not replace a first choice with a discussion outcome.
+Record the date and time the outcomes were disclosed: __________. If context or an outcome was seen early, record which decisions were affected. Retain the original reasons and changes on the sheets. Do not count contextual judgements as extra independent cases. Keep exposed, missing and unrateable cases separate.
 
 ## 2. Supervisor or subject-matter feedback
 
@@ -26,7 +26,7 @@ One line per review, not necessarily six different people or meetings. Record ac
 | --- | --- | --- | --- |
 | Profile design: can facts, authority, assumptions, conflicts and unknowns be distinguished? | | | |
 | Extraction: what decision-changing source detail is missing, unsupported or misrepresented? | | | |
-| Scenario and event list: could the intended function make a realistic decision using what it actually received? | | | |
+| Scenario and event list: did each relevant function receive the question and plan instruction in time? What was not represented? | | | |
 | Adaptive branches: is each trigger fair, including a hold or an unclear answer? Does the follow-up fit? | | | |
 | After-action report: are claims and actions supported, attributed and useful? Which change matters first? | | | |
 | Final validation: which claims can the evidence sustain? What remains untested? | | | |

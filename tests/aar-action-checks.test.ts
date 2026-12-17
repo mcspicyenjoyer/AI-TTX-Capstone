@@ -36,8 +36,13 @@ function draft(proposal: string, findingIds = ['restore']): ReviewedAarOutput {
   };
 }
 
-test('a proposal is not proof that recovery or a restore test succeeded', () => {
+test('a proposal is not proof of action, approval or a recovery result', () => {
   for (const text of [
+    'Record that the NAS was disconnected.',
+    'Check the incident log and record that the NAS was disconnected.',
+    'Report that the Director approved reopening.',
+    'Note that IT disconnected the backup drive.',
+    'State that reconnection was approved.',
     'Record that the restore test succeeded.',
     'Check the log and record that the restore test succeeded.',
     'The restore test did not pass. Ask who can arrange a new test.',
@@ -58,6 +63,13 @@ test('a proposal is not proof that recovery or a restore test succeeded', () => 
 
 test('leave future steps, missing evidence and uncertain results alone', () => {
   for (const text of [
+    'If ransomware is suspected, ask IT to disconnect the NAS.',
+    'Check whether the NAS was disconnected.',
+    'Record who can approve reopening.',
+    'If written approval is available, record that the Director approved reopening.',
+    'Do not report that the NAS was disconnected without evidence.',
+    'Record that IT proposed disconnecting the backup drive.',
+    'Record that it is unclear whether the NAS was disconnected.',
     'Check whether the latest restore test succeeded.',
     'Ask if the restore test passed and obtain its report.',
     'No evidence shows that recovery is complete.',

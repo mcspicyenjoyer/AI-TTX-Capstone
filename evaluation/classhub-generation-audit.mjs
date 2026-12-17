@@ -48,10 +48,12 @@ try {
   const pkg = compileGeneratedPackage(draft, profile);
   assert(pkg.injects.length === 11 && pkg.injects.every((c) => c.roleBodies.length === 3));
   assert.deepEqual(packageCoverageProblems(output), []);
+  const prompt = generationPromptVersionFor(profile, draft.familyId, draft.branchWordingVersion);
+  assert.equal(prompt, 'internal-support-2-scope-1');
   log({
     profileHash,
     schemaVersion,
-    prompt: generationPromptVersionFor(profile, draft.familyId),
+    prompt,
     status: draft.status,
     pending: reviews.length,
     views: pkg.injects.flatMap((c) => c.roleBodies).length,

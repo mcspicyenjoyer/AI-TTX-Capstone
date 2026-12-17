@@ -20,6 +20,7 @@ import { contentHash, fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import {
   compileGeneratedPackage,
+  generationWordingFor,
   packageCoverageProblems,
   sameBinding,
   validateGeneratedPlan,
@@ -169,7 +170,7 @@ export class GenerationService {
       const draft: PackageDraft = {
         id: `package-${randomUUID()}`,
         wordingVersion: 'plain-1',
-        branchWordingVersion: 'decision-evidence-2',
+        branchWordingVersion: generationWordingFor(family.targets),
         familyId,
         ownerId: actor.id,
         revision: 1,
@@ -204,12 +205,13 @@ export class GenerationService {
       if (!draft) return null;
       try {
         const profile = this.requireTarget(this.store.actor(draft.ownerId)!, draft.target);
+        const branchWordingVersion = draft.branchWordingVersion ?? 'decision-evidence-2';
         this.store.generation.save(
           {
             ...draft,
             revision: draft.revision + 1,
             status: 'running',
-            branchWordingVersion: 'decision-evidence-2',
+            branchWordingVersion,
             updatedAt: new Date().toISOString(),
           },
           'generation-started',
@@ -218,6 +220,7 @@ export class GenerationService {
           id: draft.id,
           target: draft.target,
           profile,
+          branchWordingVersion,
           familyId: draft.familyId ?? 'suspected-ransomware-file-unavailability',
         };
       } catch {

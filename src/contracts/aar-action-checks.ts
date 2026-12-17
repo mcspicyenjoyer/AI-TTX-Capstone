@@ -10,6 +10,10 @@ const testResult =
   /\b(?:tests?|restore|restoration|recovery|backups?) (?:has |have |was |were |is |are |been |fully |successfully ){0,3}(?:succeeded|passed|successful|a success|complete|completed|worked|failed|unsuccessful|did not pass)\b/;
 const recovered =
   /\b(?:(?:was|were|is|are|has been|have been|we|they|team|staff|provider) (?:fully |successfully )?(?:restored|recovered)|(?:restored|recovered) successfully)\b/;
+// Naming an approver or proposing isolation is not evidence of either event.
+const completedStep =
+  /\b(?:(?:was|were|has been|have been) (?:disconnected|isolated|reconnected|reopened)|(?:disconnected|isolated|reconnected) the (?:nas|server|backup|network)|approved (?:reopening|reconnection|restoration|(?:a )?return(?:ing)? to normal use)|(?:reopening|reconnection|restoration) was approved)\b/;
+const reportStep = /\b(?:record|report|state|announce|note|document|say) that (?:[\w'-]+ ){0,8}$/;
 const qualified =
   /\b(?:whether|if|until|unless|when|once|after|before|not|never|no|without|cannot|unknown|unclear|unconfirmed|check|verify|establish|confirm|can be|will be|should be|to be)\b/;
 
@@ -21,9 +25,11 @@ function assertsOutcome(text: string) {
       .match(/[^.!?;]+[.!?;]?/g) ?? []
   ).some((sentence) => {
     if (sentence.endsWith('?')) return false;
-    const outcome = testResult.exec(sentence) ?? recovered.exec(sentence);
+    const result = testResult.exec(sentence) ?? recovered.exec(sentence);
+    const outcome = result ?? completedStep.exec(sentence);
     if (!outcome) return false;
     const lead = sentence.slice(0, outcome.index);
+    if (!result && !reportStep.test(lead)) return false;
     // An earlier request to check something else need not qualify a later
     // instruction to report a result. Keep explicit conditions in force.
     const assertion = /\b(?:and|then) (?:record|report|state|announce|note|say) that\b/.test(lead);
@@ -84,7 +90,7 @@ export function aarActionChecks(output: ReviewedAarOutput): AarActionCheck[] {
         kind: 'outcome',
         actionId,
         message:
-          'This reads as a completed test or recovery. Describe the next check, not a result.',
+          'This reads as a completed action, test or recovery. Describe the next check, not a result.',
       });
       continue;
     }

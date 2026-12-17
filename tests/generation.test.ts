@@ -22,6 +22,7 @@ import {
   validateGeneratedPlan,
   generationPrompt,
   generationPromptVersionFor,
+  expectedActionMatches,
   plainEvidenceText,
   compileGeneratedPackage,
   legacyReadingBody,
@@ -47,8 +48,10 @@ import { codexOutputSchema } from '../src/server/codex-extraction.js';
 import {
   GeneratedPlanOutputSchema,
   GeneratedPlanSchema,
+  GenerationJobSchema,
   playerRoles,
 } from '../src/contracts/generation.js';
+import { readStored } from '../src/server/validation.js';
 import { readPackage } from '../src/server/exercise-validation.js';
 import { contentHash } from '../src/server/integrity.js';
 
@@ -198,6 +201,98 @@ test('preparation review invalidates every acceptance persists and rejects stale
   } finally {
     reopened.close();
   }
+});
+
+test('the internal rubric follows the queued wording from worker prompt to each role and criterion', () => {
+  const profile = structuredClone(generationProfile);
+  profile.profileId = 'test-internal-rubric';
+  profile.environment!.claims.find((item) => item.id === 'fs-support')!.objectId = 'imran';
+  profile.exerciseNotes = [{ topic: 'timing', status: 'private' }];
+  const target = {
+    ...generationTarget,
+    profileId: profile.profileId,
+    profileHash: contentHash(JSON.stringify(profile)),
+  };
+  store.transaction(() => store.publishIntakeProfile(profile, actor));
+  service = new GenerationService(store, target, true);
+  const output = withFollowUps(generationPlan(target));
+  output.facilitatorSupplierIds = [];
+  output.roles.find((r) => r.roleId === 'internal-it')!.briefingEvidence = [
+    { claimId: 'fs-support', status: 'fact' },
+  ];
+  for (const item of [...output.positions, ...output.followUps!])
+    item.facilitatorNotes = item.facilitatorNotes.filter((n) => n !== 'suppliers-by-facilitator');
+
+  const queued = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+  assert.equal(queued.branchWordingVersion, 'decision-evidence-3');
+  function complete(draft: PackageDraft) {
+    const job = readStored(GenerationJobSchema, service.claim());
+    assert.equal(job.id, draft.id);
+    assert.equal(job.branchWordingVersion, draft.branchWordingVersion);
+    const prompt = generationPrompt(
+      job.profile,
+      job.target,
+      job.familyId,
+      job.branchWordingVersion,
+    );
+    const version = generationPromptVersionFor(job.profile, job.familyId, job.branchWordingVersion);
+    assert.ok(
+      service.complete({ id: job.id, failed: false, output, inputTokens: 1, outputTokens: 1 })
+        .saved,
+    );
+    const pkg = service.get(actor, job.id).preview!;
+    const questions = pkg.injects
+      .flatMap((i) => i.roleBodies!.map((r) => r.body.split('Discussion:\n')[1] ?? ''))
+      .join('\n');
+    const criteria = pkg.injects.flatMap((i) => i.evaluationCriteria ?? []).join('\n');
+    for (const item of output.positions) {
+      const inject = pkg.injects.find((i) => i.id === 'position-' + item.position)!;
+      for (const [index, key] of item.expectedActions.entries()) {
+        const action = inject.expectedActions![index]!;
+        assert.ok(expectedActionMatches(key, action));
+        assert.ok(prompt.includes(action));
+        assert.ok(
+          prompt.includes(inject.evaluationCriteria![item.evaluationCriteria.indexOf(key)]!),
+        );
+      }
+    }
+    return { prompt, version, questions, criteria };
+  }
+  const current = complete(queued);
+  assert.equal(current.version, 'internal-support-3-scope-1');
+  assert.equal(current.prompt, generationPrompt(profile, target));
+  assert.match(current.prompt, /B\.21\.4: practise who would decide/);
+  assert.match(current.prompt, /BEFORE or AT the decision, not only in an optional branch/);
+  assert.match(current.prompt, /backup-protection instruction, including its trigger/);
+  assert.match(current.prompt, /Preserve qualifications like "where possible"/);
+  assert.match(current.questions, /when\? Who decides, who acts/);
+  assert.match(current.questions, /Who decides what work can continue/);
+  assert.match(current.questions, /Who checks the recovered work before use/);
+  assert.doesNotMatch(current.questions, /who can approve reconnecting|Merlion|ClassHub/);
+  assert.match(current.criteria, /internet access.*backup rule triggered by suspicion/);
+  assert.match(current.criteria, /latest copy.*not who will check/);
+  assert.match(current.criteria, /Asking for confirmation is not receiving it/);
+  assert.match(
+    current.criteria,
+    /off the live network where possible.*Consultation is not approval/,
+  );
+  assert.match(
+    current.criteria,
+    /Permission to restore or reconnect does not by itself authorise normal use/,
+  );
+
+  // A worker starting after an upgrade must not change an earlier request's rubric.
+  const earlier: PackageDraft = {
+    ...queued,
+    id: 'earlier-job',
+    branchWordingVersion: 'decision-evidence-2',
+  };
+  store.transaction(() => store.generation.save(earlier, 'generation-requested'));
+  const legacy = complete(earlier);
+  assert.equal(legacy.version, 'internal-support-2-scope-1');
+  assert.match(legacy.questions, /who can approve reconnecting/);
+  assert.doesNotMatch(legacy.prompt, /Who decides, who acts|B\.21\.4: practise/);
+  assert.doesNotMatch(legacy.criteria, /Consultation is not approval/);
 });
 
 test('a confirmed five-answer intake alone can reach a locked internal exercise', () => {

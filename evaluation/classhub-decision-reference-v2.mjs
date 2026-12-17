@@ -69,12 +69,30 @@ const anchors = [
     'Internet service provider Internet connection problems Business hotline on the monthly bill',
   ],
 ];
-for (const [n, text] of anchors)
+// Later checks on who should be consulted, not new items in the D1-D8 comparison.
+const scope = [
+  [4, 'Data Protection Officer (DPO)'],
+  [4, 'Assesses whether personal data is affected.'],
+  [
+    5,
+    'High Affects ClassHub, the office server or many systems, disrupts lessons, or involves a large amount of personal data. Ransomware. ClassHub unavailable. Student records accessed by an outsider or published online. Full IRT',
+  ],
+  [
+    6,
+    'Within two weeks after a Medium or High incident, the Centre Manager is to hold a review with the IRT covering what happened, what worked well and what should be improved.',
+  ],
+];
+for (const [n, text] of [...anchors, ...scope])
   assert.equal(page(n).split(text).length - 1, 1, 'Check reference on p.' + n + ': ' + text);
+
+const team = page(4).split('3.1 Incident Response Team')[1].split('3.2')[0];
+assert.match(
+  team,
+  /Data Protection Officer \(DPO\).{0,70}Assesses whether personal data is affected\./,
+);
 
 // A narrower citation is genuine but no longer identifies the intended row.
 assert.equal(page(3).split('Office server IT Executive').length - 1, 2);
 log(
-  anchors.length +
-    ' ClassHub source anchors verified. The abbreviated register span matches twice.',
+  `${anchors.length} ClassHub source anchors and ${scope.length} separate scope references verified. The abbreviated register span matches twice.`,
 );

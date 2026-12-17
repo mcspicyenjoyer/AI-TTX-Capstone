@@ -182,6 +182,19 @@
 .intake-checks p {
   margin: 4px 0;
 }
+.plan-changes {
+  overflow-wrap: anywhere;
+  margin-bottom: 20px;
+}
+.plan-changes h4 {
+  margin: 20px 0 0;
+}
+.plan-changes summary {
+  margin-top: 8px;
+}
+.plan-changes .check-actions label {
+  min-width: 0;
+}
 .intake-checks blockquote {
   margin: 10px 0 2px;
   padding-left: 12px;

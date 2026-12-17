@@ -29,11 +29,11 @@ The earlier reference stopped before the notification clause. If staff are unsur
 
 ## What the archived material contained
 
-Numbers in the first two columns are claim positions in the original return and separate retry. The final column refers to the [manually reconciled profile](../../evaluation/classhub-trial.mjs#L175) used for generation. The comparison checks the claim and explanation; a detail present only in the citation is available for correction but was not communicated by the claim.
+Numbers in the first two columns are claim positions in the original return and separate retry. The final column refers to the [9 December manual profile](classhub-rehearsal-2026-12-09.md), not the [revised rehearsal script](validation-report.md#iteration-9-profile-confirmation). The comparison checks the claim and explanation; a detail present only in the citation is available for correction but was not communicated by the claim.
 
 | Decision | Original, rejected | Retry, pending | Manual, confirmed for rehearsal |
 | --- | --- | --- | --- |
-| D1, D2 | 6 uses the repeated fragment; 27-28 cover authority. | 6 adds role evidence, not the full register row; 34-35 cover authority. | Facts 2-4 use the full row and distinguish local and wider authority. None of the three accounts captures the unreachable-manager route. |
+| D1, D2 | 6 uses the repeated fragment; 27-28 cover authority. | 6 adds role evidence, not the full register row; 34-35 cover authority. | Facts 2-4 use the full row and distinguish local and wider authority, but fact 4 leaves the internet limit in the citation only. None of the three accounts captures the unreachable-manager route. |
 | D3, D4 | 34 names the fallback and Operations update. | 33 names the fallback and later update. | Fact 10 keeps "latest" but not the front desk role. Fact 11 keeps supervision and parent verification. Its excerpt identifies the front desk and recorded number, but neither claim nor excerpt includes Centre Manager notification. Both model returns missed the uncertain-collection rule entirely. |
 | D5, D6 | 27 names restoration approval but the performer appears only in the quote. 28 retains normal-use approval. | 34-36 distinguish restoration roles and normal-use approval. | Facts 5-7 retain the restoration roles, joint check, reconciliation and Director approval. Neither model's paper update alone conveys the joint check. All three omit the separate reconnection consultation. |
 | D7 | 25-26 give the values as proposals; 24 leaves the result unknown. | 31-32 identify plan targets; 30 leaves the result unknown. | Facts 8, 9 and 14 preserve both targets and the missing result. |
@@ -41,6 +41,12 @@ Numbers in the first two columns are claim positions in the original return and 
 
 Preserve the [v1 audit](classhub-extraction-audit.md#decision-critical-coverage): **6/13** and **10/13** complete positive facts under its original rule, with one of two unknowns explicit in each output. D1-D8 are grouped review checks, not a new denominator or a held-out benchmark. No records were amended, no live extraction was performed for this comparison and no independent acceptance is implied.
 
+## Who should be involved?
+
+**Supplementary review, 17 December.** This is a check on exercise scope, not a ninth decision or a change to the original comparison. Page 5 classifies ClassHub unavailability as High and calls for the full incident response team. Page 4 assigns the Data Protection Officer responsibility for assessing whether personal data is affected. A service interruption does not establish that it was. Page 6 sets a review period for an actual incident, not a deadline for this exercise.
+
+In both saved cases the proposed profile included the role and a separate authority statement. The scripted review excluded both. The final packages do not explicitly represent the role. Before the next exercise, agree who will request advice and how the adviser will be involved. Record a simulated consultation as such. Do not score an absent adviser or change a historical result. See the [scope and debrief notes](../cyber-trust.md#classhub-walkthrough).
+
 ## Reproduce the source check
 
-With dependencies installed, run `node --import tsx evaluation/classhub-decision-reference-v2.mjs` from the project root. The [checker](../../evaluation/classhub-decision-reference-v2.mjs) pins the versioned PDF hash, parses its 12 pages, verifies 17 exact spans after whitespace normalisation and checks that the abbreviated register citation occurs twice. It needs no private archive or provider. It verifies the passages, not the semantic judgements. Comparing the archived returns requires the separate [archive procedure](classhub-extraction-audit.md#reproduction-and-limits).
+With dependencies installed, run `node --import tsx evaluation/classhub-decision-reference-v2.mjs` from the project root. The [checker](../../evaluation/classhub-decision-reference-v2.mjs) pins the versioned PDF hash, parses its 12 pages, verifies 17 original spans and four separate scope references after whitespace normalisation, and checks that the abbreviated register citation occurs twice. It needs no private archive or provider. It verifies the passages, not the semantic judgements. Comparing the archived returns requires the separate [archive procedure](classhub-extraction-audit.md#reproduction-and-limits).

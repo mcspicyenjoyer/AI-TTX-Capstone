@@ -19,6 +19,7 @@ import {
 } from '../contracts/generation.js';
 import { ApiError, request } from './api.js';
 import { claimWording } from '../contracts/claim-wording.js';
+import { reconnectionChecks } from '../contracts/reconciliation.js';
 import { FamilyAssessmentView, ThreatPathwayView } from './threat-pathway.js';
 import { ArtefactImageEditor, EvidenceImages } from './artefact-images.js';
 import { RoleMessages } from './exercise-blocks.js';
@@ -200,6 +201,14 @@ export function PackageWorkspace({
   const disabled = busy || !!pending;
   const unsaved = dirty || preparationDirty || followUpDirty;
   const editable = view?.draft.status === 'review';
+  const boundProfile =
+    context?.target &&
+    view?.draft.target.profileId === context.target.profileId &&
+    view.draft.target.profileRevisionId === context.target.profileRevisionId &&
+    view.draft.target.profileHash === context.target.profileHash
+      ? context.profile
+      : null;
+  const checks = editable && boundProfile ? reconnectionChecks(view.draft, boundProfile) : [];
   const inject = view?.preview?.injects[positionIndex];
   // The edited plan's own family decides the choices offered in the editors.
   const family =
@@ -426,7 +435,7 @@ export function PackageWorkspace({
               if (
                 !context?.target ||
                 !window.confirm(
-                  'Use this confirmed profile version and your local ChatGPT subscription to draft one exercise? The full source documents will not be sent.',
+                  'Use your ChatGPT subscription to draft this exercise? This sends the confirmed organisation profile, source references and supporting excerpts, plus any exercise aim and planning notes.',
                 )
               )
                 return;
@@ -501,14 +510,7 @@ export function PackageWorkspace({
             >
               <ThreatPathwayView
                 pathway={view.pathway}
-                describeClaim={
-                  context?.target &&
-                  view.draft.target.profileId === context.target.profileId &&
-                  view.draft.target.profileRevisionId === context.target.profileRevisionId &&
-                  view.draft.target.profileHash === context.target.profileHash
-                    ? claimDescription
-                    : undefined
-                }
+                describeClaim={boundProfile ? claimDescription : undefined}
               />
             </div>
           )}
@@ -524,21 +526,38 @@ export function PackageWorkspace({
               <details className="briefing-coverage">
                 <summary>Who decides, who advises and who shares updates?</summary>
                 <p>
-                  Check who covers each responsibility. Note any gaps and record who actually took
-                  part separately.
+                  Who needs to be involved at this level of disruption? Check the response plan. For
+                  each decision, identify who can approve it, who will act and whose advice is
+                  needed. Will each person have the right information in time?
                 </p>
                 <p>
-                  <a href="https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf#page=107">
+                  <a
+                    href="https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf#page=107"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     Cyber Trust B.21.3
                   </a>{' '}
-                  identifies these groups as typically involved in incident response:
+                  covers checking that responders can be reached. Examples include:
                 </p>
                 <ul>
                   {ctmResponseGroups.map((group) => (
                     <li key={group}>{group}</li>
                   ))}
                 </ul>
-                <p>These are responsibilities to cover, not four extra participants.</p>
+                <p>
+                  For{' '}
+                  <a
+                    href="https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf#page=108"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Cyber Trust B.21.4
+                  </a>{' '}
+                  (Promoter, H224), note who took part and what they could explain or decide. One
+                  person can cover several duties. Record separately any role that was simulated or
+                  not tested.
+                </p>
               </details>
               {!editable && (
                 <>
@@ -1171,6 +1190,23 @@ export function PackageWorkspace({
           </div>
           <section className="run-section">
             <h2>Package approval</h2>
+            {!!checks.length && (
+              <div className="run-notice" role="status" aria-label="Reconnection review">
+                <strong>Who can answer the reconnection question?</strong>
+                <ul>
+                  {checks.map(({ position, roleId, claimId, missing }) => (
+                    <li key={position + ':' + claimId}>
+                      Update {position}:{' '}
+                      {missing === 'evidence'
+                        ? 'The team is asked about reconnecting. Check that the person responsible has the plan instruction by this point.'
+                        : roleName(roleId) +
+                          ' has a duty under the plan. Check whether they should also be asked about reconnecting.'}{' '}
+                      {claimDescription(claimId)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {view.draft.status === 'frozen' ? (
               <details>
                 <summary>Approved exercise reference</summary>

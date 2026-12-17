@@ -50,6 +50,29 @@ export const ProposalSchema = Type.Object(
   },
   strict,
 );
+const PlanChangeSchema = Type.Object(
+  {
+    original: CandidateClaimSchema,
+    subjectName: EntitySchema.properties.name,
+    objectName: Type.Union([EntitySchema.properties.name, Type.Null()]),
+  },
+  strict,
+);
+const PlanReviewSchema = Type.Array(
+  Type.Object(
+    {
+      claimId: IdSchema,
+      decision: Type.Union([
+        Type.Literal('corrected'),
+        Type.Literal('covered-elsewhere'),
+        Type.Literal('outside-scope'),
+        Type.Literal('unsupported'),
+      ]),
+    },
+    strict,
+  ),
+  { minItems: 1, maxItems: 300 },
+);
 export const IntakeSchema = Type.Object(
   {
     id: IdSchema,
@@ -62,6 +85,7 @@ export const IntakeSchema = Type.Object(
     updatedAt: Type.String({ format: 'date-time' }),
     sources: Type.Array(IntakeSourceSchema, { maxItems: 10 }),
     ...ProposalSchema.properties,
+    planReview: Type.Optional(PlanReviewSchema),
     confirmedProfile: Type.Union([
       Type.Object({ profileId: IdSchema, revisionId: IdSchema }, strict),
       Type.Null(),
@@ -72,6 +96,7 @@ export const IntakeSchema = Type.Object(
 export const IntakeViewSchema = Type.Object(
   {
     draft: IntakeSchema,
+    planChanges: Type.Optional(Type.Array(PlanChangeSchema, { maxItems: 300 })),
     contentHash: Type.String({ pattern: '^[a-f0-9]{64}$' }),
     extractionAvailable: Type.Boolean(),
     extractionJob: Type.Union([ExtractionJobSchema, Type.Null()]),
@@ -154,6 +179,7 @@ export const ConfirmIntakeSchema = Type.Object(
     ...command,
     acknowledgeUncertainties: Type.Literal(true),
     exerciseNotes: ProfileSchema.properties.exerciseNotes,
+    planReview: Type.Optional(PlanReviewSchema),
   },
   strict,
 );
@@ -164,6 +190,8 @@ export const ConfirmIntakeResultSchema = Type.Object(
 export type SourceUnit = Static<typeof UnitSchema>;
 export type IntakeSource = Static<typeof IntakeSourceSchema>;
 export type Intake = Static<typeof IntakeSchema>;
+export type PlanChange = Static<typeof PlanChangeSchema>;
+export type PlanReview = Static<typeof PlanReviewSchema>;
 export type IntakeView = Static<typeof IntakeViewSchema>;
 export type Proposal = Static<typeof ProposalSchema>;
 export type UploadSource = Static<typeof UploadSourceSchema>;

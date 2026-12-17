@@ -27,12 +27,14 @@ import {
   type GuidedAnswers,
   type Intake,
   type IntakeView,
+  type PlanReview,
   type UploadSource,
 } from '../contracts/intake.js';
 import { aimQuestions } from '../contracts/intake-guidance.js';
 import { claimChecks } from '../contracts/reconciliation.js';
 import { decisionPassages } from '../contracts/decision-passages.js';
 import { IntakeChecks, statementText } from './intake-checks.js';
+import { PlanChanges } from './plan-changes.js';
 import { ApiError, request } from './api.js';
 import { AimQuestions, ExerciseNotes } from './exercise-notes.js';
 import { IntakeAnswers } from './intake-answers.js';
@@ -123,7 +125,8 @@ export function IntakeWorkspace({
   const [answers, setAnswers] = useState<GuidedAnswers>({});
   const answering = !!Object.keys(answers).length;
   const [notes, setNotes] = useState<ExerciseNote[]>([]);
-  const dirty = reviewDirty || answering || notes.length > 0;
+  const [planReview, setPlanReview] = useState<PlanReview>([]);
+  const dirty = reviewDirty || answering || notes.length > 0 || planReview.length > 0;
   const [pending, setPending] = useState<Command | null>(null);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -197,6 +200,7 @@ export function IntakeWorkspace({
     }
     setAnswers({});
     setNotes([]);
+    setPlanReview([]);
     setView(next);
     setEdit(structuredClone(next.draft));
     setDirty(false);
@@ -285,6 +289,7 @@ export function IntakeWorkspace({
           setEdit(null);
           setAnswers({});
           setNotes([]);
+          setPlanReview([]);
           setDirty(false);
           setSourceId('');
           setUnitId('');
@@ -308,13 +313,20 @@ export function IntakeWorkspace({
     };
   }
   function update(change: (draft: Intake) => void) {
-    if (!edit || pending || busy || reading || stale || edit.confirmedProfile) return;
+    if (!edit || pending || busy || reading || stale || edit.confirmedProfile) return false;
+    if (
+      planReview.length &&
+      !window.confirm('Changing this draft clears your unsaved reasons for plan changes. Continue?')
+    )
+      return false;
+    setPlanReview([]);
     const next = structuredClone(edit);
     change(next);
     setEdit(next);
     setDirty(true);
     setAcknowledged(false);
     setNotice('');
+    return true;
   }
   const source = edit?.sources.find((item) => item.id === sourceId);
   const unit = source?.units.find((item) => item.id === unitId);
@@ -324,7 +336,15 @@ export function IntakeWorkspace({
       : [];
   const unavailable = busy || reading || !!pending || stale || !!edit?.confirmedProfile;
   const locked = unavailable || notes.length > 0;
-  const reviewLocked = unavailable || reviewDirty || answering || checks.length > 0;
+  const pendingDecisions = edit
+    ? [...edit.entities, ...edit.claims].filter((item) => item.review === 'pending').length
+    : 0;
+  const reviewLocked =
+    unavailable || reviewDirty || answering || checks.length > 0 || pendingDecisions > 0;
+  const changes = view?.planChanges ?? [];
+  const completeReview = changes.every(({ original }) =>
+    planReview.some((item) => item.claimId === original.id),
+  );
   const prompts = view ? aimQuestions(view.draft) : [];
   const otherQuestions = view?.questions.filter(
     (question) => !prompts.some((prompt) => prompt.question === question),
@@ -344,6 +364,17 @@ export function IntakeWorkspace({
       evidencePane.current?.querySelector('pre')?.scrollIntoView({ block: 'nearest' });
     });
   };
+  function openStatement(id: string) {
+    setTab('claims');
+    requestAnimationFrame(() => {
+      const detail = document.getElementById('statement-' + id);
+      if (detail instanceof HTMLDetailsElement) {
+        detail.open = true;
+        detail.querySelector('summary')?.focus();
+        detail.scrollIntoView({ block: 'start' });
+      }
+    });
+  }
   function addEvidence(previous: Evidence[]): Evidence[] {
     const selected = selectedEvidence()[0];
     if (!selected) {
@@ -628,7 +659,7 @@ export function IntakeWorkspace({
                     <IntakeAnswers
                       draft={edit}
                       answers={answers}
-                      locked={locked || reviewDirty}
+                      locked={locked || reviewDirty || planReview.length > 0}
                       change={(next) => {
                         setNotice('');
                         setAnswers(next);
@@ -903,17 +934,7 @@ export function IntakeWorkspace({
                   locked={locked}
                   focus={focusEvidence}
                   update={update}
-                  openStatement={(id) => {
-                    setTab('claims');
-                    requestAnimationFrame(() => {
-                      const detail = document.getElementById('statement-' + id);
-                      if (detail instanceof HTMLDetailsElement) {
-                        detail.open = true;
-                        detail.querySelector('summary')?.focus();
-                        detail.scrollIntoView({ block: 'start' });
-                      }
-                    });
-                  }}
+                  openStatement={openStatement}
                 />
               )}
               {tab === 'claims' && (
@@ -1197,20 +1218,37 @@ export function IntakeWorkspace({
                     </ul>
                   )}
                   <p>
-                    {edit.entities.filter((item) => item.review === 'accepted').length} people or
-                    resources kept /{' '}
-                    {edit.claims.filter((item) => item.review === 'accepted').length} statements
-                    kept /{' '}
-                    {
-                      [...edit.entities, ...edit.claims].filter((item) => item.review === 'pending')
-                        .length
-                    }{' '}
-                    pending decisions
+                    People and resources kept:{' '}
+                    {edit.entities.filter((item) => item.review === 'accepted').length}
+                    {' / '}Statements kept:{' '}
+                    {edit.claims.filter((item) => item.review === 'accepted').length}
+                    {' / '}Pending decisions: {pendingDecisions}
                   </p>
+                  {!reviewDirty && !pendingDecisions && !checks.length && changes.length > 0 && (
+                    <PlanChanges
+                      draft={edit}
+                      changes={changes}
+                      decisions={edit.planReview ?? planReview}
+                      change={(next) => {
+                        setPlanReview(next);
+                        setAcknowledged(false);
+                      }}
+                      locked={locked || answering}
+                      edit={openStatement}
+                      restore={(original) => {
+                        const restored = update((next) => {
+                          const index = next.claims.findIndex((item) => item.id === original.id);
+                          next.claims[index] = { ...structuredClone(original), review: 'pending' };
+                        });
+                        if (restored) openStatement(original.id);
+                      }}
+                      focus={focusEvidence}
+                    />
+                  )}
                   <ExerciseNotes notes={edit.exerciseNotes} />
                   {!edit.confirmedProfile ? (
                     <>
-                      {!reviewDirty && !checks.length && (
+                      {!reviewDirty && !pendingDecisions && !checks.length && completeReview && (
                         <AimQuestions
                           questions={prompts}
                           notes={notes}
@@ -1225,7 +1263,7 @@ export function IntakeWorkspace({
                         <input
                           type="checkbox"
                           checked={acknowledged}
-                          disabled={reviewLocked || !completeNotes}
+                          disabled={reviewLocked || !completeNotes || !completeReview}
                           onChange={(event) => setAcknowledged(event.target.checked)}
                         />
                         I checked the sources and the remaining assumptions and gaps. Confirming a
@@ -1237,18 +1275,14 @@ export function IntakeWorkspace({
                         <button
                           className="primary"
                           disabled={
-                            reviewLocked ||
-                            !completeNotes ||
-                            !acknowledged ||
-                            [...edit.entities, ...edit.claims].some(
-                              (item) => item.review === 'pending',
-                            )
+                            reviewLocked || !completeReview || !completeNotes || !acknowledged
                           }
                           onClick={() =>
                             void send(
                               command('confirm', {
                                 acknowledgeUncertainties: true,
                                 ...(notes.length ? { exerciseNotes: notes } : {}),
+                                ...(planReview.length ? { planReview } : {}),
                               }),
                             )
                           }

@@ -1,13 +1,15 @@
+/* global structuredClone */
 // A closed, single-run research copy only. Use the read adapters, never Store startup/migrations.
 import assert from 'node:assert/strict';
 import { log } from 'node:console';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { argv } from 'node:process';
-import { openIntegratedArchive } from './classhub-archive.mjs';
+import { openIntegratedArchive, openCorrectedArchive } from './classhub-archive.mjs';
+import { opportunityGaps, reviewedPlan, reviewedReceipt } from './classhub-ten.mjs';
 import { aarReviewChecks } from '../src/contracts/aar-review-checks.js';
 import { generationProviderSchema } from '../src/contracts/generation.js';
-import { claimChecks } from '../src/contracts/reconciliation.js';
+import { claimChecks, reconnectionChecks } from '../src/contracts/reconciliation.js';
 import { validateAar, validateReviewedAar } from '../src/server/aar-content.js';
 import { codexOutputSchema } from '../src/server/codex-extraction.js';
 import { readStored } from '../src/server/validation.js';
@@ -30,13 +32,44 @@ import { InterpretationStore } from '../src/server/interpretation-store.js';
 import { OutcomeStore } from '../src/server/outcome-store.js';
 import { RecordReportStore } from '../src/server/record-report-store.js';
 
-const db = openIntegratedArchive(argv[2]);
+const corrected = argv[3] === '--corrected';
+const db = corrected ? openCorrectedArchive(argv[2]) : openIntegratedArchive(argv[2]);
 function one(items) {
   assert(items.length === 1);
   return items[0];
 }
 
-function checkIntake() {
+// Separate a role identified at extraction from one retained for the exercise.
+function checkTeamScope(revisions, profile, pkg) {
+  const proposed = revisions[3];
+  const role = one(
+    proposed.entities.filter(
+      (e) => e.kind === 'role' && e.name.includes('Data Protection Officer'),
+    ),
+  );
+  const duty = one(
+    proposed.claims.filter((c) => c.subjectId === role.id && c.predicate === 'authority'),
+  );
+  assert(role.evidence.some((e) => e.locator.startsWith('page 4;')));
+  assert(duty.evidence.some((e) => e.locator.startsWith('page 7;')));
+  const review = revisions
+    .slice(3)
+    .map(({ entities, claims }) => [
+      one(entities.filter((e) => e.id === role.id)).review,
+      one(claims.filter((c) => c.id === duty.id && c.subjectId === role.id)).review,
+    ]);
+  assert.deepEqual(review, [
+    ['pending', 'pending'],
+    ['rejected', 'rejected'],
+    ['rejected', 'rejected'],
+  ]);
+  assert(!profile.environment.entities.some((e) => e.id === role.id));
+  assert(!profile.environment.claims.some((c) => c.id === duty.id || c.subjectId === role.id));
+  assert.doesNotMatch(JSON.stringify(pkg), /Data Protection Officer|\bDPO\b/i);
+  return 'Data Protection Officer identified, excluded at review, not named in the package';
+}
+
+function checkIntake(profile, pkg) {
   const revisions = db
     .prepare('SELECT payload, content_hash FROM intake_revisions ORDER BY revision')
     .all()
@@ -57,10 +90,24 @@ function checkIntake() {
     else if (fingerprint({ ...candidate, review: 'accepted' }) === fingerprint(claim)) retained++;
     else edited++;
   }
-  assert.equal(claimChecks(confirmed).length, 0);
+  const flags = claimChecks(confirmed);
+  if (corrected) {
+    assert.deepEqual(flags, []);
+    assert.equal(accepted.length, 19);
+    assert.equal(confirmed.planReview.length, 16);
+    assert.equal(accepted.filter((c) => c.status === 'unknown').length, 2);
+  } else {
+    // Only the historic review predates the internet-scope check.
+    const scope = one(flags);
+    assert.equal(scope.kind, 'authority');
+    assert.equal(scope.claimId, proposed.claims[27].id);
+    assert.match(scope.reason, /internet/);
+  }
   return {
+    teamScope: checkTeamScope(revisions, profile, pkg),
     candidates: proposed.claims.length,
     checks: claimChecks(proposed).length,
+    retrospectiveFlag: flags[0]?.kind ?? null,
     retained,
     edited,
     added,
@@ -69,7 +116,7 @@ function checkIntake() {
   };
 }
 
-function checkGeneration(drafts, draft, profile) {
+function checkOriginal(drafts, profile) {
   const failed = one(drafts.filter((d) => d.status === 'failed'));
   const raw = readFileSync(join(argv[2], 'generation-' + failed.id + '.json'), 'utf8');
   assert.equal(
@@ -88,6 +135,53 @@ function checkGeneration(drafts, draft, profile) {
   output.positions[1].facilitatorNotes = notes.filter((n) => n !== 'attacker-claims-unverified');
   readStored(schema, output);
   validateGeneratedPlan(output, profile, failed.target, true);
+  return output;
+}
+
+function checkCorrected(drafts, profile) {
+  const draft = one(drafts);
+  const raw = readFileSync(join(argv[2], 'generation-' + draft.id + '.json'), 'utf8');
+  assert.equal(contentHash(raw), reviewedReceipt);
+  const { output, saved } = JSON.parse(raw);
+  assert(saved && draft.branchWordingVersion === 'decision-evidence-3');
+  readStored(codexOutputSchema(generationProviderSchema(draft.familyId)), output);
+  validateGeneratedPlan(output, profile, draft.target, true);
+  assert.deepEqual(packageCoverageProblems(output), []);
+  assert.deepEqual(opportunityGaps(draft.plan, profile), []);
+  assert.deepEqual(
+    reconnectionChecks({ ...draft, plan: output }, profile).map((c) => [c.position, c.missing]),
+    [
+      [4, 'evidence'],
+      [5, 'question'],
+    ],
+  );
+  // A briefing for a different role does not give the person answering
+  // update 4 a fair opportunity to use the instruction.
+  const misdirected = structuredClone(output);
+  const early = one(
+    reconnectionChecks({ ...draft, plan: output }, profile).filter((c) => c.position === 4),
+  );
+  const leader = misdirected.roles.find((r) => r.roleId === 'business-leadership');
+  leader.briefingEvidence.push({ claimId: early.claimId, status: 'fact' });
+  assert.deepEqual(reconnectionChecks({ ...draft, plan: misdirected }, profile)[0], early);
+  assert.deepEqual(reconnectionChecks(draft, profile), []);
+  assert.equal(
+    draft.preparation.exercisedPlanSourceId,
+    profile.sources.find((s) => s.kind === 'irp').id,
+  );
+
+  // Both alternative follow-ups still mention the NAS. Neither can supply
+  // the trigger in time to make the original containment decision.
+  const without = structuredClone(draft.plan);
+  const tech = without.positions[1].messages.find((m) => m.roleId === 'internal-it');
+  tech.evidence = tech.evidence.filter((e) => e.claimId !== profile.environment.claims[18].id);
+  assert.deepEqual(packageCoverageProblems(without), []);
+  assert.deepEqual(one(opportunityGaps(without, profile)).missing, [19]);
+  return output;
+}
+
+function checkGeneration(drafts, draft, profile) {
+  const output = corrected ? checkCorrected(drafts, profile) : checkOriginal(drafts, profile);
   const proposal = db
     .prepare(
       "SELECT payload,content_hash FROM package_draft_history WHERE revision=3 AND json_extract(payload,'$.id')=?",
@@ -95,11 +189,22 @@ function checkGeneration(drafts, draft, profile) {
     .get(draft.id);
   assert.equal(contentHash(proposal.payload), proposal.content_hash);
   assert(fingerprint(JSON.parse(proposal.payload).plan) === fingerprint(output));
-  for (const position of output.positions.slice(0, 2))
+  const reviewed = corrected ? reviewedPlan(output, profile) : output;
+  for (const position of reviewed.positions.slice(0, 2))
     position.facilitatorNotes = position.facilitatorNotes.filter((n) => n !== 'no-agent-alert');
-  assert(fingerprint(output) === fingerprint(draft.plan));
-  assert.deepEqual(packageCoverageProblems(output), []);
+  assert(fingerprint(reviewed) === fingerprint(draft.plan));
+  assert.deepEqual(packageCoverageProblems(reviewed), []);
   assert([...draft.reviews, ...draft.followUpReviews].every((r) => r === 'accepted'));
+  if (corrected)
+    return {
+      originalGaps: opportunityGaps(output, profile),
+      reviewedGaps: opportunityGaps(reviewed, profile),
+      expectedActions: reviewed.positions.reduce((total, p) => total + p.expectedActions.length, 0),
+      artefacts: [...reviewed.positions, ...reviewed.followUps].reduce(
+        (total, p) => total + p.artefacts.length,
+        0,
+      ),
+    };
 }
 
 try {
@@ -123,11 +228,10 @@ try {
     .prepare('SELECT payload FROM profile_revisions WHERE content_hash=?')
     .get(pkg.profileHash);
   assert(contentHash(row.payload) === draft.target.profileHash);
-  const intake = checkIntake();
-  checkGeneration(generation.list(), draft, JSON.parse(row.payload));
-  assert(
-    contentHash(JSON.stringify(compileGeneratedPackage(draft, JSON.parse(row.payload)))) === hash,
-  );
+  const profile = JSON.parse(row.payload);
+  const intake = checkIntake(profile, pkg);
+  const opportunity = checkGeneration(generation.list(), draft, profile);
+  assert(contentHash(JSON.stringify(compileGeneratedPackage(draft, profile))) === hash);
   assert(
     pkg.injects.length === 11 &&
       pkg.injects.every((c) => c.roleBodies.length === 3 && !c.images?.length),
@@ -310,13 +414,29 @@ try {
   );
   assert(jobs.length === 3 && branches.flatMap((b) => b.assessments).length === jobs.length);
   assert.equal(count('interpretation'), 2);
+  if (corrected) {
+    assert.deepEqual(
+      branches.map((b) => [one(b.assessments).advice, b.selected]),
+      [
+        ['a', 'a'],
+        ['abstain', 'b'],
+        ['abstain', 'a'],
+      ],
+    );
+    const edited = one(jobs.filter((j) => j.review?.decision === 'edit'));
+    const preservation = (result) =>
+      one(result.actions.filter((a) => a.actionKey === 'preserve-evidence')).label;
+    assert.equal(preservation(edited.proposal), 'partial');
+    assert.equal(preservation(edited.review.output), 'present');
+  }
   assert.equal(
     field(one(records.filter((r) => r.kind === 'boundary')).id, 'excludedStaleInterpretations'),
     '1',
   );
   const aar = new AarStore(db).list().map((r) => {
     assert(!r.review && r.snapshotHash === snapshot.hash && r.snapshotId === snapshot.report.id);
-    assert(r.runId === runId && r.ownerId === ownerId && r.promptVersion === 'record-only-aar-8');
+    assert(r.runId === runId && r.ownerId === ownerId);
+    assert.equal(r.promptVersion, corrected ? 'record-only-aar-9' : 'record-only-aar-8');
     if (r.status !== 'ready') return { status: r.status };
     const output = validateAar(r.proposal, snapshot);
     assert(output.improvementActions.every((a) => a.status === 'proposed' && !a.owner));
@@ -328,6 +448,61 @@ try {
     }
     const issues = aarReviewChecks(output, snapshot).map((i) => i.kind);
     validateReviewedAar(output, snapshot, new Set());
+    if (corrected) {
+      // Trace the four recovered qualifications to current answers actually
+      // quoted in the right objective, not just words found in the snapshot.
+      for (const [objective, position, patterns] of [
+        [
+          'containment',
+          2,
+          [
+            /suspicion of ransomware.*disconnect the NAS/,
+            /whole centre from the internet requires Director approval/,
+          ],
+        ],
+        [
+          'minimum-continuity',
+          3,
+          [/Centre Manager which work can continue/, /not decided who will check/],
+        ],
+        [
+          'authorised-restoration',
+          5,
+          [
+            /hold normal use/,
+            /before use, off the centre network where possible/,
+            /consult the Centre Manager before reconnecting/,
+            /Director may approve normal use/,
+          ],
+        ],
+      ]) {
+        const section = one(output.objectives.filter((o) => o.objectiveId === objective));
+        const answer = one(
+          records.filter((rec) => rec.position === position && currentAnswers.has(rec.id)),
+        );
+        const excerpts = [...section.strengths, ...section.areasForImprovement]
+          .flatMap((f) => f.evidence)
+          .filter((e) => e.recordId === answer.id)
+          .map((e) => e.quote);
+        for (const pattern of patterns)
+          assert(
+            excerpts.some((q) => pattern.test(q)),
+            String(pattern),
+          );
+      }
+      const obsolete = one(
+        records.filter((rec) => rec.kind === 'response' && !currentAnswers.has(rec.id)),
+      );
+      const copy = structuredClone(output);
+      const decision = copy.objectives
+        .at(-1)
+        .strengths.flatMap((f) => f.evidence)
+        .find((e) => e.quote.startsWith('Agreed: hold normal use.'));
+      decision.recordId = obsolete.id;
+      decision.quote = field(obsolete.id, 'actions');
+      validateAar(copy, snapshot);
+      assert.throws(() => validateReviewedAar(copy, snapshot, new Set()), /earlier version/);
+    }
     return {
       status: r.status,
       findings: findings.length,
@@ -341,6 +516,7 @@ try {
     JSON.stringify(
       {
         intake,
+        opportunity,
         packageHash: hash,
         snapshotHash: snapshot.hash,
         releases: releases.length,

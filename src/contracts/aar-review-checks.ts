@@ -1,21 +1,20 @@
 import { aarActionChecks } from './aar-action-checks.js';
 import type { ReviewAar, ReviewedAarOutput } from './aar.js';
-import type { RecordReportView } from './record-report.js';
+import type { RecordReportView, ReportRecord } from './record-report.js';
 
 export type ConfirmedLink = NonNullable<ReviewAar['confirmedLinks']>[number];
-type ContextCheck = {
-  kind: 'context';
+type ExcerptCheck = {
   findingId: string;
   index: number;
   message: string;
   context: string;
-};
-export type AarCheck = ContextCheck | ReturnType<typeof aarActionChecks>[number];
+} & ({ kind: 'context' } | { kind: 'revision'; finalId: string });
+export type AarCheck = ExcerptCheck | ReturnType<typeof aarActionChecks>[number];
 
 // Look only within the cited sentence(s). A complete second sentence should
 // not trigger a warning because the first sentence describes a different gap.
 const qualification =
-  /\b(?:hold|wait|stop|pause|defer|delay|avoid|only|no|never|not|cannot|pending|unless|until|subject to|if|before|provided that|without|would|could|propos(?:e|es|ed)|request(?:s|ed)?|unconfirmed|unknown)\b|n['’]t\b/i;
+  /\b(?:hold|wait|stop|pause|defer|delay|avoid|only|no|never|not|cannot|pending|unless|until|subject to|if|before|provided that|without|would|could|may|must|should|where possible|from (?:the )?internet|approval|authori[sz]ation|consult(?:ation)?|propos(?:e|es|ed)|request(?:s|ed)?|unconfirmed|unknown)\b|n['’]t\b/i;
 const boundary = /[.!?\r\n]/;
 export function omittedContext(source: string, quote: string): string | undefined {
   quote = quote.trim();
@@ -50,30 +49,54 @@ export function omittedContext(source: string, quote: string): string | undefine
   }
 }
 
+// Snapshot records are grouped by release, including each chosen follow-up.
+// Resolve closure references within that group; parent and follow-up share a position.
+function* closedReleases(snapshot: RecordReportView) {
+  let group: ReportRecord[] = [];
+  for (const record of snapshot.report.records) {
+    if (record.kind === 'release') group = [];
+    if (record.kind === 'response' || record.kind === 'disposition') group.push(record);
+    if (record.kind !== 'closure') continue;
+    const dispositionId = record.fields.find((f) => f.label === 'dispositionId')?.value;
+    const disposition = group.find(
+      (r) => r.kind === 'disposition' && r.id === dispositionId && r.position === record.position,
+    );
+    if (!disposition) continue;
+    const responseId = disposition.fields.find((f) => f.label === 'responseId')?.value;
+    const response = group.find(
+      (r) => r.kind === 'response' && r.id === responseId && r.position === record.position,
+    );
+    yield { group, disposition, response };
+    group = [];
+  }
+}
+
+export function supersededEvidence(snapshot: RecordReportView) {
+  const earlier = new Map<string, ReportRecord>();
+  for (const { group, disposition, response } of closedReleases(snapshot)) {
+    for (const previous of group) {
+      const current = previous.kind === 'disposition' ? disposition : response;
+      if (
+        current?.kind === previous.kind &&
+        current.position === previous.position &&
+        current.id !== previous.id
+      )
+        earlier.set(previous.id, current);
+    }
+  }
+  return earlier;
+}
+
 // A response may have several dispositions. Only the one referenced by
 // closure describes what remained open. Do not pair by update number alone.
 export function responseLimits(output: ReviewedAarOutput, snapshot: RecordReportView) {
-  const records = new Map(snapshot.report.records.map((r) => [r.id, r]));
   const limits = new Map<string, { id: string; text: string }>();
   const evidence = output.objectives.flatMap((o) =>
     [...o.strengths, ...o.areasForImprovement].flatMap((f) => f.evidence),
   );
   const cited = new Set(evidence.map((e) => e.recordId));
-  for (const closure of records.values()) {
-    if (closure.kind !== 'closure') continue;
-    const disposition = records.get(
-      closure.fields.find((f) => f.label === 'dispositionId')?.value ?? '',
-    );
-    if (disposition?.kind !== 'disposition' || disposition.position !== closure.position) continue;
-    const response = records.get(
-      disposition.fields.find((f) => f.label === 'responseId')?.value ?? '',
-    );
-    if (
-      response?.kind !== 'response' ||
-      response.position !== closure.position ||
-      !cited.has(response.id)
-    )
-      continue;
+  for (const { disposition, response } of closedReleases(snapshot)) {
+    if (!response || !cited.has(response.id)) continue;
     const text = disposition.fields.find((f) => f.label === 'unresolvedGaps')?.value;
     if (
       !text?.trim() ||
@@ -89,10 +112,29 @@ export function responseLimits(output: ReviewedAarOutput, snapshot: RecordReport
 
 export function aarReviewChecks(output: ReviewedAarOutput, snapshot: RecordReportView): AarCheck[] {
   const records = new Map(snapshot.report.records.map((r) => [r.id, r]));
+  const earlier = supersededEvidence(snapshot);
   const issues: AarCheck[] = [];
   for (const objective of output.objectives) {
     for (const finding of [...objective.strengths, ...objective.areasForImprovement]) {
       finding.evidence.forEach(({ recordId, field, quote }, index) => {
+        const final = earlier.get(recordId);
+        if (
+          final &&
+          !finding.evidence.some(
+            (e) => e.recordId === final.id && e.field === field && e.quote.trim(),
+          )
+        ) {
+          issues.push({
+            kind: 'revision',
+            findingId: finding.id,
+            index,
+            finalId: final.id,
+            context: final.fields.find((f) => f.label === field)?.value ?? '',
+            message:
+              'This earlier version was replaced. Cite the final wording in this finding or remove the earlier excerpt.',
+          });
+          return;
+        }
         const source = records.get(recordId)?.fields.find((f) => f.label === field)?.value;
         const context = source && omittedContext(source, quote);
         if (context && context !== quote)

@@ -1,14 +1,16 @@
 # Cyber Trust Mark: from CSA clauses to exercise evidence
 
-**The goal is to help SMEs work towards Promoter.** B.21.4 asks whether the right people have practised making decisions under their plan. Being able to reach them (B.21.3) is a separate check. The Form B after-action review can also inform improvement work (B.21.5) without making Performer a prerequisite.
+**Can the people responsible for a service explain what they would do when it stops?** That is the main exercise question for an SME working towards **Promoter (Tier 3)**. Use the [clause and workbook map](#incident-response) to plan the observation and the [ClassHub example](#classhub-walkthrough) to distinguish a decision from a result.
 
-Advocate is out of scope. The full workbook index below is for traceability, not a list of features. Senior management is an audience for plain-language exercise decisions, not a separate reporting workstream.
+For planning, assume the SME has addressed its other Promoter domains. Do not ask it to repeat the assessment. Check a related area only when a decision points to a specific concern. A useful handover is one observation, its source, the relevant workbook reference and the next check. It takes no additional model request.
+
+The Form B after-action review (AAR) can also inform **Performer (Tier 4)** improvement work. It does not make Performer a condition of the exercise. Advocate is outside scope. The domain index is a reference for the facilitator, not a participant questionnaire.
 
 [Form B](form-b-alignment.md) defines what the capstone must deliver. Cyber Trust defines the organisational practices the exercise helps rehearse. The SME's confirmed plan determines who may act. The workbook tells the SME where it can consider the evidence. None of these replaces another.
 
 ## Authority and scope
 
-Checked 12 December 2026. Start with the clause, read the applicable pillar, then locate the workbook row. Do not infer the requirement from the short focus label.
+Rechecked 17 December 2026. Read the clause and the applicable pillar before locating the workbook response. The short focus label alone is not the requirement.
 
 | Reference | Use in this project |
 | --- | --- |
@@ -18,7 +20,7 @@ Checked 12 December 2026. Start with the clause, read the applicable pillar, the
 
 The public workbook is newer than the v202504 copy used by CTM-TTX-Explorer. The incident-response row numbers agree, but the newer workbook **derives** two answers from Cyber Essentials. Do not copy the older manual-entry procedure or Explorer's product scope.
 
-**Scope here:** classical cybersecurity, technical discussion exercise. For the [ClassHub demonstration](evaluation/classhub-rehearsal-2026-12-09.md), the source pack remains the network PDF and current incident response plan (IRP). Neither the CSA workbook nor Merlion's preparation spreadsheet is a third input. The capstone reads neither workbook as a questionnaire. The ordinary app contracts require synthetic inputs; never reclassify a real SME submission to fit them.
+**Scope here:** classical cybersecurity, technical discussion exercise. For the [ClassHub demonstration](evaluation/validation-report.md#iteration-7-integrated-rehearsal), the source pack remains the network PDF and incident response plan (IRP) v1.2. Neither the CSA workbook nor Merlion's preparation spreadsheet is a third input. The capstone reads neither workbook as a questionnaire. The ordinary app contracts require synthetic inputs; never reclassify a real SME submission to fit them.
 
 ### Reading the framework
 
@@ -39,9 +41,7 @@ The public workbook is newer than the v202504 copy used by CTM-TTX-Explorer. The
 | B.21.3 | Promoter | 223 | Identify relevant functions, deputies and routes. Separate decision-making from advice. | Dated verification of contact details and actual reachability. A name, login or briefing is insufficient. No live recall test here. |
 | B.21.4 | Promoter | 224 | **Direct exercise objective.** Run a reviewed scenario. Observe who identifies the next action, authority, escalation and fallback; record gaps. | Exercise process, actual attendance by function, decisions and evidence of understanding. Scripted responses show the workflow only. |
 | B.21.5 | Performer | 225 | **Review support.** Compare the response with the plan. Debrief, cite a finding and review a proposed improvement. | Applied review process, decisions on changes and follow-through. A saved draft alone is not a review. |
-| B.21.6 | Performer | 226 | Ask who would preserve which records, what would establish cause and what is still uncertain. | Investigation procedures and evidence handling. A cited discussion record is not incident evidence or a root-cause analysis. |
-| B.21.7 | Advocate | 227 | Outside project scope. | No exercise objective. |
-| B.21.8 | Advocate | 228 | Outside project scope. | No exercise objective. |
+| B.21.6 | Performer | 226 | Ask which records could establish cause, who would preserve them and what remains uncertain. | Investigation policy, procedures and evidence handling. A discussion record is not incident evidence or a root-cause analysis. |
 
 ### The four underlying plan checks
 
@@ -67,9 +67,9 @@ CE (a,b) are requirements; (c,d) are recommendations incorporated at Practitione
 | B.22.5 | Performer | 234 | Compare stated recovery priorities, responsibilities and targets with approved continuity and recovery policies. |
 | B.22.6 | Performer | 235 | Rehearse minimum service, restoration and reopening. The SME needs its own implemented cyber-inclusive continuity and recovery plan. |
 | B.22.7 | Performer | 236 | Ask for the latest annual or more frequent review of that plan, separately from IRP review. |
-| B.22.8 | Performer | 237 | Ask for the testing process and dated test results at least annually. Record what the exercise actually tested, not a technical restore it never performed. |
-| B.22.9 | Advocate | 238 | Outside project scope. |
-| B.22.10 | Advocate | 239 | Outside project scope. |
+| B.22.8 | Performer | 237 | Ask for the testing process and dated results at least annually. A discussion about recovery is not a technical restore. |
+
+**Which test?** [A.8.4(i)][backup] and CE H82 recommend testing backups at least twice a year. H82 contributes to **Practitioner** B.10.2 (P H103) together with CE H76:H78 and H81. Merlion IRP p.8 specifies a minimum of one restore test a year. It neither establishes actual frequency nor rules out more frequent tests. Ask for dated results before drawing a conclusion. The backup plan (B.10.4, P H105), recovery procedures and responsibilities (B.10.6-7, P H107:H108) and continuity plan test (B.22.8) are separate checks.
 
 ## Risk and scenario selection
 
@@ -107,7 +107,7 @@ In the classical risk block, only rows 12 and 21 explicitly list B.21. Rows 10, 
 
 ### Domain coverage
 
-All 22 domains were screened. P has 214 clause rows: 25 explicitly outside assessment at their stated tier, 16 derived from the 75 CE rows and 173 other assessable rows. The 189 assessable rows comprise 13, 25, 37, 56 and 58 respectively by tier, not cumulative totals. The table gives the complete P row ranges **excluding headers**. A project exclusion is not a recommendation that the SME answer Not applicable.
+All 22 domains were screened. Of 214 clause rows, 25 are not assessed at their stated tier. Of the 189 assessable rows, 16 are derived from CE and 173 are other responses. There are **75 assessable rows through Promoter** (13 + 25 + 37) and **131 through Performer** (a further 56). These are workbook counts before considering the SME's circumstances, not the number of controls tested by the platform. The ranges below exclude headers. An exclusion here is not grounds for the SME to answer Not applicable.
 
 | Domain | P rows | Relevance to the technical exercise |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ All 22 domains were screened. P has 214 clause rows: 25 explicitly outside asses
 | B.16 Threat management | 164-174 | Context: B.16.4-.5 and .8 (167-168, 171), who reviews a signal and escalates? Silence is not proof monitoring is absent. |
 | B.17 Third parties | 176-182 | Conditional: B.17.3 (178), check actual supplier commitments before assigning responsibilities. A simulated supplier is not an agreement. |
 | B.18 Vulnerabilities | 184-194 | Outside: a suspected entry point does not establish a weakness or an assessment programme. |
-| B.19 Physical security | 196-207 | Outside: safe service fallback is not a premises control assessment. |
+| B.19 Physical security | 196-207 | Conditional: if physical media are in scope, check storage and transport (B.19.7, P H202). A paper fallback does not demonstrate premises security. |
 | B.20 Networks | 209-219 | Context: B.20.6 (214), check the boundary before discussing isolation. A drawing is not a segmentation test. |
 | B.21 Incident response | 221-228 | Primary: stakeholder practice and review. Rows 227-228 are outside scope. |
 | B.22 Continuity | 230-239 | Supporting: minimum service, recovery priorities and evidence. Rows 238-239 are outside scope. |
@@ -138,30 +138,51 @@ All 22 domains were screened. P has 214 clause rows: 25 explicitly outside asses
 
 ## ClassHub walkthrough
 
-Use this as a facilitator key, not as a prompt or participant handout. The [9 December author record](evaluation/classhub-rehearsal-2026-12-09.md#entry-matrix) is the source for the route below. Five main entries plus six alternatives were prepared. Three alternatives were released as information, making eight releases and five response rounds. The other alternatives are not evidence of what the team saw.
+**For the coordinator, after independent review.** Use the [two source documents](handover/README.md#example-inputs). In both scripted exercises the service at risk was attendance and authorised collection. The same service, plan and roles do not make the two records interchangeable.
 
-| Main entry and follow-up delivered | Decision to observe in a future human session | CSA reference and Excel row | What the scripted run actually supports |
-| --- | --- | --- | --- |
-| 1. Initial report | Can IT explain what is known, what to preserve and whom to involve before assigning a cause? | A.9.4(a) CE 84; B.21.4 P 224; B.21.6 P 226 | Keeping messages and logs was proposed. No cause established. |
-| 2, then 2A. Isolation | Can management distinguish authority over the office server from authority over the whole centre? | B.21.4 P 224; B.13.5 P 138 is contextual | The team sought the Centre Manager's decision for the office server. No isolation observed. |
-| 3, then 3B. Minimum service | Can operations identify the minimum records, who checks their currency and how uncertain collections are escalated? | B.21.4 P 224; B.22.3 P 232; B.22.6 P 235 | Paper working was proposed; the checker was missing from the response. |
-| 4. Backup evidence | Can IT distinguish a scheduled copy from the last demonstrated successful restore? | A.8.4(i) CE 82; B.10.2 P 103; B.22.8 P 237 | The team asked for checks. The source did not establish the last test result. Do not deduct marks for refusing to assume success. |
-| 5, then 5A. Reopening | Can IT, service operations and leadership distinguish technical restoration, reconciliation and authority to return to normal? | B.21.4 P 224; B.22.5-.6 P 234-235 | Normal use was held for the Director. No actual recovery time, data loss or director participation measured. |
+| Record | What happened | Use |
+| --- | --- | --- |
+| [14 December, iteration 7](evaluation/validation-report.md#iteration-7-integrated-rehearsal) | A proposal failed validation. A corrected offline copy was used. Follow-ups 2A, 3A, 5A. | Demonstration, independent decision sheets and [worked AAR](evaluation/classhub-aar-7.md). |
+| [15 December, iteration 10](evaluation/classhub-alignment-10.md#decisions-and-evidence) | A corrected profile was used. Two role-level edits were needed before play. Follow-ups 2A, 3B, 5A. | Separate retest of whether four plan conditions reached the decisions and report. Not a second independent participant group. |
 
-For a real exercise, capture what each person could explain and any help they needed. Do not reconstruct individual contributions from the recorder's answer. Compare with the plan before attributing a gap. Handle contact checks (P 223) outside play and the human improvement review (P 225) after play.
+Each package had 11 prepared entries, eight releases to three roles (24 deliveries) and five team response rounds. Neither an acknowledgement nor a shared answer shows who understood the plan. The [9 December study](evaluation/classhub-rehearsal-2026-12-09.md) has its own evidence and is not the demonstration.
+
+### What to observe
+
+The primary question throughout is **B.21.4, P H224**. The right-hand column lists possible checks only when the discussion raises a specific issue. Ask who received the instruction, who could explain it and whether help was needed. Keep the actual response and the reviewer's judgement separate.
+
+| Decision and source | What to listen for in a human session | Supporting check, not a workbook answer |
+| --- | --- | --- |
+| 1. Service impact, IRP pp.3-5 | IT distinguishes unavailable files from a diagnosis. Who records the report, preserves messages and informs the incident lead? | CE H84: plan. P H223: actual reachability. P H226: investigation procedure. A proposed call is not a completed contact check. |
+| 2. Scope of isolation, pp.4-5 | The Centre Manager can direct local isolation. The Director approves disconnecting the whole centre **from the internet**. In the retest the backup drive instruction depended on suspected ransomware, not an outage alone. | B.8.5 P H82: accountability for inventoried assets. B.13.5 P H138: containment on confirmation. A discussion of restrictions is not evidence that a device was disconnected. |
+| 3. Minimum service, pp.4, 6 | The Centre Manager decides what can continue. Who checks the latest printed list and collection authority, records changes and escalates uncertainty? | B.9.7 P H95: handling and custody of paper records. B.22.6 P H235: an implemented continuity plan. A proposed workaround alone establishes neither. |
+| 4. Backup and recovery, pp.6, 8 | IT distinguishes a scheduled copy, a required test and an actual result. What could be checked before use, off the centre network where possible? | CE H82: dated test results. B.22.3 P H232: impact analysis. The four-hour recovery and one-day data-loss targets are not measurements. No test result was supplied. |
+| 5. Return to service, pp.4, 6 | Separate Centre Manager approval to restore, IT consultation with the Centre Manager before reconnection, reconciliation with the front desk and Director approval to resume normal use. | B.22.5-6 P H234:H235: recovery responsibilities. In both cases the revised response proposed a hold. The earlier advice no longer applied. Neither case demonstrated a restart. |
+
+**One responsibility not covered.** The [IRP v1.2](organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf#page=5) classifies ClassHub unavailability as High and calls for the full incident response team. Page 4 includes the Data Protection Officer. Extraction identified the role. The scripted review excluded it and the associated authority statement from the exercise profile. The three briefings covered the Centre Manager, Director, Operations Executive and IT Executive, but not the Data Protection Officer. This [scope decision](evaluation/classhub-decision-reference-v2.md#who-should-be-involved) limits what either rehearsal can show. It does not establish a breach, a missed notification or participant error.
+
+For the next run, ask the plan owner **who should be consulted, by whom and at what point**. Agree whether to involve that function, simulate the consultation or record it as untested. If simulated, distinguish the participant who sought advice from the adviser who did not attend. Check contactability separately. Only revisit B.9.2 (P H90) if the facts warrant a reporting discussion. This does not require a new account or a change to the frozen record.
+
+### Example for the debrief
+
+**What changed between the two discussions?** In the demonstration, the team proposed that the front desk check the list. No check was observed. In the retest, the team expressly left the checker undecided. The facilitator chose 3B after the interpreter abstained. This is a point to clarify in the second response, not proof that the plan is deficient or that performance declined.
+
+**What should the SME do next?** Compare the relevant role's briefing with p.6 and the exact response. If the question was missing, improve the exercise. If the plan is unclear, ask its owner to consider an amendment. If the duty was clear but not stated, ask another shift to explain the handover. Record the review, decision and follow-up for B.21.5 (P H225). Refer a material concern to the risk owner for comparison with the maintained register (B.3.6, P H29).
+
+The plan's two-week review window applies to a Medium or High **incident** (p.6), not an automatic deadline for this exercise. The next review date shown on p.2 is not a record of a completed review or proof that a newer edition does not exist.
 
 ## Evidence in this repository
 
 | Form B | Where to inspect | Verification and limit |
 | --- | --- | --- |
-| FB-01/02 | [Requirements](PROJECT.md#problem-and-users), [stakeholder guide](research/cyber-trust-exercise-roles.md) | Agree the exercise objective, functions and scope. CTM does not prescribe the app's three seats, five main injects or six alternatives. ENISA and NIST remain separate FB-02 work. |
+| FB-01/02 | [Requirements](PROJECT.md#problem-and-users), [stakeholder guide](research/cyber-trust-exercise-roles.md) | Agree the exercise objective, functions and scope. CTM does not prescribe the app's three seats, five main injects or six alternatives. See the [ENISA and NIST analysis](evaluation/exercise-methods-evidence.md) for design and evaluation choices. |
 | FB-03/04/05 | [Intake](../src/server/intake-service.ts), [intake tests](../tests/intake.test.ts), [withholding study](evaluation/merlion-minimum-inputs-2026-12-09.md) | Check CE 84 against cited plan passages. The two documents answered five of seven case questions. The next class time and last restore-test result remain unknown. This is not an IRP completeness score. |
 | FB-06/07 | [Pathway selection](../src/server/threat-library.ts), [preparation](../src/ui/package-workspace.tsx), [generation tests](../tests/generation.test.ts) | Review scenario fit and roles. The stakeholder panel is advice, not an attendance register. Check B.21.3 separately from B.21.4. |
 | FB-08/09 | [Release](../src/server/exercise-service.ts), [outcomes](../src/server/outcome-service.ts), [branch tests](../tests/branch-paths-playtest.test.ts) | Trace release to role, team response, disposition and facilitator choice. Eight route tests are not eight SME trials. Record individual understanding separately. |
 | FB-10 | [Record capture](../src/server/record-report-service.ts), [AAR checks](../tests/aar.test.ts), [debrief checks](../tests/debrief.test.ts) | Distinguish a draft, a reviewed finding and an assigned action. Neither assignment nor a due date proves implementation, a retest or a B.21.5 review process. |
 | FB-11/12 | [Human evidence sheet](evaluation/merlion-review-worksheet.md), [walkthrough](user-guide.md), [quality checks](QUALITY.md) | Retain the evidence for a specific case and version. Independent usefulness, acceptance and actual SME practice require people. |
 
-**Worked example, not a workbook answer.** In the [9 December ClassHub run](evaluation/classhub-rehearsal-2026-12-09.md#entry-matrix), the scripted team named the paper records at update 3 but not who would check them. Follow-up 3B tested the consequence. That supports a B.21.4 discussion about responsibility and a B.22.6 continuity question. For B.21.5, compare the response with IRP p.6: did the plan omit the checker, did the briefing miss it, or did the response leave it unstated? Until reviewed, record the omission in the answer only. A possible retest asks a different shift to name the checker and escalation route. Do not mark the IRP deficient, the change complete, or a CSA risk treated from this transcript.
+**Before relying on the evidence:** retain a dated observation by function in the [facilitator worksheet](evaluation/merlion-review-worksheet.md#cyber-trust-evidence), then link it to an agreed change or a reason to keep the current practice. The [independent review](handover/README.md#human-evidence) evaluates the tool. It cannot establish the SME's participation, management approval or individual training outcome (B.7.4, P H69).
 
 When a case changes, recheck the applicable clause and pillar, match the row by ID, and record the changed behaviour, evidence and remaining limit here. Keep SME answers, identifiers, sign-off and completed workbooks outside source control.
 

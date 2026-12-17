@@ -107,6 +107,7 @@ test('a recovery aim asks only about its gaps and keeps withheld detail out of c
   });
   await timing.fill('Discard this draft answer.');
   await page.getByLabel('Answer for Scope exclusions').selectOption('not-assessed');
+  await expect(page.getByText('Omitting a planning detail', { exact: false })).toBeVisible();
   await checked.check();
   await page.getByLabel('Answer for Recovery time').selectOption('private');
   await expect(timing).toHaveCount(0);
@@ -128,7 +129,7 @@ test('a recovery aim asks only about its gaps and keeps withheld detail out of c
   const notes = page.getByRole('list', { name: 'Exercise planning notes' });
   await expect(notes).toContainText('Bookings before routine enquiries.');
   await expect(notes).toContainText('Recovery time: Keep private');
-  await expect(notes).toContainText('Scope exclusions: Not assessed');
+  await expect(notes).toContainText('Scope exclusions: Detail omitted');
 });
 
 test('an IRP can stand alone and a reviewed service is not requested again', async ({ page }) => {

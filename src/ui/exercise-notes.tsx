@@ -6,7 +6,7 @@ const choices = {
   reported: 'Add a planning detail',
   unknown: 'Unknown',
   private: 'Keep private',
-  'not-assessed': 'Not assessed',
+  'not-assessed': 'Detail omitted',
 };
 
 export function ExerciseNotes({ notes }: { notes?: ExerciseNote[] }) {
@@ -79,6 +79,9 @@ export function AimQuestions({
           </fieldset>
         );
       })}
+      {notes.some((note) => note.status === 'not-assessed') && (
+        <span>Omitting a planning detail does not remove a required exercise decision.</span>
+      )}
       {!!notes.length && (
         <button className="secondary" type="button" disabled={locked} onClick={() => change([])}>
           <X size={16} /> Discard notes

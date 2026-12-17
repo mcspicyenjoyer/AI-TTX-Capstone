@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { AarService } from '../../src/server/aar-service.js';
+import { ExerciseService } from '../../src/server/exercise-service.js';
+import { OutcomeService } from '../../src/server/outcome-service.js';
 import { RecordReportService } from '../../src/server/record-report-service.js';
 import { prepareInterpretationRun } from '../interpretation-fixture.js';
 import { fakeAar, questionableAar } from '../aar-fixture.js';
@@ -16,7 +18,20 @@ test('facilitator resolves only material evidence questions and prints the revie
 }, info) => {
   const store = new Store(join(exerciseServer, 'ttx.sqlite'));
   try {
-    const { actor, runId } = prepareInterpretationRun(store, true);
+    const outcomes = new OutcomeService(store, new ExerciseService(store));
+    let earlier = '';
+    const { actor, runId } = prepareInterpretationRun(store, true, (id, releaseId) => {
+      if (earlier) return;
+      earlier = outcomes.disposition(store.loginIdentity('facilitator')!.actor, 'technical', id, {
+        expectedRunRevision: store.exercises.run(id)!.revision,
+        idempotencyKey: randomUUID(),
+        releaseId,
+        responseId: store.outcomes.responses(releaseId)[0]!.id,
+        decision: 'hold',
+        observations: 'Waiting on an answer.',
+        unresolvedGaps: 'Earlier question about responsibility.',
+      }).id;
+    });
     const snapshot = new RecordReportService(store).capture(actor, runId, randomUUID());
     const service = new AarService(store, true);
     service.request(actor, runId, {
@@ -43,8 +58,24 @@ test('facilitator resolves only material evidence questions and prints the revie
     const issues = workspace.getByRole('region', { name: 'Evidence checks' });
     const print = workspace.getByRole('button', { name: 'Print reviewed report' });
     const notes = workspace.getByLabel('Reason for your report decision');
-    await expect(issues).toContainText('Check before accepting (3)');
+    const planReview = page.getByText('Does the response plan need to change?');
+    await expect(workspace.getByText(/Performer, H225/)).toBeHidden();
+    await planReview.click();
+    await expect(workspace.getByText(/Performer, H225/)).toBeVisible();
+    await expect(workspace.getByRole('link', { name: 'Cyber Trust B.21.5' })).toHaveAttribute(
+      'href',
+      /cyber-trust-v202504\.pdf#page=108$/,
+    );
+    await fits(page);
+    await workspace.locator('details.aar-options', { has: planReview }).screenshot({
+      path: info.outputPath('plan-review.png'),
+    });
+    await planReview.click();
+    await expect(notes).toHaveValue('');
+    await expect(issues).toContainText('Check before accepting (4)');
     await expect(issues).toContainText('No reconnection; review at 13:30.');
+    await expect(issues).toContainText('Earlier question about responsibility.');
+    await expect(issues).toContainText('Test evidence absent.');
     await expect(print).toHaveCount(0);
     await notes.fill('Verified the decision, its qualification and the action links.');
     await expect(workspace.getByRole('button', { name: 'Accept report' })).toBeDisabled();
@@ -55,6 +86,7 @@ test('facilitator resolves only material evidence questions and prints the revie
     await fits(page);
     await issues.screenshot({ path: info.outputPath('aar-checks-mobile.png') });
     await issues.getByRole('button', { name: 'Use full sentence' }).click();
+    await issues.getByRole('button', { name: 'Use final wording' }).click();
     await issues.getByRole('button', { name: 'Keep current link' }).click();
     await issues.getByRole('button', { name: 'Edit action 2' }).click();
     await expect(workspace.getByLabel('Improvement proposal 2')).toBeFocused();
@@ -72,6 +104,12 @@ test('facilitator resolves only material evidence questions and prints the revie
     await submit.click();
     await expect(print).toBeVisible();
     const saved = service.get(actor, runId, job.id).record;
+    expect(saved.proposal?.objectives[0]!.areasForImprovement[0]!.evidence[0]!.recordId).toBe(
+      earlier,
+    );
+    expect(saved.review?.output?.objectives[0]!.areasForImprovement[0]!.evidence[0]!.quote).toBe(
+      'Test evidence absent.',
+    );
     expect(saved.review?.output?.improvementActions[0]!.findingIds).toEqual(['gap-1']);
     expect(saved.review?.confirmedLinks).toBeUndefined();
     expect(saved.proposal?.improvementActions[0]!.findingIds).toEqual(['gap-0']);

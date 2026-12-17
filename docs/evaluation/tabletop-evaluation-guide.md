@@ -29,6 +29,18 @@ Record the team's words before any prompt. If the decision is unclear, ask a neu
 
 These are the [project's coverage labels](../../src/server/interpretation-content.ts), not NIST scores. Cite the response field and exact words or note no supporting text. If the team had no opportunity to respond, record **not assessed** and why in the report, outside the four labels. Do not grade an unreleased alternative. The facilitator checks any AI interpretation and decides whether to clarify, pause or select and release an approved follow-up. Record the choice and reason.
 
+### Merlion decision checks
+
+Facilitator key for the **corrected** ClassHub profile, not a score for the earlier rehearsals. Use the [Merlion IRP v1.2](../organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf) and the questions and evidence **actually released**. The [internal exercise rubric](../../src/server/exercise-wording.ts) separates these decisions:
+
+| Decision | Listen for | Do not infer |
+| --- | --- | --- |
+| Isolation (pp.4-5) | The Centre Manager may direct local isolation. Ask who would act. Director approval applies to disconnecting the whole centre **from the internet**. Staff report to the Director if the manager is unreachable. Suspected ransomware triggers the NAS disconnection rule. | A direction is not execution. Escalating does not grant wider powers. An outage alone does not establish ransomware. |
+| Minimum service (pp.4, 6) | The Centre Manager decides what continues. Front desk staff use the latest printed lists. Who checks that they are current? For uncertain collection, keep the student with staff while the front desk verifies with the parent using the number on record. Inform the Centre Manager. | Asking for the latest copy does not name a checker. Calling does not establish permission. Accept an agreed checker; the plan need not give that person a separate title. |
+| Recovery (pp.4, 6, 8) | IT restores with manager approval. Check before use, off the centre network where possible. Operations and front desk reconcile paper changes. IT checks with the manager before reconnecting. The Director approves normal use. | Consultation is not a separate approval requirement. A backup schedule and a required test do not show a successful restore. A hold pending checks and the authorised decision can be sound. |
+
+The [follow-up trigger](../../src/server/branch-assessment.ts) is narrower than the full action. A scoped decision with the right authority can justify the first follow-up even if the performer needs clarification. Record that gap separately. These are stakeholder decisions for [B.21.4, row 224](../cyber-trust.md#incident-response) and Form B objectives 7 and 9. For objective 10 and B.21.5, row 225, check whether a gap belongs to the answer, the exercise design or the plan before proposing a change.
+
 ## Immediately afterwards
 
 Ask each participating function, without collecting personal details:

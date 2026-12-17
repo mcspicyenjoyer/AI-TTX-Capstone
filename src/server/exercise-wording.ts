@@ -213,6 +213,48 @@ export const assessmentActions = {
   ],
 } satisfies typeof plainActions;
 
+// For new, internally supported scenarios. A plan detail is assessable only
+// when it was available to the team. The narrower follow-up triggers still
+// decide which situation fits, not whether every part of an action was covered.
+export const internalAssessmentActions = {
+  ...assessmentActions,
+  'obtain-isolation-authority': [
+    'What would you disconnect or protect, and when? Who decides, who acts and what if the decision maker is unavailable?',
+    'Set the scope and trigger for isolation, who directs it, who carries it out and when to escalate.',
+    'Distinguishes authority from execution. Respects any stated limit on wider action, such as internet access, and any backup rule triggered by suspicion. Escalation is not a transfer of authority. A bounded hold can qualify.',
+  ],
+  'select-minimum-working-set': [
+    'Who decides what work can continue? What records or tools will staff need and who will check them?',
+    'Identify the decision owner, the minimum safe service, its records or tools and a checker.',
+    'Names a checker or delegates the check. Requesting the latest copy identifies a need, not who will check that it is current or whether it is ready.',
+  ],
+  'check-dependencies': [
+    'What must staff check before continuing safely, and what should happen if they are unsure?',
+    'Identify the safety check, what must wait and who needs to know if the check is inconclusive.',
+    'Uses the safeguards in the information supplied. Asking for confirmation is not receiving it. Accept a safe hold while staff verify or escalate.',
+  ],
+  'assess-deadline': [
+    'What is time-critical, and what timing still needs confirmation?',
+    'Identify urgent work and any timing the team still needs to confirm.',
+    'Uses the times provided or asks for missing timing. Do not assume a deadline or a delay.',
+  ],
+  'verify-recovery-source': [
+    'How will you check the backup? Who can restore the data and whose go-ahead do they need?',
+    'Check the backup date, protection and restore evidence. Distinguish who restores from who authorises it.',
+    'Requests evidence before trusting the backup. Uses the stated authority or asks for clarification. An unknown test result is not a failure.',
+  ],
+  'validate-engineering-integrity': [
+    'Who checks the recovered work before use, how and where? Who needs to be involved before reconnecting?',
+    'Identify who checks the restored work and any interim changes before use, and who to consult before reconnecting.',
+    'Applies the checks shown to the team. If specified, checks off the live network where possible and reconciles interim records. Consultation is not approval.',
+  ],
+  'obtain-restoration-authority': [
+    'What checks are needed before normal work resumes, and who can give the go-ahead?',
+    'Make normal use conditional on recovery checks and the authorised decision maker.',
+    'Accept a hold pending checks and a decision. Permission to restore or reconnect does not by itself authorise normal use. A proposed restart is not a completed one.',
+  ],
+} satisfies typeof plainActions;
+
 export const plainNotes = {
   'simulation-only':
     'Discuss what you would do. Do not contact anyone outside the exercise or change a real system.',

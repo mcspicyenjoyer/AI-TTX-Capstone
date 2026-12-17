@@ -1,9 +1,10 @@
 import type { Intake } from './intake.js';
-import type { Evidence } from './profile.js';
+import type { Evidence, Profile } from './profile.js';
+import type { PackageDraft } from './generation.js';
 
 export type ClaimCheck = {
   claimId: string;
-  kind: 'ambiguous' | 'contact' | 'restore';
+  kind: 'ambiguous' | 'contact' | 'restore' | 'authority';
   reason: string;
   evidence: Evidence;
   clearer?: Evidence;
@@ -40,7 +41,160 @@ const contactHeading =
 const contactRoute =
   /\b(?:problems?|issues?|helpline|hotline|contact|call|help\s?desk|support requests?)\b/i;
 const plannedTest =
-  /\b(?:must|shall|(?:is|are) to|should|plan(?:s|ned)? to|scheduled to|required to)\b.{0,70}\btest\w*\b/i;
+  /\b(?:must|shall|should|will|(?:is|are) to|plan(?:s|ned)? to|scheduled|required|due)\b/i;
+
+// "Must be tested" and "record the results" are instructions. Another
+// citation only resolves the question if it concerns a restore test too.
+function restoreScheduleOnly(evidence: Evidence[]) {
+  let schedule: Evidence | undefined;
+  for (const citation of evidence) {
+    for (const clause of clean(citation.excerpt).split(/[.;!?]/)) {
+      if (!/\btest\w*\b/i.test(clause)) continue;
+      const restore = /\b(?:restor\w*|recovery)\b/i.test(clause);
+      if (!restore && !/\bbackups?\b/i.test(clause)) continue;
+      const requirement = clause.search(plannedTest);
+      const record = clause.search(
+        /\b(?:tested|completed|performed|conducted|carried out|passed|failed|not done|never|no tests?)\b/i,
+      );
+      if (restore && record >= 0 && (requirement < 0 || record < requirement)) return;
+      if (requirement >= 0) schedule ??= citation;
+    }
+  }
+  return schedule;
+}
+
+const centreDisconnection =
+  /\b(?:disconnect(?:s|ing|ion)? (?:of )?(?:the )?(?:(?:whole|entire) )?centre|(?:(?:whole|entire)[ -]centre|centre[ -]wide) disconnection)\b/;
+const grant = /\b(?:approv\w*|authori[sz]\w*|permission)\b/;
+const negative = /\b(?:no|not|without|never)\b/;
+const consultation = /\b(?:check with|consult) [^,]{1,60} before reconnect\w*\b/;
+
+// An invitation to review the team discussion, not a requirement to disclose
+// the plan to everyone. Only the main route is guaranteed before a decision.
+export function reconnectionChecks(draft: PackageDraft, profile: Profile) {
+  const findings: {
+    position: number;
+    roleId: string;
+    claimId: string;
+    missing: 'evidence' | 'question';
+  }[] = [];
+  const { plan, preparation } = draft;
+  if (!plan || draft.branchWordingVersion !== 'decision-evidence-3') return findings;
+  const sources = profile.sources.filter(
+    (s) => s.kind === 'irp' && (!preparation || preparation.exercisedPlanSourceId === s.id),
+  );
+  for (const claim of profile.environment?.claims ?? []) {
+    if (
+      claim.status !== 'fact' ||
+      typeof claim.value !== 'string' ||
+      !consultation.test(normal(claim.value)) ||
+      !claim.evidence.some((e) => sources.some((s) => s.id === e.sourceId))
+    )
+      continue;
+    const owner = plan.roles.find((r) => r.personIds.includes(claim.subjectId));
+    if (!owner) continue;
+    const instruction = (e: { claimId: string }) => e.claimId === claim.id;
+    const shared = preparation?.sharedEvidence.some(instruction);
+    const informed = new Set(
+      plan.roles.filter((r) => shared || r.briefingEvidence.some(instruction)).map((r) => r.roleId),
+    );
+    for (const update of plan.positions) {
+      for (const message of update.messages)
+        if (message.evidence.some(instruction)) informed.add(message.roleId);
+      const asked = update.messages.filter((m) =>
+        m.questions.includes('validate-engineering-integrity'),
+      );
+      if (!asked.length) continue;
+      const item = { position: update.position, roleId: owner.roleId, claimId: claim.id };
+      const finalDecision = update.decision === 'authorised-restoration';
+      const ownerAsked = asked.some((m) => m.roleId === owner.roleId);
+      const informedRespondent = asked.some((m) => informed.has(m.roleId));
+      if (finalDecision && !ownerAsked && (informed.has(owner.roleId) || informedRespondent))
+        findings.push({ ...item, missing: 'question' });
+      else if (finalDecision ? !informed.has(owner.roleId) : !informedRespondent)
+        findings.push({ ...item, missing: 'evidence' });
+    }
+  }
+  return findings;
+}
+
+function reconnectionApproval(clause: string) {
+  if (negative.test(clause)) return false;
+  return (
+    /\b(?:approve[sd]?|authori[sz]e[sd]?) (?:the )?reconnect\w*\b/.test(clause) ||
+    /\b(?:approval|permission) (?:is (?:required|needed) |(?:from|of) [^,]{1,60} )?(?:before|to|for) (?:the )?reconnect\w*\b/.test(
+      clause,
+    ) ||
+    /\breconnect\w* (?:requires?|needs?) [^,]{0,60}\b(?:approval|permission)\b/.test(clause)
+  );
+}
+
+function authorityCheck(
+  claim: Intake['claims'][number],
+  sources: Intake['sources'],
+  subject: Intake['entities'][number] | undefined,
+): ClaimCheck | undefined {
+  if (typeof claim.value !== 'string') return;
+  const statements = normal(claim.value).split(/[.;!?]/);
+  const broader = (s: string) =>
+    centreDisconnection.test(s) && !/\binternet\b/.test(s) && !negative.test(s);
+  const scope = statements.some(
+    (s) => broader(s) && (claim.predicate === 'authority' || grant.test(s)),
+  );
+  const approval = statements.some(reconnectionApproval);
+  if (!scope && !approval) return;
+
+  // A short excerpt can stop just before a restriction. Only extend it to
+  // clauses it actually touches, and only when its location is unambiguous.
+  const refs = claim.evidence.flatMap((evidence) => {
+    const source = sources.find((s) => s.id === evidence.sourceId);
+    if (!source || source.format === 'guided') return [];
+    const text = clean(source.units.find((u) => u.locator === evidence.locator)?.text ?? '');
+    const quote = clean(evidence.excerpt);
+    const start = text.indexOf(quote);
+    if (start < 0 || !quote) return [];
+    const clauses = repeated(text, quote)
+      ? quote.split(/[.;!?]/)
+      : [...text.matchAll(/[^.;!?]+/g)]
+          .filter((m) => m.index < start + quote.length && m.index + m[0].length > start)
+          .map((m) => m[0]);
+    return clauses.map((clause) => ({
+      evidence,
+      clause: normal(clause),
+      irp: source.kind === 'irp',
+    }));
+  });
+  // A separate grant to a different role does not support this role's authority.
+  const support =
+    claim.predicate === 'authority' && subject?.kind === 'role'
+      ? refs.filter(({ clause }) => clause.includes(normal(subject.name)))
+      : refs;
+  if (scope && !support.some(({ clause }) => broader(clause) && grant.test(clause))) {
+    const ref = refs.find(
+      ({ irp, clause }) =>
+        irp && centreDisconnection.test(clause) && /\bcentre from (?:the )?internet\b/.test(clause),
+    );
+    if (ref)
+      return {
+        claimId: claim.id,
+        kind: 'authority',
+        evidence: ref.evidence,
+        reason:
+          'This passage refers to disconnecting the whole centre from the internet. Keep that limit or cite wider authority.',
+      };
+  }
+  if (approval && !support.some(({ clause }) => reconnectionApproval(clause))) {
+    const ref = refs.find(({ irp, clause }) => irp && consultation.test(clause));
+    if (ref)
+      return {
+        claimId: claim.id,
+        kind: 'authority',
+        evidence: ref.evidence,
+        reason:
+          'The plan says to check with someone before reconnecting. Keep that wording or cite a requirement for approval.',
+      };
+  }
+}
 
 // These are narrow source checks, not a score for every candidate. A
 // second citation can distinguish a register row or document a real duty.
@@ -53,23 +207,20 @@ export function claimChecks(draft: Pick<Intake, 'claims' | 'entities' | 'sources
   for (const claim of draft.claims) {
     if (claim.review === 'rejected' || claim.status !== 'fact' || !claim.evidence.length) continue;
     const { id: claimId, predicate } = claim;
+    if (predicate === 'authority' || predicate === 'description') {
+      const check = authorityCheck(claim, draft.sources, entities.get(claim.subjectId));
+      if (check) checks.push(check);
+      continue;
+    }
     if (predicate === 'restore-tested') {
-      if (
-        claim.evidence.every(({ excerpt }) => {
-          const quote = clean(excerpt);
-          return (
-            plannedTest.test(quote) &&
-            /\brestor\w*\b/i.test(quote) &&
-            !/\b(?:tested|completed|passed|failed|not done|not performed|results?)\b/i.test(quote)
-          );
-        })
-      )
+      const schedule = restoreScheduleOnly(claim.evidence);
+      if (schedule)
         checks.push({
           claimId,
           kind: 'restore',
-          evidence: claim.evidence[0]!,
+          evidence: schedule,
           reason:
-            'A planned restore test does not say whether it took place. Cite a result or leave it unknown.',
+            'A test schedule does not show whether a restore test took place. Cite a test record or leave this unconfirmed.',
         });
       continue;
     }
@@ -79,16 +230,24 @@ export function claimChecks(draft: Pick<Intake, 'claims' | 'entities' | 'sources
     const name = normal(subject.name);
     const refs = claim.evidence.map((evidence) => {
       const source = draft.sources.find((s) => s.id === evidence.sourceId);
-      const text = source?.units.find((u) => u.locator === evidence.locator)?.text ?? '';
-      return { evidence, text, quote: clean(evidence.excerpt) };
+      const units = source?.units ?? [];
+      const index = units.findIndex((u) => u.locator === evidence.locator);
+      const text = units[index]?.text ?? '';
+      // Plain text and Word can put a directory heading in a separate source unit.
+      const previous =
+        index > 0 && (source?.format === 'text' || source?.format === 'docx')
+          ? units[index - 1]!.text
+          : '';
+      const contactList =
+        contactHeading.test(clean(text)) ||
+        (previous.length <= 80 && contactHeading.test(clean(previous)));
+      return { evidence, text, quote: clean(evidence.excerpt), contactList };
     });
     if (
       entities.get(claim.objectId)?.kind === 'third-party' &&
       refs.every(
-        ({ text, quote }) =>
-          contactHeading.test(clean(text)) &&
-          contactRoute.test(quote) &&
-          !responsibility.test(quote),
+        ({ quote, contactList }) =>
+          contactList && contactRoute.test(quote) && !responsibility.test(quote),
       )
     ) {
       checks.push({
@@ -124,6 +283,9 @@ export function leaveUnconfirmed(item: Intake['claims'][number], kind: ClaimChec
     item.status = 'unknown';
     item.value = null;
     item.explanation = 'The plan describes a test. Whether it took place is unknown.';
+  } else if (kind === 'authority') {
+    item.status = 'proposal';
+    item.explanation = 'The scope of this authority has not been confirmed.';
   } else {
     item.status = 'proposal';
     item.explanation =

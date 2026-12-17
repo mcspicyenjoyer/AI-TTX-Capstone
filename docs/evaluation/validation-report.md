@@ -1,6 +1,12 @@
 # Validation and testing report: ClassHub
 
-**Form B | Technical tabletop platform | 13 December 2026, retests through 14 December | Interim results, human review outstanding**
+**Form B | Technical tabletop platform | 13 December 2026, checks through 17 December | Interim results, human review outstanding**
+
+**17 December | [Evidence and review checks](#exercise-evidence-and-independent-review).** The demonstration and retest used the same extraction, not the same confirmed profile. Both omitted one advisory role during profile review. The comparison now separates first answers from later information. No new exercise, model request or independent result is claimed.
+
+**[Iteration 10](classhub-alignment-10.md)** took the corrected profile through a fresh scenario, three interpretations and an AAR. The proposal needed two changes to who received what before a decision. One AI coverage label was corrected. The report retained all four recovered details, including the qualification on off-network checks. These are scripted results, not independent participant ratings.
+
+**[Iteration 9](#iteration-9-profile-confirmation)** tested what survived profile confirmation. It reused the two Merlion PDFs and the original extraction, not a new model response or a new exercise.
 
 **New evidence:** [Iteration 7](#iteration-7-integrated-rehearsal) used a fresh intake and six live subscription requests. It completed after a separate offline correction, not a first-pass generation success. The tables in sections 1-9 concern the original 9 December case.
 
@@ -8,7 +14,22 @@
 
 **Decision:** the prototype can demonstrate a controlled exercise on this synthetic case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
 
-**Evaluator material.** This report discloses the answer key. Give an unexposed reviewer only the three isolated decision sheets **before** sharing this report, the rehearsal, the source audits or their links. Do not upload this material as company input. [Research protocol](evaluation-methodology.md) · [Evidence synthesis](exercise-methods-evidence.md) · [Outstanding human observations](human-review-return.md)
+**Evaluator material.** This report discloses the answer key. Give the reviewer one decision at a time. Record all three first judgements and then each judgement with context **before** sharing this report, the rehearsal, the source audits or their links. Do not upload this material as company input. [Research protocol](evaluation-methodology.md) · [Evidence synthesis](exercise-methods-evidence.md) · [Outstanding human observations](human-review-return.md)
+
+## Exercise evidence and independent review
+
+**17 December 2026 | FB-04, FB-05, FB-07 to FB-11.** These are retrospective checks on the two closed synthetic records, not a third run. Sections 1-9 retain the original case and its denominators.
+
+| Question | What was checked | Finding and limit |
+| --- | --- | --- |
+| Was the full incident response team represented? | The [source check](classhub-decision-reference-v2.md#who-should-be-involved) retained 17 original references and added four separate checks of the team, severity and review period. The [archive audit](../../evaluation/classhub-integrated-audit.mjs) traced both profiles. | Extraction included the Data Protection Officer and a related duty in revision 4. Scripted review excluded them in revision 5 and confirmation retained that decision in revision 6. Neither package named the role. This limits the evidence for [B.21.4, H224](../cyber-trust.md#classhub-walkthrough). It is not a participant omission. |
+| Did the relevant person have the information in time? | On a copy of the retest, an instruction reached someone other than the role asked at update 4. The earlier check missed the problem. | The revised check flags that case. It checks the selected plan, briefings and messages up to the decision. A possible follow-up is not guaranteed information. A person still needs to check the wording and the assigned responsibilities. |
+| Can a document support the claim made? | Initial tests exposed missed decision prompts, a directory heading separated from a contact and a requirement to test mistaken for sufficient evidence of a result. | The [intake](../../tests/intake.test.ts) and [source](../../tests/reconciliation.test.ts) checks now distinguish those examples. A completed backup job is not a restore test. A failed restore test can still show a test took place. These are prompts to check the source, not automatic decisions. |
+| Could a reviewer see the result too early? | The [context export](../../evaluation/classhub-review-copy.mjs) reproduced the shared and role briefings and exactly 3, 9 and 18 earlier deliveries for decisions 2, 3 and 5. Checks compared the text with the saved deliveries, including recipients. | No selection, later message, revised answer or interpretation was added to those sheets. Seven refusal cases covered invalid arguments, protected locations and existing files. A later sheet can still reveal what happened earlier, so collect each return in order. |
+
+**Comparison after disclosure.** The coordinator copy contains all 33 prepared role messages and, separately, the nine model labels with 15 verbatim citations from the three initial responses. A citation can be genuine yet insufficient. For example, asking IT to show restore checks does not give the backup date or establish that a test succeeded. Compare the label, supporting words and fair opportunity separately. For decision 5 compare the initial disagreement with the absence of a recommendation, not the revised hold with the later manual choice. See the [review sequence](../handover/README.md#human-evidence) and [comparison method](evaluation-methodology.md#5-independent-comparison-of-advice).
+
+**Verification.** The rebuilt project passed 370 automated tests and 51 browser tests. The production build reported a bundle above the default size advisory. Two intermediate browser checks failed on an outdated build and a screenshot locator. Both passed after rebuilding and correcting the locator. The [presentation](../handover/classhub.html) was checked across laptop, Full HD and QHD sizes and in its nine-page print layout. No user observation, approval of the draft AAR or completed improvement review for B.21.5 (H225) follows from these checks.
 
 ## 1. Results against Form B
 
@@ -226,14 +247,14 @@ The aim matcher recognises bounded English phrases, not arbitrary language. A re
 
 | Test | Manual draft (15 statements) | Separate retry (39 statements) |
 | --- | --- | --- |
-| Evidence needing attention if retained as fact | None | 3: repeated register citation (6), contact-only support (19, 24) |
+| Evidence needing attention if retained as fact | None at iteration 5. The iteration 9 check flags the internet limit (4). | 3: repeated register citation (6), contact-only support (19, 24) |
 | Optional details with the original no-aim draft or minimum service for ClassHub | 2: fallback actor, uncertain collection including notification | 3: same two plus joint reconciliation of paper changes |
 | Optional details with recovery timing only | 0 | 0 |
 | Optional details with escalation and restoration | 2: alternative contact, reconnection consultation | 3: same two plus joint reconciliation |
 
 The ambiguous quote was **not a third unsupported conclusion**. Its longer register row supports the link. A contact and a support duty are different claims. For an internal exercise there is no need to investigate an unused supplier: reject the link or retain a proposal. The three explicit unknowns on the retry did not trigger an evidence check. Optional passages never block confirmation. The facilitator can ignore one, or select a subject to stage a cited, pending statement.
 
-**Correction control.** On detached copies the longer row, two status changes and applicable pending plan details cleared the checks. The source validator accepted the revised citations. Accepted claims stayed at 15 and zero respectively. The [browser test](../../tests/browser/extraction.spec.ts) uses a smaller fixture: source lookup, an evidence edit, a proposed duty and an optional procedure survive review without being accepted. Explicit decisions on all retained candidates and confirmation are still required. The application does not approve an entire extract at once.
+**Correction control.** On detached copies the longer row, two status changes and applicable pending plan details cleared the checks. The source validator accepted the revised citations. Accepted claims stayed at 15 and zero respectively in iteration 5. Replaying today with the additional authority check returns manual item 4 to pending as a proposal (14 accepted on the copy, 15 in the archive). The [browser test](../../tests/browser/extraction.spec.ts) uses a smaller fixture: source lookup, an evidence edit, a proposed duty and an optional procedure survive review without being accepted. Explicit decisions on all retained candidates and confirmation are still required. The application does not approve an entire extract at once.
 
 **Limit.** These checks look for particular English phrases, document structure and cited roles. They can miss a paraphrase, an unrelated second citation, a different service on the same page or a decision split across pages. A quiet review is not a completeness guarantee. The historical 6/13 and 10/13 are unchanged. Before claiming improvement, agree an unseen reference with a human reviewer, run the revised extractor on the authorised synthetic inputs, and record decision coverage, misleading links, unnecessary prompts and correction time separately.
 
@@ -300,7 +321,7 @@ The nine action labels were five present, three partial and one unclear. These d
 
 The [reading copy of the live draft](classhub-aar-7.md) follows the [template](aar-template.md). The unapproved draft contains nine findings, eleven citations and four unassigned proposals. All response citations refer to current answers. In particular the reopening strength cites the clarified hold, not the initial disagreement. The structural and approval checks passed on a copy, without saving approval. The absence of automated warnings does not establish usefulness: the proposed calendar action may concern exercise design, and some proposals describe incident steps rather than an improvement in practice.
 
-**Next evidence:** give independent reviewers **only** the new isolated decision sheets before showing the route, conclusions or draft AAR. Record alternatives, opportunity and reasons in the [return form](human-review-return.md). For the AAR, ask which actions merit a change in practice. No live SME feedback, supervisor sign-off, demonstrated restore, savings estimate or Cyber Trust self-assessment is claimed.
+**Next evidence:** collect each first judgement and then each judgement with earlier context before showing the route, conclusions or draft AAR. Record alternatives, opportunity and reasons in the [return form](human-review-return.md). For the AAR, ask which actions merit a change in practice. No live SME feedback, supervisor sign-off, demonstrated restore, savings estimate or Cyber Trust self-assessment is claimed.
 
 ### Reproduce without live calls
 
@@ -338,3 +359,26 @@ Retest SQLite SHA-256 `5e8ad3142b05c8021140e79a2382139cda86f607c08f237c7a87348c4
 A clean extraction of the staged source installed from the locked npm cache on Windows with Node 24.19.0. `npm run check` passed (362 tests, no skips, existing Vite bundle-size warning) and all 49 Playwright cases passed on disposable fixtures. The operator-only scripts in `evaluation/` and the static demonstration are checked separately from that suite.
 
 The first Docker verification image included 92 files under `docs` and 18 under `evaluation`. Broad directory exceptions had allowed more than the named fixtures. Removing those exceptions and explicitly including the v1.2 IRP reduced these to two and four respectively. The narrowed Docker verify stage passed. Local Compose returned healthy with AI off. Separate facilitator, participant and observer browser sessions confirmed the aim field, empty inboxes and denial of profile access to the latter two accounts. No exercise was sent in that instance. The disposable Playwright suite separately exercised release, pause, recovery, branches and review. This operator check does not constitute independent recipient acceptance.
+
+## Iteration 9 profile confirmation
+
+**15 December 2026 | FB-05/11 | Offline replay.** Did the exercise profile keep the decisions already present in the suggested statements? The [audit](../../evaluation/classhub-confirmation-audit.mjs) verified the bytes and parsed text of the Merlion network diagram (one page) and IRP v1.2 (12 pages) against the closed iteration 7 archive. It reused the same 38 suggestions and replayed the review in memory. The loss was in the scripted review, not in saving the approved profile.
+
+| Original suggestion | Detail in the plan | Historical review |
+| --- | --- | --- |
+| 18 | Disconnect the NAS from the network **if ransomware is suspected** (p.5). | Left out. |
+| 25 | Check restored systems and data **before use**, off the centre network **where possible** (p.6). | Kept who restores and who approves, not the check. |
+| 27 | The Centre Manager decides which work can continue (p.4). | Kept local isolation, not the continuity decision. |
+| 28 | Director approval is for disconnecting the whole centre **from the internet** (p.5). | Broadened the statement; the limit survived only in the citation. |
+
+The server compared seven edits and nine exclusions with the first saved suggestions. These are **16 review decisions, not 16 errors**. It checks edits to plan suggestions and exclusions about retained subjects or authority. It does not reopen every detail of a discarded system. The original review could not confirm even with reasons because it overstated the Director's authority. After that correction the server also refused missing reasons, a skipped NAS decision and a rejected rule labelled corrected.
+
+With simulated decisions, the corrected profile kept all four details, the uncertain collection procedure and both unknowns (19 statements). Explicitly excluding the NAS duty left 18 statements and the reason in the review record. This was a control, not a recommended omission. The front desk's role in paper attendance was only in suggestion 22's citation from the start. The updated rehearsal script states that role explicitly. The comparison cannot establish that extraction found everything or that every edit was sound. No new AI request, independent judgement, exercise, rubric result or AAR. The played case remains unchanged.
+
+**Checks.** `npm run check` passed (366 tests, no skips, existing Vite size warning). All 11 intake and extraction browser tests passed on disposable fixtures. The two-PDF import and the edited/excluded statement workflow are separate browser cases. A separate disposable run of the updated operator script rejected blank decisions and a stale review hash, then confirmed 19 statements including the front desk role.
+
+```powershell
+node --import tsx evaluation/classhub-confirmation-audit.mjs "<closed iteration 7 archive>"
+```
+
+For a **new** [operator rehearsal](../../evaluation/classhub-trial.mjs), the integrated review now takes 19 claim selections, with the NAS duty last. If `review-sources` stops at `plan-review.json` in the external rehearsal directory, compare the suggested and reviewed statements. Set each blank decision to `corrected` (kept only), `covered-elsewhere`, `outside-scope` or `unsupported`. Run `confirm-sources` with the same directory and mode before generation. Do not run rehearsal phases on a closed archive.

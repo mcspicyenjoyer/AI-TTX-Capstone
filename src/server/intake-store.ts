@@ -90,7 +90,7 @@ export class IntakeStore {
   events(id: string): IntakeView['events'] {
     return this.db
       .prepare(
-        'SELECT r.*, a.display_name FROM intake_revisions r JOIN actors a ON a.id=r.actor_id WHERE intake_id=? ORDER BY revision',
+        'SELECT r.revision, r.action, r.occurred_at, r.rationale, a.display_name FROM intake_revisions r JOIN actors a ON a.id=r.actor_id WHERE intake_id=? ORDER BY revision',
       )
       .all(id)
       .map((row) => ({
@@ -100,6 +100,14 @@ export class IntakeStore {
         at: String(row.occurred_at),
         rationale: String(row.rationale),
       }));
+  }
+  *proposals(draft: Intake, events: IntakeView['events']): Iterable<Intake> {
+    for (const event of events) {
+      if (event.action !== 'proposal-added' || event.revision >= draft.revision) continue;
+      const snapshot = this.get(draft.id, event.revision);
+      if (!snapshot) throw new Error('Missing intake proposal revision.');
+      yield snapshot.draft;
+    }
   }
   receipt(actorId: string, commandId: string) {
     const row = this.db

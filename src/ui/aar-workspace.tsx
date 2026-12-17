@@ -20,6 +20,7 @@ import {
   aarReviewChecks,
   responseLimits,
   sameLink,
+  supersededEvidence,
   type ConfirmedLink,
 } from '../contracts/aar-review-checks.js';
 import { AarChecks } from './aar-checks.js';
@@ -40,6 +41,7 @@ function Finding({
   value,
   snapshot,
   limits,
+  earlier,
   editing,
   onChange,
   remove,
@@ -47,6 +49,7 @@ function Finding({
   value: AarFinding;
   snapshot: RecordReportView;
   limits: ReturnType<typeof responseLimits>;
+  earlier: ReturnType<typeof supersededEvidence>;
   editing: boolean;
   onChange: (value: AarFinding) => void;
   remove: () => void;
@@ -80,6 +83,7 @@ function Finding({
         const original = record?.fields.find((f) => f.label === evidence.field)?.value;
         return (
           <div key={index} className="aar-evidence">
+            {earlier.has(evidence.recordId) && <strong>Earlier version, since replaced</strong>}
             {editing ? (
               <>
                 <label>
@@ -214,10 +218,12 @@ function ExecutiveSummary({
   output,
   snapshot,
   limits,
+  earlier,
 }: {
   output: ReviewedAarOutput;
   snapshot: RecordReportView;
   limits: ReturnType<typeof responseLimits>;
+  earlier: ReturnType<typeof supersededEvidence>;
 }) {
   const { report } = snapshot;
   const records = new Map(report.records.map((record) => [record.id, record]));
@@ -227,7 +233,9 @@ function ExecutiveSummary({
     const cited = new Set(
       items.flatMap((f) => f.evidence.filter((e) => e.field === field).map((e) => e.recordId)),
     );
-    const id = report.timeline.findLast((key) => cited.has(key) && records.get(key)?.kind === kind);
+    const id = report.timeline.findLast(
+      (key) => cited.has(key) && !earlier.has(key) && records.get(key)?.kind === kind,
+    );
     const record = id && records.get(id);
     const text = record && record.fields.find((f) => f.label === field)?.value;
     return record && text ? (
@@ -302,6 +310,7 @@ function AarReview({
   const savedLinks = record.review?.confirmedLinks ?? [];
   const [confirmedLinks, setLinks] = useState<ConfirmedLink[]>(savedLinks);
   const limits = responseLimits(output, snapshot);
+  const earlier = supersededEvidence(snapshot);
   const issues = aarReviewChecks(output, snapshot).filter(
     (issue) => issue.kind !== 'link' || !confirmedLinks.some((link) => sameLink(link, issue)),
   );
@@ -393,7 +402,9 @@ function AarReview({
         <Citation id={snapshot.report.id} label="Scope and limits" />
       </p>
       {record.review && <p>Review note: {record.review.notes}</p>}
-      {!editing && <ExecutiveSummary output={output} snapshot={snapshot} limits={limits} />}
+      {!editing && (
+        <ExecutiveSummary output={output} snapshot={snapshot} limits={limits} earlier={earlier} />
+      )}
       <fieldset className="aar-editor" disabled={disabled}>
         <AarChecks
           issues={issues}
@@ -436,6 +447,7 @@ function AarReview({
                       value={finding}
                       snapshot={snapshot}
                       limits={limits}
+                      earlier={earlier}
                       editing={editing}
                       onChange={(value) =>
                         setOutput({
@@ -718,6 +730,26 @@ function AarReview({
             </button>
           )}
         </section>
+        <details className="aar-options">
+          <summary>Does the response plan need to change?</summary>
+          <p>
+            Was the question asked? Did the right person have the information in time? Check the
+            answer against the plan before deciding what needs to change. Record the reason for
+            changing or keeping the current approach.
+          </p>
+          <p>
+            For{' '}
+            <a
+              href="https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf#page=108"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Cyber Trust B.21.5
+            </a>{' '}
+            (Performer, H225), keep a dated record of the review, who took part and how any agreed
+            change will be checked. A draft alone does not show that the review took place.
+          </p>
+        </details>
         {!record.proposal && (
           <p>
             Submitting this manual review records your decision as facilitator. It is not a

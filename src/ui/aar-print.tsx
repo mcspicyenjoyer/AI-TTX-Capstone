@@ -3,7 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { Printer } from 'lucide-react';
 import type { AarFinding, AarView } from '../contracts/aar.js';
 import type { RecordReportView, ReportRecord } from '../contracts/record-report.js';
-import { responseLimits } from '../contracts/aar-review-checks.js';
+import { responseLimits, supersededEvidence } from '../contracts/aar-review-checks.js';
 import { date } from './exercise-format.js';
 import { recordFieldLabel, recordTitles, reviewDecision } from './record-language.js';
 import './aar-print.css';
@@ -73,6 +73,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
 
   const { objectives, improvementActions } = review.output;
   const limits = responseLimits(review.output, snapshot);
+  const earlier = supersededEvidence(snapshot);
   const openPoint = (id: string) => {
     const note = limits.get(id);
     return note ? (
@@ -92,7 +93,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
     findings.flatMap((f) => f.evidence.filter((e) => e.field === 'actions').map((e) => e.recordId)),
   );
   const latest = report.timeline.findLast(
-    (key) => citedActions.has(key) && records.get(key)?.kind === 'response',
+    (key) => citedActions.has(key) && !earlier.has(key) && records.get(key)?.kind === 'response',
   );
   const decision = latest && records.get(latest);
   const count = (kind: ReportRecord['kind']) =>
@@ -113,6 +114,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
             <div key={i}>
               <p className="print-source">
                 {source.position ? 'Update ' + source.position + ' / ' : ''}
+                {earlier.has(recordId) && 'Earlier version, since replaced / '}
                 {recordTitles[source.kind]} / {recordFieldLabel(label)} / {recordId}
               </p>
               <blockquote>{text}</blockquote>

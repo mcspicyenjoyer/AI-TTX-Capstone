@@ -63,20 +63,22 @@ Keep feedback on **how the exercise ran** separate from evidence about **the tea
 
 List the most consequential changes first. Check that each change addresses its linked finding. For example, if nobody asked when to review a decision, fix the exercise question rather than assuming the plan is deficient.
 
-| Action ID and finding IDs | Change to practice or exercise, priority and why | Proposed or assigned | Agreed owner and due date | How and when to check the change |
-| ------------------------- | ------------------------------------------------ | -------------------- | ------------------------- | -------------------------------- |
-|                           |                                                  |                      |                           |                                  |
+**Where the SME uses Cyber Trust:** retain the dated review, functions involved, plan reference and decision to change or retain the procedure. Link any agreed change to evidence of implementation and a later check. This supports [B.21.5, Performer H225](../cyber-trust.md#incident-response). A proposed action, facilitator acceptance of the report and a completed organisational review are different records.
 
-Leave owner and date blank until agreed. In the app, assignment requires a person from the confirmed profile and a due date. Track completion and retesting separately.
+| Action and finding IDs | Proposed change and priority | Decision and reason | Agreed owner and due date | How and when to check the change |
+| ---------------------- | ---------------------------- | ------------------- | ------------------------- | -------------------------------- |
+|                        |                              |                     |                           |                                  |
 
-| Human review                                | Details |
+For each proposal, record whether to accept, edit, reject or defer it, and why. Leave the decision blank pending review. Keep an agreed change separate from an assignment. Leave the owner and date blank until agreed. In the app, assignment requires a person from the confirmed profile and a due date. Track completion and retesting separately.
+
+| Review of the report itself                 | Details |
 | ------------------------------------------- | ------- |
 | Draft ID and revision                       |         |
 | Reviewer role and date                      |         |
 | Decision (accept, edit, reject or override) |         |
 | Reasons, corrections and next review        |         |
 
-Retain the original proposal separately. Leave the decision blank pending review. Feedback gathered after the snapshot is a dated supplement, not a change to the exercise record.
+Keep the original draft. In the application, the facilitator can accept, edit or reject an available draft. An override records a facilitator's own review when there is no proposal. Reviewing the report does not commit the SME to its actions. Feedback gathered after the snapshot is a dated supplement, not a change to the exercise record.
 
 ## Template basis
 

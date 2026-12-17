@@ -2,11 +2,11 @@
 
 **Status: prepared, not completed.** Use this outside the company input folder. Do not upload it to the generator, show it to exercise participants, or enter author judgements in the independent-review fields. Copy the blank sections for a specific run. Use role codes rather than personal details in school-facing evidence.
 
-The [completed author rehearsal](classhub-rehearsal-2026-12-09.md) supplies the input editions, package matrix, one played route and draft AAR. Use only the network PDF and the IRP as company inputs for that comparison. Other exercises may use [guided answers](../user-guide.md#1-check-the-organisation) instead. This worksheet, the AAR, the earlier BCP and the preparation workbook are not generator inputs. Independent fields below remain blank.
+Use the [14 December demonstration](validation-report.md#iteration-7-integrated-rehearsal) for the independent comparison and the [15 December retest](classhub-alignment-10.md) for a separate check of corrected instructions. The [9 December study](classhub-rehearsal-2026-12-09.md) is historical. Record the case and version before making a judgement. Use only the network PDF and IRP v1.2 as company inputs for the assessed example. The AAR, this worksheet, earlier continuity plan and preparation workbook are not generator inputs. [Guided practice](../user-guide.md#1-check-the-organisation) is a separate option.
 
 ## What can be finished before a reviewer is available?
 
-| Form B output | Evidence the author can finish now | Evidence that must stay pending |
+| Form B objectives | Evidence the author can finish now | Evidence that must stay pending |
 | --- | --- | --- |
 | FB-01/02: requirements, boundaries and guidance | Map each requirement to a source, test or demonstration point. Distinguish the Tier 3 exercise objective from certification and from the Form B AAR. | Supervisor or subject-matter feedback on the interpretation. |
 | FB-03/04/05: reference pack, intake and validated profile | Freeze the source editions, expected facts, missing facts and conflicts. Run known-answer and withheld-input tests; record omissions, unsupported additions and time spent correcting them. Preserve exact profile version and source locators. | Independent comparison with source documents. An author's operational confirmation is not an independent rating. |
@@ -39,9 +39,9 @@ Rate the **output**, not the SME's maturity or the participant. For each dimensi
 | Interpretation and branch fit | Does the interpretation preserve what the team actually agreed, including dissent or deferral? Does the recommended follow-up fit without assuming a requested action already happened? | |
 | AAR usefulness | Is the finding supported by the saved record and attributed correctly? Is the proposed change specific enough to check later? | |
 
-**Blind branch sheet.** After the package is frozen, give the rater the released material for that decision, the exact team response and the two approved conditions. Withhold the AI recommendation, the author key, the actual choice and the later outcome. Record A, B, or clarify/neither with reasons. Collect a clear, incomplete and mixed response across the set; include both alternatives, not just successful or convenient paths. Compare only after the rater returns the sheet.
+**Independent comparison.** Follow the [coordinator sequence](../handover/README.md#human-evidence). Use the initial response, not a later clarification. For decisions 2, 3 and 5 record A, B, clarify (a question could resolve it) or abstain (neither option fits), with reasons. Save all first answers before introducing context. Then issue one context sheet at a time in the same order. Record any changed judgement and why before showing recommendations or outcomes. An exposed reviewer can still assess quality, but is not blind.
 
-| Case / decision ID | Response reference | Human choice and supporting words | Acceptable alternative or ambiguity |
+| Case / decision ID | First return reference | Context return reference | Change, reason or defensible alternative |
 | --- | --- | --- | --- |
 | | | | |
 | | | | |
@@ -73,25 +73,25 @@ Keep the raw proposal, the author's corrected draft and any later human-reviewed
 
 Facilitator use only. Keep a separate copy for each run outside the repository. The [clause map](../cyber-trust.md) identifies the workbook cells. This is a working record, not an extra participant form or a condition for starting the app.
 
-**Before play.** Agree the exercise goal, service, pillar, plan edition and the decision to observe. Record a plan locator, a reported practice, a conflict or an unknown separately. Do not infer a defect just because a file or a participant did not supply an answer.
+**Before play.** Agree the service, pillar, plan edition, decision and limits. Check which functions the plan calls for at this level of disruption, including anyone to consult. If a function is not represented, agree whether to involve it, simulate the exchange or leave that duty untested. An omission in the exercise does not establish a fault in the plan.
 
 | Item | Reference or observation |
 | --- | --- |
 | Case, date, run ID, facilitator and mode (scripted or independent) | |
 | Service, scope, exercise goal, CTM clause and workbook edition/row | |
-| A.9.4(a): roles and limits of authority | |
+| A.9.4(a): roles, limits of authority and any untested duty | |
 | A.9.4(a): detection, response and recovery steps | |
 | A.9.4(a): escalation audiences, triggers and timelines | |
 | A.9.4(b-d): distribution, prior lessons and last plan review, if checked | |
 | B.21.3: date and evidence of a separate verified contact check, if available | |
 
-**During play (B.21.4).** For each relevant function, distinguish present, represented, simulated and absent. Include management, technical response, legal advice, communications and service operations where relevant. A person may represent several functions. Use neutral prompts: "Who makes that call?", "What would you check first?", "Who needs an update, and when?" Do not record personal contact details or presume everyone understood a single submitted answer.
+**During play (B.21.4, Promoter H224).** For each relevant function, distinguish present, represented, simulated and absent. Include management, technical response, legal advice, communications and service operations where relevant. A person may represent several functions. Use neutral prompts: "Who makes that call?", "What would you check first?", "Who needs an update, and when?" Record what each person could explain unaided and what changed after a prompt. A single team answer cannot establish this. Do not record contact details.
 
-| Function and attendance | Inject / record ID | What the person explained or decided | Authority or evidence cited | Unresolved point or assistance needed |
+| Function and attendance | Update and information received by then | Decision or explanation before prompting | Plan or evidence cited | Assistance, changed answer or unresolved point |
 | --- | --- | --- | --- | --- |
 | | | | | |
 
-**After play (B.21.5).** Tie each proposed change to an observed decision and a plan reference. Distinguish a plan gap, a briefing gap, an incomplete answer and a point that needs verification. Use the finding table above. Record the human decision, what changed, and the later check separately. A proposed investigation is not an investigation result (B.21.6).
+**After play (B.21.5, Performer H225).** Record the date, participants and review process used. Link the response, role briefing and plan section. Was the question asked? Was the information available in time? Was the answer incomplete, or was the plan unclear? Ask the plan owner before assigning a cause. Use the finding table above. Record the decision and any later check separately. A proposed investigation is not an investigation result (B.21.6).
 
 | Finding ID | Reviewer and decision date | Agreed change or reason to retain current practice | Evidence of implementation | Retest date, result and evidence |
 | --- | --- | --- | --- | --- |

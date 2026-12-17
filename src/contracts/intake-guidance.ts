@@ -36,11 +36,11 @@ const cues: Record<Topic, RegExp> = {
     /\b(out of scope|scope exclusions?|(?:what|which) .{0,40}exclud(?:e|ed)|scope limits?)\b/,
   escalation: /\b(escalat\w*|call tree|who(?:m)? (?:to |should we )?(?:notify|inform|contact))\b/,
   authority:
-    /\b(authority|authori[sz]ation|approvals?|who (?:can |may |will |should )?(?:approve|authori[sz]e|decide|sign off)\w*)\b/,
+    /\b(authority|authori[sz]ation|approvals?|who (?:can |may |will |should )?(?:approve|authori[sz]e|decide|sign off|reopen|isolate)\w*)\b/,
   continuity:
     /\b(business continuity|minimum (?:service|operations)|must continue|keep .{0,40}(?:running|working)|manual workaround|paper fallback)\b/,
   restoration:
-    /\b(reconnect\w*|restoration(?! (?:time|timing|deadline))|restore checks?|restore tests?|restore evidence|recovery evidence|recovery checks?|verify .{0,30}(?:backup|restore)|safe to (?:restart|reopen|resume))\b/,
+    /\b(reconnect\w*|restoration(?! (?:time|timing|deadline))|restore checks?|restore tests?|restore evidence|recovery evidence|recovery checks?|verify .{0,30}(?:backup|restore)|safe to (?:restart|reopen|resume)|(?:reopen|restart|resume)\w* .{0,42}what (?:they |we )?(?:need to |must |should )?check)\b/,
 };
 
 export function aimMentions(aim: string, cue: RegExp): boolean {

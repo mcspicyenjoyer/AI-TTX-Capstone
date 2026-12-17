@@ -112,6 +112,55 @@ test('only a claimed supplier duty, not an ordinary contact or documented duty, 
   assert.deepEqual(claimChecks(d), []);
 });
 
+test('a contact heading on the preceding text line is not an assignment of support', () => {
+  const contact = 'Tech team: booking problems';
+  const d = sample(contact, contact, 'third-party');
+  const source = d.sources[0]!;
+  source.format = 'text';
+  source.units[0]!.locator = 'line 2';
+  source.units.unshift({
+    id: 'header',
+    kind: 'text',
+    locator: 'line 1',
+    text: 'External contacts:',
+  });
+  const claim = d.claims[0]!;
+  claim.evidence[0]!.locator = 'line 2';
+  assert.equal(claimChecks(d)[0]?.kind, 'contact');
+  source.units[0]!.text = 'Support assignments';
+  assert.deepEqual(claimChecks(d), []);
+});
+
+test('an instruction to test or document results is not a record of a restore test', () => {
+  for (const schedule of [
+    'Backups must be tested for restoration annually.',
+    'The IT lead must test restoration and record the results.',
+    'Recovery from backup must be tested every year.',
+    'Backups should be tested at least twice a year.',
+    'Restore tests are scheduled annually.',
+    'The restore test must be completed in June.',
+  ]) {
+    const job = 'A backup job completed on Friday.';
+    const result = 'The restore test failed on Friday.';
+    const d = sample([schedule, job, result].join(' '), schedule);
+    const claim = d.claims[0]!;
+    claim.predicate = 'restore-tested';
+    claim.objectId = null;
+    claim.review = 'accepted';
+    for (const value of [true, false]) {
+      claim.value = value;
+      assert.equal(claimChecks(d)[0]?.kind, 'restore', schedule);
+    }
+    claim.value = true;
+    claim.evidence.unshift(quote(job));
+    const check = claimChecks(d)[0];
+    assert.equal(check?.kind, 'restore');
+    assert.equal(check?.evidence.excerpt, schedule);
+    claim.evidence.push(quote(result));
+    assert.deepEqual(claimChecks(d), [], 'A failed test still took place.');
+  }
+});
+
 test('a scheduled restore test is not evidence of either outcome; an unknown stays quiet', () => {
   const schedule = 'The team is to test restoring data from backup at least once a year.';
   const result = 'Restore test completed on Friday.';
@@ -131,4 +180,127 @@ test('a scheduled restore test is not evidence of either outcome; an unknown sta
   assert.equal(claim.value, null);
   assert.deepEqual(claimChecks(d), []);
   validateProposal(d, d.sources);
+});
+
+const internet =
+  "Disconnecting the whole centre from the internet requires the Director's approval.";
+const consult = 'Check with the Centre Manager before reconnecting any device to the network.';
+function authority(text: string, excerpt: string, value: string, role: string) {
+  const d = sample(text, excerpt);
+  d.entities[2]!.name = role;
+  const claim = d.claims[0]!;
+  claim.subjectId = 'it';
+  claim.predicate = 'authority';
+  claim.review = 'accepted';
+  claim.objectId = null;
+  claim.value = value;
+  claim.explanation = 'Documented responsibility.';
+  validateProposal(d, d.sources);
+  return d;
+}
+
+test('a centre-wide disconnection must retain the internet limit even if the quote stops early', () => {
+  for (const excerpt of [internet, 'Disconnecting the whole centre']) {
+    const d = authority(
+      internet.replace('from the', 'from\nthe'),
+      excerpt,
+      'Approves disconnection of the whole centre.',
+      'Director',
+    );
+    const claim = d.claims[0]!;
+    const before = structuredClone(d);
+    const [check] = claimChecks(d);
+    assert.deepEqual(d, before);
+    assert.equal(check?.kind, 'authority');
+    assert.match(check.reason, /from the internet/);
+    assert.equal(check.evidence, claim.evidence[0]);
+    claim.value = 'Approves disconnection of the whole centre from the internet.';
+    assert.deepEqual(claimChecks(d), []);
+    claim.value = 'Does not approve disconnection of the whole centre.';
+    assert.deepEqual(claimChecks(d), []);
+    claim.predicate = 'description';
+    claim.value = 'Whole-centre disconnection could affect bookings.';
+    assert.deepEqual(claimChecks(d), []);
+  }
+  const roleTable = 'Director approves disconnecting the centre from the internet.';
+  const d = authority(roleTable, roleTable, 'Approves disconnecting the whole centre.', 'Director');
+  assert.equal(claimChecks(d)[0]?.kind, 'authority');
+});
+
+test('consultation is not approval to reconnect; keeping the proposal does not confirm it', () => {
+  const restore = "Data is restored by the IT Executive with the Centre Manager's approval.";
+  const d = authority(
+    restore + ' ' + consult,
+    consult,
+    'Approves reconnecting devices.',
+    'Centre Manager',
+  );
+  const claim = d.claims[0]!;
+  claim.evidence.unshift(quote(restore));
+  for (const predicate of ['authority', 'description'] as const) {
+    claim.predicate = predicate;
+    for (const value of [
+      'Approves reconnecting devices.',
+      'Centre Manager approval is required before reconnecting.',
+      'Get approval from the Centre Manager before reconnecting.',
+      'Reconnection requires Centre Manager approval.',
+    ]) {
+      claim.value = value;
+      const [check] = claimChecks(d);
+      assert.equal(check?.kind, 'authority');
+      assert.match(check.reason, /before reconnecting/);
+      assert.equal(check.evidence, claim.evidence[1]);
+    }
+    for (const value of [
+      consult,
+      'Get approval to restore data and consult the Centre Manager before reconnecting.',
+      'The plan does not require approval before reconnecting.',
+    ]) {
+      claim.value = value;
+      assert.deepEqual(claimChecks(d), []);
+    }
+  }
+  claim.value = 'Approves reconnection.';
+  leaveUnconfirmed(claim, claimChecks(d)[0]!.kind);
+  assert.equal(claim.review, 'pending');
+  assert.equal(claim.status, 'proposal');
+  assert.equal(claim.value, 'Approves reconnection.');
+  assert.match(claim.explanation, /authority/);
+  assert.deepEqual(claim.evidence, [quote(restore), quote(consult)]);
+  validateProposal(d, d.sources);
+  assert.deepEqual(claimChecks(d), []);
+});
+
+test('only relevant cited clauses support broader authority, not unrelated policies on the same page', () => {
+  for (const [limit, broader, value, role] of [
+    [
+      internet,
+      'The Director may approve disconnecting the whole centre.',
+      'Approves centre-wide disconnection.',
+      'Director',
+    ],
+    [
+      consult,
+      'The Centre Manager must approve reconnection.',
+      'Approves reconnection.',
+      'Centre Manager',
+    ],
+  ] as const) {
+    const other = 'The Director approves normal use.';
+    const unrelated = broader.replace(role, 'Supervisor');
+    const d = authority([limit, other, unrelated, broader].join(' '), other, value, role);
+    const claim = d.claims[0]!;
+    assert.deepEqual(claimChecks(d), []);
+    claim.evidence.push(quote(limit), quote(unrelated));
+    assert.equal(claimChecks(d)[0]?.kind, 'authority');
+    claim.evidence.push(quote(broader));
+    assert.deepEqual(claimChecks(d), []);
+    claim.evidence.pop();
+    claim.review = 'rejected';
+    assert.deepEqual(claimChecks(d), []);
+    claim.review = 'accepted';
+    d.sources[0]!.kind = 'setup';
+    d.sources[0]!.format = 'guided';
+    assert.deepEqual(claimChecks(d), []);
+  }
 });

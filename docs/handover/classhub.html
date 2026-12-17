@@ -48,10 +48,10 @@ dt,.good,b { color:var(--green); font-weight:650 }
 .route span { display:block; margin-top:6px; font-size:17px }
 .route .played { color:var(--green); font-weight:650 }
 .route .unused { color:var(--muted); border-top:1px dashed var(--line); padding-top:6px }
-.switch { display:none; border-bottom:1px solid var(--line); align-items:stretch; gap:24px; font-size:20px }
+.switch { display:none; border-bottom:1px solid var(--line); align-items:stretch; gap:24px; font-size:20px; font-weight:600 }
 .ready .switch { display:flex }
 .switch button { padding:6px 0 10px; border-bottom:4px solid transparent }
-.switch button[aria-pressed=true] { border-color:var(--green); color:var(--green); font-weight:650 }
+.switch button[aria-pressed=true] { border-color:var(--green); color:var(--green) }
 .switch button:hover { color:var(--alert) }
 .role { min-height:104px }
 .role strong { display:block; margin-bottom:6px }
@@ -59,6 +59,23 @@ dt,.good,b { color:var(--green); font-weight:650 }
 details { border-block:1px solid var(--line); padding:16px 0 }
 summary { color:var(--green); cursor:pointer; font-weight:650 }
 details p { padding-top:12px }
+@media screen and (min-height:900px) and (min-aspect-ratio:3/2) {
+ body { font-size:clamp(25px,2.75vh,40px) }
+ header,main { width:min(86%,54em) }
+ header { font-size:1em }
+ header strong,nav { font-size:.74em }
+ section { gap:1.05em }
+ h1 { font-size:2.75em; max-width:17em }
+ h2 { font-size:1.9em }
+ .kicker,figcaption,small,.route span { font-size:.78em }
+ blockquote { font-size:1.3em }
+ dl div { padding:.76em 0 }
+ .counts b { font-size:2.3em }
+ .route,.switch { font-size:.94em }
+ .route b { font-size:1.35em }
+ .role { min-height:4em }
+ footer { font-size:.7em }
+}
 @media (max-width:1050px), (max-height:740px) {
  body { font-size:20px }
  h1 { font-size:52px }
@@ -66,6 +83,12 @@ details p { padding-top:12px }
  blockquote { font-size:26px }
  section { gap:18px; padding-top:26px }
  dl div { padding:12px 0 }
+}
+@media screen and (min-width:1051px) and (max-height:670px) {
+ header { padding:7px 0 }
+ section { min-height:calc(100svh - 60px); padding:12px 0; gap:13px }
+ .counts,details { padding:9px 0 }
+ .role { min-height:75px }
 }
 @media (max-width:760px) {
  header,main { width:91% }
@@ -130,7 +153,7 @@ details p { padding-top:12px }
 
 <section>
   <p class="kicker">Preparation &nbsp; / &nbsp; Organisation profile</p>
-  <h2>The reviewer caught a support mismatch</h2>
+  <h2>Who supports the ClassHub server?</h2>
   <p>The organiser wanted to test who could isolate the server, what could continue on paper and who could reopen ClassHub.</p>
   <dl>
     <div><dt>Sources</dt><dd>A network diagram and the incident response plan identified ClassHub on the office server.</dd></div>
@@ -142,14 +165,14 @@ details p { padding-top:12px }
 
 <section>
   <p class="kicker">Preparation &nbsp; / &nbsp; Scenario generation</p>
-  <h2>The server rejected the first draft</h2>
+  <h2>Why did the first draft need correction?</h2>
   <dl>
     <div><dt class="warn">One live attempt</dt><dd>Update 2 included a supplier note that did not belong in a case with internal IT support. The server refused the package.</dd></div>
     <div><dt>Offline correction</dt><dd>The operator removed that note from a separate copy and submitted it to the usual validation checks. The failed attempt stayed on record.</dd></div>
     <div><dt>Review</dt><dd>The simulated facilitator removed two unnecessary notes, checked role messages and approved the package before play.</dd></div>
   </dl>
-  <p><b>Separate retest:</b> with the revised rules, one new live draft reached review on its first attempt. All eleven entries still need approval.</p>
-  <footer>ClassHub validation report, iterations 7 and 8. The team played the corrected package. The later retest stopped before approval.</footer>
+  <p><b>Separate generation test:</b> a new draft passed the revised checks on its first attempt. It was not the package used here.</p>
+  <footer>ClassHub validation report, iterations 7 and 8. This demonstration follows the corrected copy from 14 December.</footer>
 </section>
 
 <section>
@@ -210,6 +233,18 @@ details p { padding-top:12px }
   </dl>
   <p>The draft contains <b>nine findings</b> with eleven citations. All four proposed actions still need review. Nobody has agreed to an assignment or deadline.</p>
   <footer>ClassHub after-action report, revision 3. The suggested handover exercise is a review idea, not an observed activity.</footer>
+</section>
+
+<section>
+  <p class="kicker">Cyber Trust Mark &nbsp; / &nbsp; SME self-assessment</p>
+  <h2>What can the centre take back to its review?</h2>
+  <dl>
+    <div><dt>Promoter<br>Exercise &middot; H224</dt><dd>Who took part? Could the front desk explain how to check a change of collector, and when to ask the Centre Manager for help?</dd></div>
+    <div><dt>Performer<br>Review &middot; H225</dt><dd>Would the team keep or change the handover procedure? Record the reason and how any change will be checked.</dd></div>
+    <div><dt class="warn">Not yet tested</dt><dd>The plan calls for the full incident team. Neither the role list nor the team response showed how the Data Protection Officer would be involved.</dd></div>
+  </dl>
+  <p>The centre decides what the evidence supports. This scripted rehearsal cannot answer the workbook for it.</p>
+  <footer>CSA Cyber Trust, B.21.4 and B.21.5. CS Preparedness Questionnaire v20260929. Merlion incident response plan v1.2, pp. 4-6.</footer>
 </section>
 
 <section>

@@ -70,8 +70,15 @@ function replayChecks(next, retry) {
           [19, 'contact'],
           [24, 'contact'],
         ]
-      : [],
+      : [[4, 'authority']],
   );
+  // The historical review accepted item 4 without the internet restriction.
+  // Only today's detached replay returns it to the reviewer as a proposal.
+  if (!retry) {
+    assert.equal(draft.claims[3].value, 'Approves disconnection of the whole centre.');
+    assert.match(normal(checks[0].evidence.excerpt), /whole centre from the internet/);
+    assert.match(checks[0].reason, /internet/);
+  }
   const kinds = (input) =>
     decisionPassages(input)
       .map((p) => p.kind)
@@ -110,8 +117,20 @@ function replayChecks(next, retry) {
   validateProposal(draft, draft.sources);
   assert.deepEqual(claimChecks(draft), []);
   assert.deepEqual(kinds(draft), []);
-  assert.equal(draft.claims.filter((c) => c.review === 'accepted').length, retry ? 0 : 15);
-  log(retry ? 'Retry checks' : 'Manual draft checks', { flags, optional: expected, timingOnly: 0 });
+  if (!retry) {
+    assert.equal(draft.claims[3].review, 'pending');
+    assert.equal(draft.claims[3].status, 'proposal');
+  }
+  const accepted = (input) => input.claims.filter((c) => c.review === 'accepted').length;
+  assert.equal(accepted(next), retry ? 0 : 15);
+  assert.equal(accepted(draft), retry ? 0 : 14);
+  log(retry ? 'Retry checks' : 'Manual draft checks', {
+    flags,
+    optional: expected,
+    timingOnly: 0,
+    archivedAccepted: accepted(next),
+    replayAccepted: accepted(draft),
+  });
 }
 
 function audit(folder, retry, digest) {

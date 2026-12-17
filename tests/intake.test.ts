@@ -604,6 +604,118 @@ for (const status of ['proposal', 'fact'] as const) {
   });
 }
 
+test('confirmation compares the original plan even after multiple reviews and a second extraction', async (t) => {
+  const { store, service } = setup(t);
+  let v = create(service);
+  const id = v.draft.id;
+  const rule = 'The supervisor decides which work continues and when staff return.';
+  const condition = 'Validate records on a separate device where possible.';
+  v = await service.upload(actor, id, {
+    ...command(v),
+    kind: 'bcp',
+    format: 'text',
+    title: 'Continuity plan',
+    version: '1',
+    content: Buffer.from([rule, condition].join('\n')).toString('base64'),
+    synthetic: true,
+  });
+  const source = v.draft.sources[0]!;
+  const evidence = (index: number) => [
+    {
+      sourceId: source.id,
+      locator: source.units[index]!.locator,
+      excerpt: source.units[index]!.text,
+    },
+  ];
+  const proposed = service.addProposal(actor, id, command(v), {
+    entities: [
+      { id: 'lead', kind: 'role', name: 'Supervisor', evidence: evidence(0), review: 'pending' },
+    ],
+    claims: [rule, condition].map((value, index) => ({
+      id: 'detail-' + index,
+      subjectId: 'lead',
+      objectId: null,
+      predicate: index ? 'description' : 'authority',
+      status: 'fact',
+      review: 'pending',
+      value,
+      explanation: 'Plan requirement.',
+      evidence: evidence(index),
+    })),
+  });
+  const save = (view: IntakeView, claims: Proposal['claims']) =>
+    service.review(actor, id, {
+      ...command(view),
+      organisationName: view.draft.organisationName,
+      entities: [{ ...view.draft.entities[0]!, name: 'Team lead', review: 'accepted' }],
+      claims,
+      rationale: 'Reviewed the scope and wording.',
+    });
+  const [authority, check] = proposed.draft.claims;
+  v = save(proposed, [
+    { ...check!, review: 'rejected', value: 'Validate records.' },
+    { ...authority!, review: 'accepted', value: 'Decides when staff return.' },
+  ]);
+  const previous = command(v);
+  // A second proposal must not replace the original, even when old IDs are reused in the view.
+  v = service.addProposal(actor, id, command(v), {
+    entities: [],
+    claims: [{ ...check!, id: 'new-check' }],
+  });
+  const correctedRule = 'Decides which work continues and when staff return.';
+  v = save(
+    v,
+    v.draft.claims.map((c) => {
+      if (c.id === 'new-check') return { ...c, review: 'accepted' };
+      return c.id === authority!.id ? { ...c, value: correctedRule } : c;
+    }),
+  );
+  const reloaded = new IntakeService(store).get(actor, id);
+  readStored(IntakeViewSchema, reloaded);
+  assert.deepEqual(
+    reloaded.planChanges?.map((item) => item.original),
+    [check, authority],
+  );
+  assert.equal(reloaded.planChanges![1]!.subjectName, 'Supervisor');
+  assert.throws(() => service.get(other, id), /cannot access/);
+  assert.equal(service.get(actor, id, proposed.draft.revision).planChanges, undefined);
+  const corrected = { claimId: authority!.id, decision: 'corrected' } as const;
+  const covered = { claimId: check!.id, decision: 'covered-elsewhere' } as const;
+  const valid = {
+    ...command(v),
+    acknowledgeUncertainties: true as const,
+    planReview: [corrected, covered],
+  };
+  assert.throws(() => service.confirm(actor, id, { ...valid, ...previous }), /draft changed/);
+  for (const planReview of [
+    undefined,
+    [corrected],
+    [covered, covered],
+    [corrected, { ...covered, claimId: 'new-check' }],
+    [corrected, { ...corrected, claimId: check!.id }],
+  ])
+    assert.throws(() => service.confirm(actor, id, { ...valid, planReview }), /plan statement/);
+  assert.throws(() => readStored(ConfirmIntakeSchema, { ...valid, planChanges: [] }));
+  assert.throws(() =>
+    readStored(ConfirmIntakeSchema, { ...valid, planReview: [{ ...covered, decision: 'ignore' }] }),
+  );
+  assert.equal(store.activity(id).length, 0);
+  const result = service.confirm(actor, id, valid);
+  assert.deepEqual(result.intake.draft.planReview, valid.planReview);
+  assert.deepEqual(result.intake.planChanges, reloaded.planChanges);
+  assert.deepEqual(
+    result.profile.profile.statements.map((s) => s.value),
+    [correctedRule, condition],
+  );
+  assert(!('planReview' in result.profile.profile));
+  assert.deepEqual(service.confirm(actor, id, valid), result);
+  assert.throws(
+    () => service.confirm(actor, id, { ...valid, planReview: [corrected] }),
+    /different content/,
+  );
+  assert.equal(store.activity(id).length, 1);
+});
+
 test('the same five answers suffice for coordination but leave three specific recovery questions', (t) => {
   const { service } = setup(t);
   const general = practiceWithAim(service, 'Decide who coordinates the response.');
@@ -694,6 +806,8 @@ test('explicit exercise aims prompt only the decision in scope', (t) => {
     ['Test recovery timing for bookings.', 'timing'],
     ['Which services should we exclude?', 'exclusions'],
     ['Test restoration time.', 'timing'],
+    ['Agree who can reopen bookings.', 'authority'],
+    ['Who can isolate the office server?', 'authority'],
   ] as const) {
     assert.deepEqual(
       aimQuestions({ ...draft, exerciseAim: aim }).map((q) => q.topic),
@@ -701,10 +815,20 @@ test('explicit exercise aims prompt only the decision in scope', (t) => {
       aim,
     );
   }
-  assert.deepEqual(
-    aimQuestions({ ...draft, exerciseAim: 'Plan how to handle authorised pick-up.' }),
-    [],
-  );
+  for (const aim of [
+    'Agree who can reopen bookings and what they need to check.',
+    'Agree who can approve reopening and what restoration checks are needed.',
+  ])
+    assert.deepEqual(
+      aimQuestions({ ...draft, exerciseAim: aim }).map((q) => q.topic),
+      ['authority', 'restoration'],
+      aim,
+    );
+  for (const aim of [
+    'Plan how to handle authorised pick-up.',
+    'Practise a handover, not who can reopen bookings and what they need to check.',
+  ])
+    assert.deepEqual(aimQuestions({ ...draft, exerciseAim: aim }), [], aim);
 });
 
 test('recovery guidance reuses reviewed service targets, not proposals or unrelated facts', async (t) => {

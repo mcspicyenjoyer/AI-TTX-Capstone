@@ -1,6 +1,6 @@
 # AI-assisted technical tabletop exercises for SMEs
 
-**Capstone working draft | 14 December 2026 | Synthetic evidence only.** This text covers the technical contribution. It is not an approved submission, an exercise after-action report or a finding of compliance. It reveals the branch outcomes.
+**Capstone working draft | 17 December 2026 | Synthetic evidence only.** This report covers the technical contribution. It is not an approved submission or an exercise after-action report. Share it only after independent reviewers have recorded both judgements.
 
 ## Abstract
 
@@ -25,8 +25,8 @@ The threat library checks eligibility against the profile. For ClassHub, loss of
 The [evaluation protocol](../evaluation/evaluation-methodology.md) separates product controls from team decisions. This report uses three kinds of evidence:
 
 1. **Software tests.** Parser limits, confirmation, content checks, recipient-specific assessment, release authority, manual continuation and record integrity. Browser tests use disposable data. They are not user observations.
-2. **Controlled cases.** The 9 December case supplies historical defects and a separate exercise of all eight manual routes. The [14 December case](../evaluation/validation-report.md#iteration-7-integrated-rehearsal) uses the same two PDFs, a new profile, deliberately contrasting scripted answers, simulated facilitator reviews and six live requests. It is neither a random sample nor a held-out effectiveness trial.
-3. **Human evidence, pending.** Collect private first judgements before disclosing recommendations. Then ask for source, scenario, branch, report and final review alongside the profile design review. Observe an intended organiser actually completing tasks. The evaluation unit for advice is a decision at a specified revision, not every quotation, role or model label.
+2. **Controlled cases.** The 9 December case supplies historical defects and a separate exercise of all eight manual routes. The [14 December case](../evaluation/validation-report.md#iteration-7-integrated-rehearsal) uses the same two PDFs, a new profile, deliberately contrasting scripted answers, simulated facilitator reviews and six live requests. The [15 December retest](../evaluation/classhub-alignment-10.md) reused the extraction, not the original confirmed profile. The two scripted runs are related observations, not independent samples.
+3. **Human evidence, pending.** Record the first judgements on the exact initial decision inputs. Then add the earlier role information in sequence. Collect both sets of judgements before showing outcomes or model advice. Seek feedback on the profile, extraction, scenario, branches, report and final validation. Observe an intended organiser completing tasks. The unit of comparison is a decision at a specified revision, not every quotation, role or model label.
 
 The known-answer material itself required correction: for uncertain collection, informing the Centre Manager mattered as well as supervision and parent contact. The [revised source key](../evaluation/classhub-decision-reference-v2.md) remains subject to independent checking. No model reviewed its own output as a substitute for that comparison.
 
@@ -42,11 +42,25 @@ The known-answer material itself required correction: for uncertain collection, 
 
 **The record constrained reporting.** The [integrity check](../../evaluation/classhub-integrated-audit.mjs) compared approvals, assignments, delivered text, closures, current and superseded answers and report references. Both answer versions remained, but the earlier interpretation was excluded. The [unapproved report](../evaluation/classhub-aar-7.md) contains nine findings, eleven citations and four proposals. A practical candidate for review is a handover using changed collection permissions. In contrast, a missing scenario time may call for an exercise edit rather than a corrective action against the SME. None of the proposals is an assigned commitment.
 
+### What the retest changed
+
+The [15 December retest](../evaluation/classhub-alignment-10.md#decisions-and-evidence) recovered four qualifications lost in earlier profile review. The generated questions met the structural rules, yet Operations lacked a consultation instruction at update 4. At update 5, IT had the instruction but was not asked the corresponding question. The facilitator corrected both before play. A question somewhere in a package is not necessarily a fair opportunity for the person expected to answer it.
+
+The two responses about paper records illustrate why the report must identify its source. The demonstration team named a checker. The retest team did not. In the latter case the model withheld advice and the facilitator chose 3B. An omission in a scripted answer should prompt a question about responsibility, not a conclusion that the organisation lacks a procedure. The second draft had nine findings, thirteen citations and four proposals. It was not signed off.
+
+The [recorded retest usage](../evaluation/classhub-alignment-10.md#verification) was 52,740 input and 9,936 output tokens across five requests, excluding extraction. The report accounted for 32,216 input tokens. Reusing existing citations for the workbook discussion avoids requesting a second analysis. These counts describe one run, not a price, subscription allowance or estimate of effort saved.
+
+### Relevance to an SME
+
+Form B requires an evaluated prototype. Cyber Trust asks a different question: did the organisation put its arrangements into practice? The [workbook cross-reference](../cyber-trust.md#classhub-walkthrough) places stakeholder practice at Promoter B.21.4 (H224) and the subsequent improvement review at Performer B.21.5 (H225). Exercising the three accounts does not verify contactability (H223). The SME retains its assessment and should revisit other domains only where a finding warrants it.
+
+The case plan calls for the full incident response team when ClassHub is unavailable. Extraction identified the Data Protection Officer, but the scripted profile review excluded that role in both runs. Neither package explicitly covered the consultation. The next facilitator should agree how to involve the adviser and observe who requests advice. This [limitation in exercise scope](../evaluation/classhub-decision-reference-v2.md#who-should-be-involved) is not evidence of a breach, an extraction error or a mistake by participants.
+
 ## Limitations and next work
 
 One fictional case cannot establish cross-sector transfer. The intervention, prior familiarity with the sources, scripted contrasts and lack of independent participants limit inference. A simulated acceptance is not a human rating. The two sources did not demonstrate restoration, and no-file intake was checked separately. The app requires setup and review effort; a reduction in total organiser time has not been measured.
 
-The priority is to collect the [independent returns](../evaluation/human-review-return.md), report disagreements and revise or retain each disputed outcome with reasons. Observe where the intended user needs help. If testing the burden hypothesis, compare equivalent outputs against the organiser's normal method, recording setup, active review, operator effort, waiting and failed attempts separately. Testing the same controls on unfamiliar inputs would address transfer beyond this case. The later successful proposal does not change what happened in the rehearsal.
+The priority is to collect the [independent returns](../evaluation/human-review-return.md), report disagreements and revise or retain each disputed outcome with reasons. Observe where the intended user needs help. If testing the burden hypothesis, compare equivalent outputs against the organiser's normal method, recording setup, active review, operator effort, waiting and failed attempts separately. Testing the same controls on unfamiliar inputs would address transfer beyond this case. Keep the original failure and retest in the record.
 
 **Conclusion.** The prototype carried a source-specific discussion through controlled releases to a reviewable report after an intervention. Its strongest evidenced contribution is preserving what was proposed, who decided and what remained unknown. Whether that is useful enough to justify the work for an SME is still an empirical question.
 

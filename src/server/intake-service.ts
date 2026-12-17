@@ -7,6 +7,7 @@ import {
   type IntakeView,
   type IntakeSource,
   type Proposal,
+  type PlanChange,
   type IntakeCommand,
   type CreateIntake,
   type AnswerIntake,
@@ -31,6 +32,54 @@ function evidenceQuestions(draft: Intake): string[] {
     claims: draft.claims.filter((claim) => claim.review === 'accepted'),
   });
   return [...new Set(checks.map((check) => check.reason))];
+}
+
+// Compare against the first saved suggestion, never a client-supplied "before"
+// value. A second extraction or an intermediate edit must not hide an omission.
+function changedPlanClaims(draft: Intake, proposals: Iterable<Intake>): PlanChange[] {
+  const plans = new Set(
+    draft.sources
+      .filter((source) => ['irp', 'bcp', 'bia', 'drp'].includes(source.kind))
+      .map((source) => source.id),
+  );
+  const retained = new Set(
+    draft.entities.filter((item) => item.review === 'accepted').map((item) => item.id),
+  );
+  if (!plans.size || (draft.confirmedProfile && !draft.planReview)) return [];
+  const originals = new Map<string, PlanChange>();
+  for (const proposal of proposals) {
+    const names = new Map(proposal.entities.map((item) => [item.id, item.name]));
+    for (const original of proposal.claims) {
+      if (
+        original.review === 'pending' &&
+        !originals.has(original.id) &&
+        original.evidence.some((e) => plans.has(e.sourceId))
+      )
+        originals.set(original.id, {
+          original,
+          subjectName: names.get(original.subjectId)!,
+          objectName: original.objectId ? names.get(original.objectId)! : null,
+        });
+    }
+  }
+  const changes: PlanChange[] = [];
+  for (const current of draft.claims) {
+    const before = originals.get(current.id);
+    if (!before || current.review === 'pending') continue;
+    // Excluding an unrelated service need not reopen all of its details.
+    if (
+      current.review === 'rejected' &&
+      !retained.has(before.original.subjectId) &&
+      before.original.predicate !== 'authority'
+    )
+      continue;
+    if (
+      current.review === 'rejected' ||
+      fingerprint({ ...before.original, review: current.review }) !== fingerprint(current)
+    )
+      changes.push(before);
+  }
+  return changes;
 }
 
 // Offline tests inject this interface; live subscription extraction uses the durable worker queue.
@@ -121,8 +170,11 @@ export class IntakeService {
           );
       }
     }
+    const events = this.store.intakes.events(id);
+    const changes = changedPlanClaims(draft, this.store.intakes.proposals(draft, events));
     return {
       ...result,
+      ...(changes.length ? { planChanges: changes } : {}),
       questions:
         questions.length <= 20
           ? questions
@@ -130,7 +182,7 @@ export class IntakeService {
       extractionAvailable:
         !!this.provider || (this.subscriptionEnabled && this.store.extractions.available()),
       extractionJob: this.store.extractions.latest(id),
-      events: this.store.intakes.events(id),
+      events,
     };
   }
   private replay(actor: Actor, requestHash: string, commandId: string): IntakeView | null {
@@ -175,7 +227,7 @@ export class IntakeService {
       return this.get(actor, draft.id);
     });
   }
-  private current(actor: Actor, id: string, input: IntakeCommand): Intake {
+  private current(actor: Actor, id: string, input: IntakeCommand): IntakeView {
     const view = this.get(actor, id);
     if (view.draft.revision !== input.expectedRevision || view.contentHash !== input.expectedHash)
       throw new AppError(
@@ -195,7 +247,7 @@ export class IntakeService {
         'REVISION_LIMIT',
         'The draft reached the local prototype revision limit.',
       );
-    return view.draft;
+    return view;
   }
   private commit(
     actor: Actor,
@@ -203,15 +255,15 @@ export class IntakeService {
     input: IntakeCommand,
     action: string,
     requestHash: string,
-    change: (draft: Intake) => void,
+    change: (draft: Intake, changes: PlanChange[]) => void,
     rationale: string,
   ): IntakeView {
     return this.store.transaction(() => {
       this.reviewer(actor, id);
       const prior = this.replay(actor, requestHash, input.commandId);
       if (prior) return prior;
-      const draft = this.current(actor, id, input);
-      change(draft);
+      const { draft, planChanges } = this.current(actor, id, input);
+      change(draft, planChanges ?? []);
       draft.revision++;
       draft.updatedAt = new Date().toISOString();
       try {
@@ -426,7 +478,7 @@ export class IntakeService {
         }
         const prior = this.replay(actor, requestHash, input.commandId);
         if (prior) return prior;
-        const draft = this.current(actor, id, input);
+        const { draft } = this.current(actor, id, input);
         if (!draft.sources.length) invalid('Import a source first.');
         if (!this.store.extractions.available())
           throw new AppError(
@@ -454,7 +506,7 @@ export class IntakeService {
     }
     const prior = this.replay(actor, requestHash, input.commandId);
     if (prior) return prior;
-    const draft = this.current(actor, id, input);
+    const { draft } = this.current(actor, id, input);
     if (!this.provider)
       throw new AppError(
         503,
@@ -497,7 +549,7 @@ export class IntakeService {
     output: unknown,
     onCommit?: () => void,
   ): IntakeView {
-    const draft = this.current(actor, id, input);
+    const { draft } = this.current(actor, id, input);
     let proposal: Proposal;
     try {
       proposal = readStored(ProposalSchema, output);
@@ -543,7 +595,7 @@ export class IntakeService {
       input,
       'confirmed',
       fingerprint({ action: 'confirmed', id, input }),
-      (draft) => {
+      (draft, changes) => {
         if (!input.acknowledgeUncertainties) invalid('Acknowledge unresolved uncertainty.');
         if ([...draft.entities, ...draft.claims].some((item) => item.review === 'pending'))
           invalid('Review or reject every pending candidate before confirmation.');
@@ -578,6 +630,19 @@ export class IntakeService {
           );
         const [problem] = evidenceQuestions(draft);
         if (problem) invalid(problem);
+        const decisions = input.planReview ?? [];
+        const accepted = new Set(claims.map((claim) => claim.id));
+        if (
+          decisions.length !== changes.length ||
+          changes.some(
+            ({ original }) => !decisions.some((decision) => decision.claimId === original.id),
+          ) ||
+          decisions.some(
+            (decision) => decision.decision === 'corrected' && !accepted.has(decision.claimId),
+          )
+        )
+          invalid('Review each changed or excluded plan statement before confirming the profile.');
+        if (decisions.length) draft.planReview = decisions;
         const questions = aimQuestions(draft);
         const notes = input.exerciseNotes ?? [];
         if (

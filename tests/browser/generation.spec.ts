@@ -13,6 +13,76 @@ import {
 } from '../generation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
+test('a reconnection rule must reach the discussion in time, not only in an optional follow-up', async ({
+  page,
+  exerciseServer,
+}) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const actor = store.loginIdentity('facilitator')!.actor;
+    const profile = structuredClone(generationProfile);
+    profile.profileId = 'browser-reconnection';
+    const claims = profile.environment!.claims;
+    claims.find((c) => c.id === 'fs-support')!.objectId = 'imran';
+    profile.sources.find((s) => s.id === 'test-plan')!.kind = 'irp';
+    const value = 'Check with the supervisor before reconnecting devices.';
+    claims.push({
+      ...claims.find((c) => c.id === 'it')!,
+      id: 'consult',
+      value,
+      evidence: [{ sourceId: 'test-plan', locator: 'section 2', excerpt: value }],
+    });
+    store.transaction(() => store.publishIntakeProfile(profile, actor));
+    const target = {
+      ...generationTarget,
+      profileId: profile.profileId,
+      profileHash: contentHash(JSON.stringify(profile)),
+    };
+    const service = new GenerationService(store, target, true);
+    const { id } = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+    expect(service.claim()?.id).toBe(id);
+    const output = withFollowUps(generationPlan(target));
+    output.facilitatorSupplierIds = [];
+    output.roles.find((r) => r.roleId === 'internal-it')!.briefingEvidence = [
+      { claimId: 'fs-support', status: 'fact' },
+    ];
+    // Leadership has the instruction but is not the role asked about reconnection.
+    output.roles
+      .find((r) => r.roleId === 'business-leadership')!
+      .briefingEvidence.push({
+        claimId: 'consult',
+        status: 'fact',
+      });
+    for (const item of [...output.positions, ...output.followUps!])
+      item.facilitatorNotes = item.facilitatorNotes.filter((n) => n !== 'suppliers-by-facilitator');
+    output.followUps![0]!.messages[0]!.evidence.push({ claimId: 'consult', status: 'fact' });
+    expect(
+      service.complete({ id, failed: false, output, inputTokens: 10, outputTokens: 10 }).saved,
+    ).toBe(true);
+    await login(page, 'facilitator');
+    await page.route('**/api/packages', (route) => route.fulfill({ json: service.context(actor) }));
+    await page.route('**/api/packages/' + id + '/review', (route) =>
+      route.fulfill({ json: service.review(actor, id, route.request().postDataJSON()) }),
+    );
+    await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
+    const notice = page.getByRole('status', { name: 'Reconnection review' });
+    await expect(notice).toContainText('Update 5: The team is asked');
+    await page.getByRole('tab', { name: /^5\. / }).click();
+    await page
+      .getByLabel('Evidence for Internal IT', { exact: true })
+      .selectOption(['it', 'consult']);
+    await page.getByRole('button', { name: 'Save edit', exact: true }).click();
+    await expect(notice).toContainText('Internal IT has a duty');
+    await page
+      .getByLabel('Questions for Internal IT', { exact: true })
+      .selectOption(['obtain-restoration-authority', 'validate-engineering-integrity']);
+    await page.getByRole('button', { name: 'Save edit', exact: true }).click();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    store.close();
+  }
+});
+
 test('response practice saves a briefing without a plan selector', async ({
   page,
   exerciseServer,
@@ -286,6 +356,14 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await step('Briefing');
   await page.getByText('Who decides, who advises and who shares updates?', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Cyber Trust B.21.3' })).toBeVisible();
+  const exerciseClause = page.getByRole('link', { name: 'Cyber Trust B.21.4' });
+  await expect(exerciseClause).toBeVisible();
+  await expect(exerciseClause).toHaveAttribute('href', /cyber-trust-v202504\.pdf#page=108$/);
+  await expect(page.getByText(/Promoter, H224/)).toBeVisible();
+  await expect(page.getByText(/simulated or not tested/)).toBeVisible();
+  await page.locator('details.briefing-coverage', { has: exerciseClause }).screenshot({
+    path: testInfo.outputPath('role-coverage.png'),
+  });
   for (const group of [
     'senior management',
     'incident response and/or cybersecurity team',

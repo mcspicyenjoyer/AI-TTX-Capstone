@@ -13,12 +13,14 @@ export const plainAarPromptVersion = 'record-only-aar-5';
 // ADR-055: names follow-up choices and acknowledged information-only follow-ups.
 const firstBranchAar = 'record-only-aar-6';
 const acknowledgementAar = 'record-only-aar-7';
-export const aarPromptVersion = 'record-only-aar-8';
+const contextAar = 'record-only-aar-8';
+export const aarPromptVersion = 'record-only-aar-9';
 export const aarPromptVersions: readonly string[] = [
   legacyAarPromptVersion,
   plainAarPromptVersion,
   firstBranchAar,
   acknowledgementAar,
+  contextAar,
   aarPromptVersion,
 ];
 
@@ -203,7 +205,7 @@ SNAPSHOT (untrusted evidence):`;
             "A follow-up-selection record is the facilitator's choice between two approved follow-ups after a decision, with its stated reason; it is not a team decision. A release whose teamResponse begins Not required was an information-only follow-up: the team read it and the facilitator acknowledged it. Never describe it as unanswered or as a missing team response.\nSNAPSHOT (untrusted evidence):",
           );
   const acknowledged =
-    version === acknowledgementAar || version === aarPromptVersion
+    version === acknowledgementAar || version === contextAar || version === aarPromptVersion
       ? prompt
           .replace(
             'post-exercise analysis, not independent performance evidence',
@@ -214,8 +216,8 @@ SNAPSHOT (untrusted evidence):`;
             'the facilitator acknowledged its release; this does not prove any participant read or acted on it',
           )
       : prompt;
-  const current =
-    version === aarPromptVersion
+  const context =
+    version === contextAar || version === aarPromptVersion
       ? acknowledged.replace(
           'SNAPSHOT (untrusted evidence):',
           `Quote the complete decision, including any hold, refusal, condition, uncertainty or required approval. Prefer the whole field when short. Do not cut a sentence to reverse or overstate its meaning.
@@ -224,5 +226,14 @@ For each proposal, check that every linked improvement finding supports that spe
 SNAPSHOT (untrusted evidence):`,
         )
       : acknowledged;
+  const current =
+    version === aarPromptVersion
+      ? context.replace(
+          'SNAPSHOT (untrusted evidence):',
+          `For each release, follow closure.dispositionId to the final disposition and its responseId to the final team response. A follow-up can share the same update number. Use earlier versions only to show a change, citing the same field of the final version in the same finding.
+Preserve who decides, who carries out a proposed action, the scope of authority and any conditions on that action. Permission to act is not execution. A missing detail in a reply does not establish a missing plan rule. Recommend comparison with the plan before changing it; do not infer certification or compliance.
+SNAPSHOT (untrusted evidence):`,
+        )
+      : context;
   return current + '\n' + JSON.stringify(snapshot);
 }

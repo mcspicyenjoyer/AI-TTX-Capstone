@@ -1,8 +1,10 @@
 # Form B alignment
 
-**Iteration 8 | 14 December 2026 | Technical proof of concept.** The [handover index](handover/README.md) identifies the working files. This is the assessment map, not a certificate of acceptance. For a blind branch comparison, issue only the isolated sheets before sharing any of these materials.
+**17 December 2026 | Technical proof of concept.** Use this map to check the assessed work against Form B. The [handover index](handover/README.md) identifies the files. Do not circulate this map or the presentation before independent reviewers have recorded both their first and contextual judgements.
 
-**Where the evidence stops:** the integrated rehearsal was completed with an offline intervention. The controls have automated evidence. Independent judgement, user usefulness and the final assessed submission remain open. These are different questions, not percentages of a single score. [PROJECT](PROJECT.md) defines the requirements, [QUALITY](QUALITY.md) the checks and [validation](evaluation/validation-report.md#iteration-7-integrated-rehearsal) the actual observations.
+**Which result should I present?** The [14 December demonstration](evaluation/validation-report.md#iteration-7-integrated-rehearsal) required an offline correction. The [15 December retest](evaluation/classhub-alignment-10.md) used a revised profile. A new proposal passed structural checks, but the reviewer still had to give one role an instruction earlier and ask another role the relevant question. The retest retained four previously omitted or shortened plan conditions in the draft report. Both cases were scripted; keep their findings separate.
+
+**What remains open?** Independent judgement, usefulness to an organiser, a human decision on the report and final submission. Start with the [review sequence](handover/README.md#human-evidence). [PROJECT](PROJECT.md) defines the requirements, [QUALITY](QUALITY.md) the checks and [validation](evaluation/validation-report.md) the observations. Passing software tests does not answer these review questions.
 
 ## Source and authorised interpretation
 
@@ -20,6 +22,20 @@
 - The platform includes both technical and operational discussion exercises. The user owns the technical contribution; the other worker owns operational exercises. Form B's exclusion of operation-based testing does not exclude that operational workstream.
 - The prototype continues to use synthetic inputs. This is within Form B's synthetic-or-redacted testing scope and does not authorise live organisation uploads or external processing.
 
+## From Form B to the SME's evidence
+
+Form B determines what SIT assesses. The [workbook map](cyber-trust.md#incident-response) identifies where an SME can consider relevant evidence. The plan determines what participants are authorised to do. The capstone does not calculate a certification result.
+
+| Form B work | Evidence to trace in the demonstration | Where the SME could use it |
+| --- | --- | --- |
+| FB-01 to FB-05, D01-D05 | Confirm the service, impact, roles and escalation against the two source documents. Separate missing evidence from a missing control. | Cyber Essentials H84:H87 feed Preparedness H221:H222. Plan content does not prove distribution or review. |
+| FB-06 and FB-07, D06-D08 | Show the question and instruction available to the relevant role by the decision, not merely somewhere in the package. | B.21.4, Promoter H224. Check the [untested incident-team function](cyber-trust.md#what-to-observe) before another session. A list of contacts does not establish B.21.3, H223. |
+| FB-08 and FB-09, D09-D10 | Trace a role message to the team response, clarification and facilitator choice. Treat a hold as a possible decision, not a failed recovery. | For H224, collect participation and understanding by function in a real session. Accounts and scripted replies demonstrate delivery, not staff competence. |
+| FB-10, D11 | Compare the current response with the plan and the cited finding. Distinguish a missing instruction, an unanswered question and a plan issue. | B.21.5, Performer H225. The SME records its review and follow-up. A draft report does not establish this process or an investigation under H226. |
+| FB-11 and FB-12, D12-D14 | Retain independent judgements, user observations, limitations, handover results and the final presentation. | Academic and product evaluation only. Do not convert a software result into a workbook answer. |
+
+The cell references above use [CSA v20260929](cyber-trust.md#authority-and-scope). For the two distinct records and a worked decision, see the [ClassHub comparison](cyber-trust.md#classhub-walkthrough).
+
 ## Objective coverage
 
 Use the [requirements register](PROJECT.md#requirements) for the full wording. **Defined** means a specification exists; **tested** means bounded checks, **rehearsed** means observed in a synthetic run, and **open** means the stated evidence is not in hand. Neither passing tests nor simulated reviews count as human acceptance.
@@ -30,9 +46,9 @@ Use the [requirements register](PROJECT.md#requirements) for the full wording. *
 | FB-02 Exercise guidance | **Defined.** [Cyber Trust](cyber-trust.md), [ENISA/NIST source analysis](evaluation/exercise-methods-evidence.md) and [exercise criteria](evaluation/tabletop-evaluation-guide.md). The SME owns its assessment. |
 | FB-03 Profile and provenance | **Tested and rehearsed.** [Typed profile](../src/contracts/profile.ts), [source model](../src/contracts/intake.ts) and [intake checks](../tests/intake.test.ts) cover relationships, duties, proposed targets, uncertainty and conflicts. The case exercises only a subset. Review the model and decision-critical omissions. |
 | FB-04 Input and extraction | **Tested and rehearsed.** [Format tests](../tests/intake.test.ts), [grounding](../tests/extraction.test.ts), [guided path](../tests/browser/intake.spec.ts) and [document study](evaluation/merlion-minimum-inputs-2026-12-09.md). Two PDFs in the integrated run; text continuity and file-free practice are separate checks. No claim about OCR or unseen plans. |
-| FB-05 Reconciliation | **Rehearsed.** [Source rules](../src/contracts/reconciliation.ts) flagged nothing in the new draft. The operator still corrected the support relationship from the p.3 register before binding the profile. Recheck against the [source key](evaluation/classhub-decision-reference-v2.md), not a count of alerts. |
+| FB-05 Reconciliation | **Rehearsed and retested offline.** The original proposal raised no alerts. The operator corrected support against the p.3 register but shortened or omitted four decision details in review. The [confirmation replay](evaluation/validation-report.md#iteration-9-profile-confirmation) recovered them on a copy. Recheck against the [source key](evaluation/classhub-decision-reference-v2.md), not a count of alerts. |
 | FB-06 Threat and impact | **Tested and rehearsed.** [Library](../src/server/threat-library.ts) and [eligibility tests](../tests/threat-families.test.ts). In-house support permits the ClassHub file-unavailability scenario. Loss of access threatens attendance and collection; the cause is a scenario premise, not an inferred compromise. Check the story with a reviewer. |
-| FB-07 Reviewed package | **Rehearsed with intervention.** One live proposal failed. A corrected offline copy passed validation and simulated review. Three functions, three decisions, 11 entries, 16 text artefacts and 33 role views. [New schema](../tests/generation-provider-schema.test.ts) checked offline and in [one separate live retest](evaluation/validation-report.md#iteration-8-generation-retest). The new proposal is pending, not the played package. Independent realism review open. |
+| FB-07 Reviewed package | **Rehearsed with intervention.** One live proposal failed. A corrected offline copy passed validation and simulated review. Three functions, three decisions, 11 entries, 16 text artefacts and 33 role views. [New schema](../tests/generation-provider-schema.test.ts) checked offline and in [one separate live retest](evaluation/validation-report.md#iteration-8-generation-retest). That generation-only proposal was not played. [Iteration 10](evaluation/classhub-alignment-10.md) is a separate end-to-end retest. Independent realism review open. |
 | FB-08 Web and control | **Tested.** [Release and pause](../tests/browser/exercise.spec.ts), [branch selection](../tests/browser/branching.spec.ts), [recipient fairness](../tests/recipient-assessment.test.ts) and [manual play](../evaluation/classhub-routes.mjs). Integrated delivery was via services, not an observed user session. |
 | FB-09 AI interpretation | **Rehearsed.** [Condition checks](evaluation/validation-report.md#iteration-6b-retests) and [live contrasts](evaluation/validation-report.md#iteration-7-integrated-rehearsal). Two suggestions, one abstention; revised final answer, manual selection. Blind agreement pending. |
 | FB-10 Record and improvement | **Rehearsed.** [Snapshot audit](../evaluation/classhub-integrated-audit.mjs) and [worked AAR](evaluation/classhub-aar-7.md). No assigned improvement, facilitator sign-off or demonstrated recovery. |
@@ -94,6 +110,6 @@ Numbers follow the output table, **not** the objective IDs. Each row names a fil
 
 ## Review record
 
-Use [one return](evaluation/human-review-return.md) to record role, actual date, version, example, judgement, resolution and any retest at each stage. **Outstanding:** 1 profile design, 2 extraction, 3 scenario/MSEL, 4 adaptive branching, 5 AAR and 6 final validation. These are review subjects, not a required number of meetings. Start with isolated branch decisions to avoid revealing the answer. The [coordinator sequence](handover/README.md#human-evidence) separates those from the intended-user walkthrough. A numerical team score is not a substitute for any of these reviews.
+Use [one return](evaluation/human-review-return.md) to record role, actual date, version, example, judgement, resolution and any retest at each stage. **Outstanding:** 1 profile design, 2 extraction, 3 scenario/MSEL, 4 adaptive branching, 5 AAR and 6 final validation. These are review subjects, not a required number of meetings. Record isolated judgements first, then judgements with earlier context, before revealing any recommendation or outcome. The [coordinator sequence](handover/README.md#human-evidence) separates those from the intended-user walkthrough. A numerical team score is not a substitute for any of these reviews.
 
 The technical exercise is the candidate's contribution. The separate [operational handoff](operational-handoff.md) is not evidence for a second playable exercise or a mixed-track run.

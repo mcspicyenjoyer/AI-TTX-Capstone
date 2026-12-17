@@ -215,7 +215,12 @@ try {
               ? await runCodexStructured(
                   exe,
                   directory,
-                  generationPrompt(job.profile, job.target, job.familyId),
+                  generationPrompt(
+                    job.profile,
+                    job.target,
+                    job.familyId,
+                    job.branchWordingVersion ?? 'decision-evidence-2',
+                  ),
                   controller.signal,
                   { effort: GENERATION_REASONING_EFFORT, deadlineMs: GENERATION_DEADLINE_MS },
                 )
@@ -247,7 +252,11 @@ try {
               : 'input' in job
                 ? job.promptVersion
                 : 'profile' in job
-                  ? generationPromptVersionFor(job.profile, job.familyId)
+                  ? generationPromptVersionFor(
+                      job.profile,
+                      job.familyId,
+                      job.branchWordingVersion ?? 'decision-evidence-2',
+                    )
                   : PROMPT_VERSION,
           at: new Date().toISOString(),
           elapsedMs: Date.now() - started,

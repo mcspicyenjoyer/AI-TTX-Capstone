@@ -257,3 +257,143 @@ test('source checks narrow the evidence and preserve pending decisions after rel
     store.close();
   }
 });
+
+test('plan changes show edited wording and let reviewers restore or explain exclusions', async ({
+  page,
+  exerciseServer,
+}, info) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const service = new IntakeService(store);
+    const actor = store.loginIdentity('facilitator')!.actor;
+    const created = service.create(actor, {
+      commandId: 'create',
+      organisationName: 'Plan review fixture',
+      exerciseAim: 'Check the booking process.',
+      synthetic: true,
+    });
+    const { id, organisationName } = created.draft;
+    const anchor = 'The Bookings service records appointment requests.';
+    const revised = 'Records appointment requests.';
+    const conditional = 'If the primary backup is unavailable, check the reserve copy.';
+    const source = await service.upload(actor, id, {
+      commandId: 'upload',
+      expectedRevision: 1,
+      expectedHash: created.contentHash,
+      title: 'Response plan',
+      kind: 'irp',
+      version: '1',
+      format: 'text',
+      content: Buffer.from([anchor, conditional].join('\n')).toString('base64'),
+      synthetic: true,
+    });
+    const sourceId = source.draft.sources[0]!.id;
+    const evidence = (excerpt: string, line: number) => [
+      { sourceId, locator: 'line ' + line, excerpt },
+    ];
+    const proposed = service.addProposal(
+      actor,
+      id,
+      { commandId: 'extract', expectedRevision: 2, expectedHash: source.contentHash },
+      {
+        entities: [
+          {
+            id: 'service',
+            kind: 'service',
+            name: 'Bookings',
+            evidence: evidence(anchor, 1),
+            review: 'pending',
+          },
+        ],
+        claims: [anchor, conditional].map((value, index) => ({
+          id: 'fact-' + (index + 1),
+          subjectId: 'service',
+          predicate: 'description',
+          objectId: null,
+          value,
+          status: 'fact',
+          explanation: 'Stated in the response plan.',
+          review: 'pending',
+          evidence: evidence(value, index + 1),
+        })),
+      },
+    );
+    service.review(actor, id, {
+      commandId: 'review',
+      expectedRevision: 3,
+      expectedHash: proposed.contentHash,
+      organisationName,
+      entities: [{ ...proposed.draft.entities[0]!, review: 'accepted' }],
+      claims: [
+        {
+          ...proposed.draft.claims[0]!,
+          value: revised,
+          evidence: evidence('records appointment requests.', 1),
+          review: 'accepted',
+        },
+        { ...proposed.draft.claims[1]!, value: 'Check the reserve copy.', review: 'rejected' },
+      ],
+      rationale: 'Keep the booking process only.',
+    });
+
+    const review = page.getByRole('tab', { name: 'Review', exact: true });
+    const openReview = async () => {
+      await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
+      await page.getByLabel('Source review draft', { exact: true }).selectOption(id);
+      await review.click();
+    };
+    await login(page, 'facilitator');
+    await openReview();
+    await expect(page.getByRole('tab', { name: /Source checks/ })).toHaveCount(0);
+    const changes = page.getByRole('region', { name: 'Plan changes' });
+    await expect(changes.getByText('Suggested: Bookings: ' + anchor)).toBeVisible();
+    await expect(changes.getByText('Kept: Bookings: ' + revised)).toBeVisible();
+    const edited = changes.locator('section').filter({ hasText: anchor });
+    await edited.getByText('Source passages', { exact: true }).click();
+    await expect(edited.getByText('Suggested only')).toBeVisible();
+    await expect(edited.getByText('Added', { exact: true })).toBeVisible();
+    await expect(changes.getByText('Bookings: ' + conditional)).toBeVisible();
+    const excluded = changes.locator('section').filter({ hasText: conditional });
+    await excluded.getByText('Source passages', { exact: true }).click();
+    await changes.getByRole('button', { name: 'Response plan / line 2' }).click();
+    await expect(page.locator('.intake-source-pane pre')).toHaveText(conditional);
+    const checked = page.getByLabel(/I checked the sources/);
+    await expect(checked).toBeDisabled();
+    await fits(page);
+    await page.screenshot({ path: info.outputPath('plan-changes-desktop.png'), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fits(page);
+    await page.screenshot({ path: info.outputPath('plan-changes-mobile.png'), fullPage: true });
+
+    await excluded.getByRole('button', { name: 'Restore for review' }).click();
+    const decision = page.getByLabel('Statement review decision 2', { exact: true });
+    await expect(decision).toHaveValue('pending');
+    await expect(page.getByLabel('Statement value 2', { exact: true })).toHaveValue(conditional);
+    await decision.selectOption('rejected');
+    await page.getByLabel('Reason for these changes').fill('Exclude backup procedures.');
+    await page.getByRole('button', { name: 'Save review' }).click();
+    await expect(page.getByText('Revision 5', { exact: true })).toBeVisible();
+    await review.click();
+    await expect(checked).toBeDisabled();
+    await changes
+      .getByRole('combobox', { name: 'Reason for statement 2' })
+      .selectOption('outside-scope');
+    await expect(checked).toBeDisabled();
+    await changes
+      .getByRole('combobox', { name: 'Reason for statement 1' })
+      .selectOption('corrected');
+    await expect(checked).toBeEnabled();
+    await checked.check();
+    await page.getByRole('button', { name: 'Confirm profile' }).click();
+    await expect(page.getByText('Confirmed profile', { exact: true })).toBeVisible();
+    await page.reload();
+    await openReview();
+    await expect(changes.getByText('Corrected the statement')).toBeVisible();
+    await expect(changes.getByText('Outside this exercise')).toBeVisible();
+    const ref = service.get(actor, id).draft.confirmedProfile!;
+    const { profile } = store.profile(ref.profileId, ref.revisionId)!;
+    expect(profile.environment?.claims).toMatchObject([{ id: 'fact-1', value: revised }]);
+  } finally {
+    store.close();
+  }
+});

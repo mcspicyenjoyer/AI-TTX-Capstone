@@ -17,15 +17,17 @@ import {
   legacyAarPromptVersion,
   plainAarPromptVersion,
   validateAar,
+  validateReviewedAar,
 } from '../src/server/aar-content.js';
 import { ClarificationService } from '../src/server/clarification-service.js';
 import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
-import { generationTarget, generationProfile } from './generation-fixture.js';
+import { generationTarget, generationProfile, withFollowUps } from './generation-fixture.js';
 import { fakeAar, questionableAar } from './aar-fixture.js';
 import {
   aarReviewChecks,
   omittedContext,
   responseLimits,
+  supersededEvidence,
 } from '../src/contracts/aar-review-checks.js';
 import { findingDefault } from '../src/ui/aar-draft.js';
 import type { RecordReportView } from '../src/contracts/record-report.js';
@@ -223,6 +225,72 @@ test('AAR uses a unique source field and preserves decisions without nagging ove
     omittedContext('Recovery was unsuccessful.', 'successful.'),
     'Recovery was unsuccessful.',
   );
+  for (const [source, quote] of [
+    ['Disconnect the NAS if ransomware is suspected.', 'Disconnect the NAS'],
+    [
+      'The Director approves disconnecting the centre from the internet.',
+      'The Director approves disconnecting the centre',
+    ],
+    ['IT can restore the data with Centre Manager approval.', 'IT can restore the data'],
+    [
+      'Check restored records off the network where possible.',
+      'Check restored records off the network',
+    ],
+    ['Consult the manager before reconnecting.', 'reconnecting.'],
+  ] as const) {
+    assert.equal(omittedContext(source, quote), source);
+    assert.equal(omittedContext(source, source), undefined);
+  }
+});
+
+test('an earlier decision can be compared to the final one, not cited in its place', () => {
+  const run = prepareInterpretationRun(
+    store,
+    true,
+    undefined,
+    [],
+    withFollowUps(undefined, true),
+    undefined,
+    undefined,
+    undefined,
+    'b',
+  );
+  const sample = new RecordReportService(store).capture(run.actor, run.runId, randomUUID());
+  const draft = fakeAar(sample);
+  const finding = draft.objectives.at(-1)!.strengths[0]!;
+  const records = sample.report.records;
+  const [current, other] = records.filter((r) => r.kind === 'response' && r.position === 5);
+  assert(current && other);
+  const final = {
+    recordId: current.id,
+    field: 'actions',
+    quote: current.fields.find((f) => f.label === 'actions')!.value,
+  };
+  // The report preserves every revision; closure, not array or citation order, picks the final one.
+  const prior = structuredClone(current);
+  prior.id = 'earlier-answer';
+  for (const field of prior.fields) field.citations = [prior.id];
+  const quote = 'We disagree about reopening and have not agreed which to do.';
+  prior.fields.find((f) => f.label === 'actions')!.value = quote;
+  records.splice(records.indexOf(current), 0, prior);
+  sample.report.timeline.splice(sample.report.timeline.indexOf(current.id), 0, prior.id);
+  assert.equal(supersededEvidence(sample).get(prior.id), current);
+  finding.evidence = [{ recordId: prior.id, field: 'actions', quote }];
+  const approve = () => validateReviewedAar(draft, sample, new Set());
+  assert.deepEqual(validateAar(draft, sample), draft);
+  assert.throws(approve, /earlier version/);
+  finding.evidence.push({
+    recordId: current.id,
+    field: 'rationale',
+    quote: current.fields.find((f) => f.label === 'rationale')!.value,
+  });
+  assert.throws(approve, /earlier version/);
+  finding.evidence[1] = final;
+  assert.deepEqual(approve(), draft);
+  // Adjacent follow-ups share an update number, not a closing decision.
+  assert(!supersededEvidence(sample).has(other.id));
+  finding.evidence[1] = { ...final, recordId: other.id };
+  assert.throws(approve, /earlier version/);
 });
 
 test('AAR shows only the matching closure note as context, not an extra finding', () => {

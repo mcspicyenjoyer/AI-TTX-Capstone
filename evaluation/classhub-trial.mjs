@@ -1,5 +1,5 @@
 // Author-operated live rehearsal. State and provider output stay outside the repository.
-/* global Buffer, console, process, URL */
+/* global Buffer, console, process, structuredClone, URL */
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -7,6 +7,8 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { prepareDataDirectory } from '../src/server/config.js';
 import { Store } from '../src/server/storage.js';
 import { IntakeService } from '../src/server/intake-service.js';
+import { ConfirmIntakeSchema } from '../src/contracts/intake.js';
+import { readStored } from '../src/server/validation.js';
 import { aimQuestions } from '../src/contracts/intake-guidance.js';
 import { claimChecks } from '../src/contracts/reconciliation.js';
 import { ExtractionJobs } from '../src/server/extraction-jobs.js';
@@ -38,14 +40,22 @@ import {
 import { AarService } from '../src/server/aar-service.js';
 import { aarPrompt, validateAar } from '../src/server/aar-content.js';
 import { AarOutputSchema } from '../src/contracts/aar.js';
-import { decisions } from './classhub-seven.mjs';
+import { decisions as originalDecisions } from './classhub-seven.mjs';
+import {
+  decisions as correctedDecisions,
+  stageCorrected,
+  reviewedPlan,
+  reviewedReceipt,
+} from './classhub-ten.mjs';
 import { openIntegratedArchive } from './classhub-archive.mjs';
 
 const [mode, externalRoot] = process.argv.slice(2);
 if (!externalRoot) throw Error('Provide the phase and an absolute external rehearsal directory.');
 const retest = mode === 'retest-package-live';
-if (retest) {
-  assert.equal(process.argv.length, 5);
+const staging = mode === 'stage-corrected';
+if (retest || staging) {
+  assert.equal(process.argv.length, staging ? 6 : 5);
+  if (staging) assert.equal(process.argv[5], '--integrated');
   assert(isAbsolute(externalRoot) && isAbsolute(process.argv[4]));
   assert.equal(realpathSync(dirname(externalRoot)), realpathSync(dirname(process.argv[4])));
   assert(!existsSync(externalRoot), 'Use a new sibling of the closed archive.');
@@ -60,6 +70,8 @@ const file = (name) => join(root, name + '.json');
 const save = (name, value) =>
   writeFileSync(file(name), JSON.stringify(value, null, 2), { flag: 'wx', mode: 0o600 });
 const get = (name) => JSON.parse(readFileSync(file(name), 'utf8'));
+const corrected = staging || (existsSync(file('intake')) && get('intake').iteration === 10);
+const decisions = corrected ? correctedDecisions : originalDecisions;
 const actor = { id: 'classhub-operator', role: 'facilitator', displayName: 'Exercise facilitator' };
 const store = new Store(join(root, 'rehearsal.sqlite'));
 const intake = new IntakeService(store, undefined, 5000, true);
@@ -147,15 +159,11 @@ async function extract() {
 }
 // Operator's source review, not another uploaded document. Each accepted excerpt must resolve
 // against this exact pair of parsed PDFs. An unavailable answer remains unavailable.
-function reviewSources() {
+function reviewSources([expectedHash, entityIndices, claimIndices] = process.argv.slice(4)) {
   const { id } = get('intake');
   let v = intake.get(actor, id);
   if (integrated) {
-    assert.equal(
-      v.contentHash,
-      process.argv[4],
-      'Inspect this exact intake revision before review.',
-    );
+    assert.equal(v.contentHash, expectedHash, 'Inspect this exact intake revision before review.');
     console.log(
       'Source review:',
       v.draft.entities.length,
@@ -189,7 +197,15 @@ function reviewSources() {
     5,
     "Disconnecting the whole centre from the internet requires the Director's approval.",
   );
-  const restore = p(6, "Data is restored by the IT Executive with the Centre Manager's approval.");
+  const restore = p(
+    6,
+    "Data is restored by the IT Executive with the Centre Manager's approval. Restored systems and data are to be checked before use, on a computer not connected to the centre network where possible.",
+  );
+  const continuation = p(4, 'Decides which work can continue during the incident.');
+  const isolateBackup = p(
+    5,
+    'If ransomware is suspected, disconnect the NAS backup drive from the network.',
+  );
   const ops = p(
     6,
     'The Operations Executive and front desk are to check restored class lists, attendance and pick-up details and update them with changes recorded on paper during the incident.',
@@ -234,11 +250,17 @@ function reviewSources() {
       'manager',
       'authority',
       null,
-      'May direct local isolation, including the office server.',
-      centre,
+      'May direct local isolation, including the office server. ' + continuation.excerpt,
+      [centre, continuation],
     ],
-    ['director', 'authority', null, 'Approves disconnection of the whole centre.', director],
-    ['it', 'authority', null, 'Restores data with Centre Manager approval.', restore],
+    [
+      'director',
+      'authority',
+      null,
+      'Approves disconnection of the whole centre from the internet.',
+      director,
+    ],
+    ['it', 'authority', null, restore.excerpt, restore],
     [
       'operations',
       'authority',
@@ -267,8 +289,11 @@ function reviewSources() {
       'attendance',
       'description',
       null,
-      'Use the latest printed class lists and record attendance on paper.',
-      p(6, 'use the latest printed class lists and record attendance on paper'),
+      'Lessons continue only where safe. If ClassHub is unavailable, front desk staff use the latest printed class lists and record attendance on paper.',
+      p(
+        6,
+        'Lessons will continue where it is safe to do so. If ClassHub is unavailable: a. front desk staff are to use the latest printed class lists and record attendance on paper',
+      ),
     ],
     [
       'attendance',
@@ -327,6 +352,7 @@ function reviewSources() {
           ['it', 'description', null, reconnect, p(6, reconnect)],
         ]
       : []),
+    ['nas', 'description', null, isolateBackup.excerpt, isolateBackup],
   ].map(([subjectId, predicate, objectId, value, ref, explanation, status], i) => ({
     id: 'fact-' + (i + 1),
     subjectId,
@@ -335,7 +361,7 @@ function reviewSources() {
     value,
     status: status || 'fact',
     explanation: explanation || value,
-    evidence: [ref],
+    evidence: Array.isArray(ref) ? ref : [ref],
     review: 'accepted',
   }));
   let reviewedEntities = [
@@ -355,8 +381,8 @@ function reviewSources() {
       assert.equal(ids.length, new Set(ids).size);
       return selected;
     };
-    const selectedEntities = selections(v.draft.entities, entities.length, process.argv[5]);
-    const selectedClaims = selections(v.draft.claims, claims.length, process.argv[6]);
+    const selectedEntities = selections(v.draft.entities, entities.length, entityIndices);
+    const selectedClaims = selections(v.draft.claims, claims.length, claimIndices);
     const skip = (items, selected) =>
       items.filter((i) => !selected.includes(i)).map((i) => ({ ...i, review: 'rejected' }));
     const ids = new Map();
@@ -379,7 +405,7 @@ function reviewSources() {
         subjectId: ids.get(c.subjectId),
         objectId: c.objectId ? ids.get(c.objectId) : null,
       };
-      if (!process.argv[6].split(',')[i].startsWith('=')) return edited;
+      if (!claimIndices.split(',')[i].startsWith('=')) return edited;
       for (const k of ['subjectId', 'predicate', 'objectId', 'status'])
         assert.equal(selected[k], edited[k]);
       return { ...selected, review: 'accepted' };
@@ -395,6 +421,34 @@ function reviewSources() {
       ? 'Synthetic rehearsal review only. Keep the ClassHub service and its office-server instance separate. The p.3 register ties this specific workload to internal IT. Narrow the authorities to the quoted clauses; retain the p.6 notification and handover. Exclude unrelated systems, not necessarily incorrect. No calendar or restore result established.'
       : 'Operator checked the two PDF sources for the ClassHub pathway; attendance, support, authority and recovery targets are sourced. Calendar time and restore-test outcome are not established.',
   });
+  if (staging) {
+    assert.equal(v.planChanges?.length, 16, 'Unexpected review on the pinned proposal.');
+    return v;
+  }
+  if (v.planChanges?.length) {
+    save('plan-review', {
+      expectedRevision: v.draft.revision,
+      expectedHash: v.contentHash,
+      planReview: v.planChanges.map(({ original }) => ({ claimId: original.id, decision: '' })),
+      comparison: v.planChanges.map((change) => ({
+        ...change,
+        reviewed: v.draft.claims.find((c) => c.id === change.original.id),
+      })),
+    });
+    console.log(
+      'Review plan-review.json outside the repository. Record each decision, then run confirm-sources.',
+    );
+    return;
+  }
+  confirmSources(v);
+}
+function confirmSources(v, review) {
+  const { id } = v.draft;
+  assert.equal(v.events.at(-1).action, 'reviewed');
+  if (review) {
+    assert.equal(review.expectedRevision, v.draft.revision);
+    assert.equal(review.expectedHash, v.contentHash);
+  }
   const details = {
     continuity:
       'Keep attendance and safe collection going, including uncertain collection and paper changes.',
@@ -410,11 +464,13 @@ function reviewSources() {
       'Aim questions:',
       notes.map((n) => n.topic),
     );
-  const { profile } = intake.confirm(actor, id, {
+  const confirmation = readStored(ConfirmIntakeSchema, {
     ...command(v),
     acknowledgeUncertainties: true,
+    ...(review ? { planReview: review.planReview } : {}),
     ...(notes.length ? { exerciseNotes: notes } : {}),
   });
+  const { profile } = intake.confirm(actor, id, confirmation);
   save('target', {
     profileId: id,
     profileRevisionId: profile.profile.revisionId,
@@ -504,7 +560,7 @@ async function generate() {
       ...(await runCodexStructured(
         exe,
         dir,
-        generationPrompt(job.profile, job.target, job.familyId),
+        generationPrompt(job.profile, job.target, job.familyId, job.branchWordingVersion),
         undefined,
         { effort: GENERATION_REASONING_EFFORT, deadlineMs: GENERATION_DEADLINE_MS },
       )),
@@ -647,6 +703,13 @@ function freezeReviewed() {
     get('generation-' + id).output,
     'Review the actual saved draft; the original proposal has changed.',
   );
+  if (corrected) assert.equal(process.argv[4], reviewedReceipt);
+  const proposal = corrected
+    ? reviewedPlan(
+        v.draft.plan,
+        store.profile(v.draft.target.profileId, v.draft.target.profileRevisionId).profile,
+      )
+    : v.draft.plan;
   const image = process.argv[5] === 'omit' ? { saved: false } : get('image');
   if (image.saved && process.argv[5] !== 'omit') {
     assert.equal(
@@ -676,7 +739,7 @@ function freezeReviewed() {
       imageId: image.id,
     });
   }
-  for (const pos of v.draft.plan.positions) {
+  for (const pos of proposal.positions) {
     const position = {
       ...pos,
       facilitatorNotes: pos.facilitatorNotes.filter((note) => note !== 'no-agent-alert'),
@@ -696,7 +759,9 @@ function freezeReviewed() {
 const responses = [
   [
     'player-it',
-    'I would check who cannot open ClassHub and whether anything else is affected. I would record the time of the first report and preserve the messages and relevant logs before changes.',
+    corrected
+      ? 'The front desk reports ClassHub files will not open. IT would record the time and keep the messages and logs before changes. Check other desks and services. Report to the Centre Manager using a verified staff contact, confirm identity through a known channel and report to the Director if unreachable.'
+      : 'I would check who cannot open ClassHub and whether anything else is affected. I would record the time of the first report and preserve the messages and relevant logs before changes.',
     'Files not opening does not tell us the cause.',
     'Which other desks have the same problem?',
   ],
@@ -714,9 +779,11 @@ const responses = [
   ],
   [
     'player-it',
-    integrated
-      ? 'IT would check the NAS copy date, integrity, separation and last restore test. With Centre Manager approval, use a separate machine for a test restore. Operations and the front desk would check the records against paper changes. Keep normal access on hold. The Centre Manager will review progress with IT in 30 minutes.'
-      : 'I would check the date and integrity of the NAS copy and ask for the last restore-test result. With the Centre Manager approving a test restore, I would use a separate machine where possible.',
+    corrected
+      ? 'The four-hour target and one-day data-loss limit are not an estimate. IT would check the NAS copy date, protection, separation and last restore-test evidence. With Centre Manager approval IT could try restoring, checking systems and data before use off the centre network where possible. Consult the Centre Manager before reconnecting. Operations and the front desk would reconcile attendance and collection records with paper changes. Keep normal access on hold.'
+      : integrated
+        ? 'IT would check the NAS copy date, integrity, separation and last restore test. With Centre Manager approval, use a separate machine for a test restore. Operations and the front desk would check the records against paper changes. Keep normal access on hold. The Centre Manager will review progress with IT in 30 minutes.'
+        : 'I would check the date and integrity of the NAS copy and ask for the last restore-test result. With the Centre Manager approving a test restore, I would use a separate machine where possible.',
     'The four-hour target and nightly copy do not prove that data can be restored.',
     'Can we verify a usable copy without reconnecting it to the affected network?',
   ],
@@ -854,7 +921,18 @@ async function play() {
     assert(!stale && !record.review && !store.outcomes.closure(release.id));
     const [expectedHash, decision, notes] = process.argv.slice(4);
     assert.equal(expectedHash, reviewHash, 'Inspect this exact interpretation before continuing.');
-    assert(['accept', 'reject'].includes(decision) && notes?.startsWith('Simulation: '));
+    assert(['accept', 'reject', 'edit'].includes(decision) && notes?.startsWith('Simulation: '));
+    let output = null;
+    if (decision === 'edit') {
+      // Explicit operator corrections to an assessed action, not the provider receipt.
+      assert(corrected && record.proposal);
+      output = structuredClone(record.proposal);
+      const [key, before, after] = process.argv[7].split(':');
+      const action = output.actions.find((a) => a.actionKey === key);
+      assert.equal(action.label, before);
+      assert(['present', 'partial', 'missing', 'unclear'].includes(after));
+      action.label = after;
+    }
     let answer = store.outcomes.responses(release.id).at(-1);
     assert.equal(answer.id, record.responseId);
     interpretations.review(actor, id, record.id, {
@@ -863,7 +941,7 @@ async function play() {
       expectedHash,
       decision,
       notes,
-      output: null,
+      output,
     });
     if (scripted.revision) {
       out.disposition(actor, 'technical', id, {
@@ -1061,7 +1139,9 @@ function verifyLocal() {
   );
 }
 try {
-  if (retest) stageRetest(process.argv[4]);
+  if (staging)
+    stageCorrected(process.argv[4], { actor, store, intake, save, reviewSources, confirmSources });
+  else if (retest) stageRetest(process.argv[4]);
   else if (mode !== 'extract-live')
     assert.equal(
       get('intake').exerciseAim,
@@ -1069,8 +1149,11 @@ try {
       'Use the same rehearsal mode throughout.',
     );
   if (integrated && mode === 'image-live') throw new Error('No image job in this rehearsal.');
-  if (mode === 'extract-live') await extract();
+  if (staging) console.log('Corrected synthetic profile staged. No provider call.');
+  else if (mode === 'extract-live') await extract();
   else if (mode === 'review-sources') reviewSources();
+  else if (mode === 'confirm-sources')
+    confirmSources(intake.get(actor, get('intake').id), get('plan-review'));
   else if (mode === 'generate-live' || retest) await generate();
   else if (mode === 'replay-correction') replayCorrection();
   else if (mode === 'image-live') await imageTrial();

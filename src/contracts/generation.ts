@@ -558,7 +558,7 @@ export const PackageDraftSchema = Type.Object(
     // Absent on older drafts: their exact approved wording must not change on upgrade.
     wordingVersion: Type.Optional(Type.Literal('plain-1')),
     branchWordingVersion: Type.Optional(
-      choice(['decision-evidence-1', 'decision-evidence-2'] as const),
+      choice(['decision-evidence-1', 'decision-evidence-2', 'decision-evidence-3'] as const),
     ),
     // The library family requested (ADR-054). Absent on drafts made before it: ransomware.
     familyId: Type.Optional(choice(threatFamilyIds)),
@@ -662,6 +662,7 @@ export const GenerationJobSchema = Type.Object(
     target: PackageTargetSchema,
     profile: ProfileSchema,
     familyId: Type.Optional(choice(threatFamilyIds)),
+    branchWordingVersion: PackageDraftSchema.properties.branchWordingVersion,
   },
   strict,
 );

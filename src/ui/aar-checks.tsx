@@ -18,7 +18,7 @@ export function AarChecks({ issues, output, update, confirm, edit }: Props) {
     <section className="aar-checks" aria-label="Evidence checks">
       <h3>Check before accepting ({issues.length})</h3>
       {issues.map((issue) => {
-        if (issue.kind === 'context') {
+        if (issue.kind === 'context' || issue.kind === 'revision') {
           const finding = findings.find((f) => f.id === issue.findingId)!;
           const evidence = finding.evidence[issue.index]!;
           return (
@@ -27,8 +27,9 @@ export function AarChecks({ issues, output, update, confirm, edit }: Props) {
               <p>
                 Excerpt: <q>{evidence.quote}</q>
               </p>
-              <blockquote className="aar-quote">{issue.context}</blockquote>
-              {issue.context.length <= 3000 && (
+              {issue.kind === 'revision' && <strong>Final wording</strong>}
+              <blockquote className="aar-quote">{issue.context || 'No text recorded.'}</blockquote>
+              {issue.context.trim() && issue.context.length <= 3000 && (
                 <button
                   type="button"
                   className="secondary"
@@ -37,12 +38,14 @@ export function AarChecks({ issues, output, update, confirm, edit }: Props) {
                     const target = next.objectives
                       .flatMap((o) => [...o.strengths, ...o.areasForImprovement])
                       .find((f) => f.id === finding.id)!;
-                    target.evidence[issue.index]!.quote = issue.context;
+                    const entry = target.evidence[issue.index]!;
+                    if (issue.kind === 'revision') entry.recordId = issue.finalId;
+                    entry.quote = issue.context;
                     update(next);
                   }}
                 >
                   <TextQuote size={16} />
-                  Use full sentence
+                  {issue.kind === 'revision' ? 'Use final wording' : 'Use full sentence'}
                 </button>
               )}
             </div>
