@@ -37,6 +37,7 @@ import { RecordReportService } from './record-report-service.js';
 import { registerRecordReportRoutes } from './record-report-routes.js';
 import { AarService } from './aar-service.js';
 import { registerAarRoutes } from './aar-routes.js';
+import { startLocalAar, type LocalAar } from './local-aar.js';
 import { ClarificationService, registerClarificationRoutes } from './clarification-service.js';
 import { DebriefService, registerDebriefRoutes } from './debrief-service.js';
 import { ArtefactImageService } from './artefact-image-service.js';
@@ -49,8 +50,11 @@ export async function buildApp(options: {
   staticDirectory?: string;
   extractionProvider?: ExtractionProvider;
   subscriptionEnabled?: boolean;
+  localAar?: LocalAar;
   packageTarget?: PackageTarget;
 }) {
+  if (options.subscriptionEnabled && options.localAar)
+    throw new Error('Select only one AI destination.');
   const store = new Store(join(options.dataDirectory, 'ttx.sqlite'));
   try {
     initialiseDemo(store, options.dataDirectory);
@@ -72,7 +76,9 @@ export async function buildApp(options: {
     requestTimeout: 15_000,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, useDefaults: false } },
   });
+  let stopLocal: ReturnType<typeof startLocalAar> | undefined;
   app.addHook('onClose', async () => {
+    await stopLocal?.();
     store.close();
   });
   await app.register(cookie);
@@ -243,7 +249,8 @@ export async function buildApp(options: {
   );
   registerExerciseRoutes(app, sessions, exercises, errors);
   registerRecordReportRoutes(app, sessions, new RecordReportService(store));
-  registerAarRoutes(app, sessions, new AarService(store, !!options.subscriptionEnabled));
+  const aars = new AarService(store, options.localAar ? 'local' : !!options.subscriptionEnabled);
+  registerAarRoutes(app, sessions, aars);
   registerClarificationRoutes(app, sessions, new ClarificationService(store));
   registerDebriefRoutes(app, sessions, new DebriefService(store));
   registerOutcomeRoutes(app, sessions, new OutcomeService(store, exercises), errors);
@@ -264,5 +271,6 @@ export async function buildApp(options: {
       .send({ error: { code: 'NOT_FOUND', message: 'This resource is unavailable.' } }),
   );
   await app.ready();
+  if (options.localAar) stopLocal = startLocalAar(aars, options.localAar);
   return app;
 }

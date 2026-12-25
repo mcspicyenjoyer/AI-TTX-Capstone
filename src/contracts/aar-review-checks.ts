@@ -51,10 +51,14 @@ export function omittedContext(source: string, quote: string): string | undefine
 
 // Snapshot records are grouped by release, including each chosen follow-up.
 // Resolve closure references within that group; parent and follow-up share a position.
-function* closedReleases(snapshot: RecordReportView) {
+export function* closedReleases(snapshot: RecordReportView) {
   let group: ReportRecord[] = [];
+  let release: ReportRecord | undefined;
   for (const record of snapshot.report.records) {
-    if (record.kind === 'release') group = [];
+    if (record.kind === 'release') {
+      release = record;
+      group = [];
+    }
     if (record.kind === 'response' || record.kind === 'disposition') group.push(record);
     if (record.kind !== 'closure') continue;
     const dispositionId = record.fields.find((f) => f.label === 'dispositionId')?.value;
@@ -66,7 +70,8 @@ function* closedReleases(snapshot: RecordReportView) {
     const response = group.find(
       (r) => r.kind === 'response' && r.id === responseId && r.position === record.position,
     );
-    yield { group, disposition, response };
+    yield { release, group, disposition, response, closure: record };
+    release = undefined;
     group = [];
   }
 }
@@ -87,6 +92,15 @@ export function supersededEvidence(snapshot: RecordReportView) {
   return earlier;
 }
 
+// Treat only standalone placeholders as empty. "None confirmed yet; ..."
+// may still state an important qualification and must remain visible.
+export function hasOpenPoint(text: string) {
+  const value = text.trim();
+  return (
+    !!value && !/^(?:none|nil|n\/a|no (?:open|unresolved) (?:issues|points|gaps))\.?$/i.test(value)
+  );
+}
+
 // A response may have several dispositions. Only the one referenced by
 // closure describes what remained open. Do not pair by update number alone.
 export function responseLimits(output: ReviewedAarOutput, snapshot: RecordReportView) {
@@ -99,7 +113,8 @@ export function responseLimits(output: ReviewedAarOutput, snapshot: RecordReport
     if (!response || !cited.has(response.id)) continue;
     const text = disposition.fields.find((f) => f.label === 'unresolvedGaps')?.value;
     if (
-      !text?.trim() ||
+      !text ||
+      !hasOpenPoint(text) ||
       evidence.some(
         (e) => e.recordId === disposition.id && e.field === 'unresolvedGaps' && e.quote === text,
       )

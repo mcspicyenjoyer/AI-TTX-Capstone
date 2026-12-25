@@ -446,6 +446,7 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
       exact: true,
     });
     await expect(workspace).toContainText(snapshot.hash);
+    await workspace.getByRole('radio', { name: 'Full exercise record' }).check();
     await workspace.getByRole('button', { name: 'Draft report with AI', exact: true }).click();
     await expect(workspace).toContainText('Status: Waiting to start');
     const job = service.claim()!;

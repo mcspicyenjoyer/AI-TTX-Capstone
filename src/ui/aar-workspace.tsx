@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Pencil, Plus, RefreshCw, Save, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Save,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { Static } from '@sinclair/typebox';
 import {
   AarListSchema,
@@ -11,6 +22,12 @@ import {
   type ReviewedAarOutput,
 } from '../contracts/aar.js';
 import type { RecordReportView } from '../contracts/record-report.js';
+import {
+  finalResponses,
+  isResponseDraft,
+  localResponsesVersion,
+  supportingNotes,
+} from '../contracts/aar-responses.js';
 import { findingDefault } from './aar-draft.js';
 import { ApiError, request } from './api.js';
 import { date } from './exercise-format.js';
@@ -41,6 +58,9 @@ function Finding({
   value,
   snapshot,
   limits,
+  notes,
+  move,
+  strength,
   earlier,
   editing,
   onChange,
@@ -49,6 +69,9 @@ function Finding({
   value: AarFinding;
   snapshot: RecordReportView;
   limits: ReturnType<typeof responseLimits>;
+  notes: ReturnType<typeof supportingNotes>;
+  move?: () => void;
+  strength: boolean;
   earlier: ReturnType<typeof supersededEvidence>;
   editing: boolean;
   onChange: (value: AarFinding) => void;
@@ -71,6 +94,16 @@ function Finding({
               </option>
             ))}
           </select>
+          {move && (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={move}
+              title={strength ? 'Move to areas for improvement' : 'Move to strengths'}
+            >
+              {strength ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+            </button>
+          )}
           <button type="button" className="icon-button" title="Remove finding" onClick={remove}>
             <Trash2 size={16} />
           </button>
@@ -172,6 +205,7 @@ function Finding({
                   </details>
                 )}
                 <p className="muted">
+                  {record?.position ? 'Update ' + record.position + ' / ' : ''}
                   {recordFieldLabel(evidence.field)} <Citation id={evidence.recordId} />
                 </p>
               </>
@@ -182,6 +216,17 @@ function Finding({
       {[...new Set(value.evidence.map((e) => e.recordId))].map((id) => (
         <OpenPoint key={id} note={limits.get(id)} />
       ))}
+      {[...new Set(value.evidence.map((e) => e.recordId))].map((id) => {
+        const note = notes.get(id);
+        return (
+          note && (
+            <p key={id} className="aar-quote">
+              <strong>Facilitator observation: </strong>
+              {note.text} <Citation id={note.id} />
+            </p>
+          )
+        );
+      })}
       {editing && (
         <button
           type="button"
@@ -219,11 +264,13 @@ function ExecutiveSummary({
   snapshot,
   limits,
   earlier,
+  responses,
 }: {
   output: ReviewedAarOutput;
   snapshot: RecordReportView;
   limits: ReturnType<typeof responseLimits>;
   earlier: ReturnType<typeof supersededEvidence>;
+  responses: boolean;
 }) {
   const { report } = snapshot;
   const records = new Map(report.records.map((record) => [record.id, record]));
@@ -251,8 +298,8 @@ function ExecutiveSummary({
   }
   const decision = latestCited(findings, 'response', 'actions');
   const gap =
-    latestCited(improvements, 'disposition', 'observations') ??
-    latestCited(improvements, 'disposition', 'unresolvedGaps');
+    latestCited(improvements, 'disposition', responses ? 'unresolvedGaps' : 'observations') ??
+    latestCited(improvements, 'disposition', responses ? 'observations' : 'unresolvedGaps');
   return (
     <section className="aar-summary" aria-label="Executive summary">
       <div>
@@ -294,6 +341,7 @@ function AarReview({
   submit: (suffix: string, body: Record<string, unknown>) => void;
 }) {
   const record = view.record;
+  const responses = isResponseDraft(record.promptVersion);
   const initial: ReviewedAarOutput = record.review?.output ??
     record.proposal ?? {
       scope: 'discussion-only',
@@ -341,6 +389,33 @@ function AarReview({
     JSON.stringify(confirmedLinks) !== JSON.stringify(savedLinks);
   useUnsavedGuard(changed || !!notes.trim());
   const matchesProposal = JSON.stringify(output) === JSON.stringify(record.proposal);
+  const context = supportingNotes(record.promptVersion, snapshot, output);
+  function moveDecision(
+    index: number,
+    section: 'strengths' | 'areasForImprovement',
+    finding: AarFinding,
+  ) {
+    const other = section === 'strengths' ? 'areasForImprovement' : 'strengths';
+    if (
+      finding.category !== 'team-decision' ||
+      output.objectives[index]![other].length >= 4 ||
+      output.improvementActions.some((a) => a.findingIds.includes(finding.id))
+    )
+      return;
+    return () =>
+      setOutput({
+        ...output,
+        objectives: output.objectives.map((o, i) =>
+          i !== index
+            ? o
+            : {
+                ...o,
+                [section]: o[section].filter((f) => f.id !== finding.id),
+                [other]: [...o[other], finding],
+              },
+        ),
+      });
+  }
   const findings = output.objectives.flatMap((o) => o.areasForImprovement);
   const findingCount =
     findings.length + output.objectives.reduce((total, o) => total + o.strengths.length, 0);
@@ -398,12 +473,25 @@ function AarReview({
           record.review?.output && <AarPrint view={view} snapshot={snapshot} people={people} />}
       </header>
       <p className="aar-scope">
+        {responses && record.proposal && (
+          <>
+            {record.promptVersion === localResponsesVersion ? 'Local Qwen' : 'ChatGPT'} draft from
+            five final responses and reviews. The draft lists proposed steps as strengths and open
+            decisions as areas for improvement. It does not rate the team.{' '}
+          </>
+        )}
         This review covers the discussion, not actions taken or services restored.{' '}
         <Citation id={snapshot.report.id} label="Scope and limits" />
       </p>
       {record.review && <p>Review note: {record.review.notes}</p>}
       {!editing && (
-        <ExecutiveSummary output={output} snapshot={snapshot} limits={limits} earlier={earlier} />
+        <ExecutiveSummary
+          output={output}
+          snapshot={snapshot}
+          limits={limits}
+          earlier={earlier}
+          responses={responses}
+        />
       )}
       <fieldset className="aar-editor" disabled={disabled}>
         <AarChecks
@@ -445,6 +533,9 @@ function AarReview({
                     <Finding
                       key={finding.id}
                       value={finding}
+                      notes={context}
+                      strength={section === 'strengths'}
+                      move={moveDecision(oi, section, finding)}
                       snapshot={snapshot}
                       limits={limits}
                       earlier={earlier}
@@ -806,6 +897,8 @@ export function AarWorkspace({
   const root = '/api/tracks/technical/runs/' + snapshot.report.runId + '/aars';
   const [list, setList] = useState<Static<typeof AarListSchema> | null>(null),
     [selected, setSelected] = useState('');
+  const [whole, setWhole] = useState(false);
+  const eligible = !!finalResponses(snapshot);
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ path: string; body: Record<string, unknown> } | null>(
@@ -874,6 +967,7 @@ export function AarWorkspace({
   const records = list?.records.filter((v) => v.record.snapshotId === snapshot.report.id) ?? [];
   const view = records.find((v) => v.record.id === selected) ?? records.at(-1);
   const drafting = view && ['queued', 'running'].includes(view.record.status);
+  const fullRecord = !list?.localOnly && whole;
   return (
     <section className="aar-workspace" aria-label="After-action review workspace">
       {(!view || drafting) && <h2>After-action review</h2>}
@@ -899,20 +993,76 @@ export function AarWorkspace({
             </details>
           )}
         </details>
-        <p>
-          {list?.enabled
-            ? 'AI drafts remaining: ' + list.remainingCalls + ' of 3.'
-            : 'AI drafting is off.'}
-        </p>
+        {list?.enabled ? (
+          <>
+            <fieldset className="aar-source" disabled={locked || !!waiting || !list.remainingCalls}>
+              <legend>
+                {list.localOnly ? 'Local Qwen' : 'ChatGPT subscription'} / AI drafts remaining:{' '}
+                {list.remainingCalls} of 3
+              </legend>
+              {list.localOnly ? (
+                <strong>Final responses</strong>
+              ) : (
+                <>
+                  <label>
+                    <input
+                      type="radio"
+                      name="aar-source"
+                      checked={!fullRecord}
+                      onChange={() => setWhole(false)}
+                    />
+                    Final responses
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="aar-source"
+                      checked={fullRecord}
+                      onChange={() => setWhole(true)}
+                    />
+                    Full exercise record
+                  </label>
+                </>
+              )}
+            </fieldset>
+            {fullRecord ? (
+              <p className="aar-scope">
+                ChatGPT receives the saved exercise record, including any debrief, and selects
+                quotations.
+              </p>
+            ) : eligible ? (
+              <p className="aar-scope">
+                {list.localOnly ? 'Local Qwen' : 'ChatGPT'} receives the objectives, five final
+                replies and their facilitator reviews. The original wording stays attached. Debrief
+                notes are separate.
+              </p>
+            ) : (
+              <p role="status" className="aar-scope">
+                This record needs a wider review.{' '}
+                {list.localOnly
+                  ? 'Write the report yourself.'
+                  : 'Choose the full exercise record or write the report yourself.'}
+              </p>
+            )}
+          </>
+        ) : (
+          <p>AI drafting is off.</p>
+        )}
         <div className="run-actions">
           <button
             className="primary"
-            disabled={!list?.enabled || !list.remainingCalls || !!waiting || locked}
+            disabled={
+              !list?.enabled ||
+              !list.remainingCalls ||
+              !!waiting ||
+              locked ||
+              (!fullRecord && !eligible)
+            }
             onClick={() =>
               submit('', {
                 snapshotId: snapshot.report.id,
                 snapshotHash: snapshot.hash,
-                mode: 'ai',
+                mode: list?.localOnly ? 'local-responses' : fullRecord ? 'ai' : 'responses',
               })
             }
           >

@@ -4,6 +4,7 @@ import { Printer } from 'lucide-react';
 import type { AarFinding, AarView } from '../contracts/aar.js';
 import type { RecordReportView, ReportRecord } from '../contracts/record-report.js';
 import { responseLimits, supersededEvidence } from '../contracts/aar-review-checks.js';
+import { isResponseDraft, supportingNotes } from '../contracts/aar-responses.js';
 import { date } from './exercise-format.js';
 import { recordFieldLabel, recordTitles, reviewDecision } from './record-language.js';
 import './aar-print.css';
@@ -73,6 +74,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
 
   const { objectives, improvementActions } = review.output;
   const limits = responseLimits(review.output, snapshot);
+  const notes = supportingNotes(record.promptVersion, snapshot, review.output);
   const earlier = supersededEvidence(snapshot);
   const openPoint = (id: string) => {
     const note = limits.get(id);
@@ -123,6 +125,17 @@ export function AarPrint({ view, snapshot, people }: Props) {
           );
         })}
         {[...new Set(item.evidence.map((e) => e.recordId))].map(openPoint)}
+        {[...new Set(item.evidence.map((e) => e.recordId))].map((id) => {
+          const note = notes.get(id);
+          return (
+            note && (
+              <div key={id}>
+                <p className="print-source">Facilitator observation / {note.id}</p>
+                <blockquote>{note.text}</blockquote>
+              </div>
+            )
+          );
+        })}
       </div>
     );
   }
@@ -160,6 +173,13 @@ export function AarPrint({ view, snapshot, people }: Props) {
             {count('follow-up-selection')}.
           </p>
           <h2>Method and limits</h2>
+          {isResponseDraft(record.promptVersion) && record.proposal && (
+            <p>
+              The initial draft used the five final team responses and their facilitator reviews,
+              not the full exercise record. It grouped proposed steps as strengths and open
+              decisions as areas for improvement. The facilitator made the review decision.
+            </p>
+          )}
           <p>
             Findings are grouped by exercise objective and quote the saved records. Counts describe
             the discussion, not performance. {field(boundary, 'clarificationLimit')}{' '}

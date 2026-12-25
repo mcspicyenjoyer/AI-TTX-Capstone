@@ -123,6 +123,7 @@ export const AarViewSchema = Type.Object({ record: AarRecordSchema, hash }, stri
 export const AarListSchema = Type.Object(
   {
     enabled: Type.Boolean(),
+    localOnly: Type.Boolean(),
     remainingCalls: Type.Integer({ minimum: 0, maximum: 3 }),
     records: Type.Array(AarViewSchema, { maxItems: 20 }),
     // People in the run's confirmed profile who may be assigned improvement actions.
@@ -135,7 +136,7 @@ export const RequestAarSchema = Type.Object(
     commandId: IdSchema,
     snapshotId: IdSchema,
     snapshotHash: hash,
-    mode: choice(['ai', 'manual'] as const),
+    mode: choice(['ai', 'responses', 'local-responses', 'manual'] as const),
   },
   strict,
 );

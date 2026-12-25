@@ -29,7 +29,9 @@ import { InterpretationJobSchema } from '../contracts/interpretation.js';
 import { interpretationPrompt, interpretationProviderSchema } from './interpretation-content.js';
 import { fingerprint } from './integrity.js';
 import { AarJobSchema, AarOutputSchema } from '../contracts/aar.js';
+import { responsesVersion } from '../contracts/aar-responses.js';
 import { aarPrompt, aarPromptVersions } from './aar-content.js';
+import { responseDraftInstruction, responseDraftTask } from './aar-responses.js';
 import { ImageJobSchema } from '../contracts/artefact-images.js';
 import { runCodexImage } from './codex-images.js';
 import { imagePromptVersion } from '../contracts/artefact-images.js';
@@ -171,14 +173,20 @@ try {
     try {
       const exe = codex();
       audited = await auditCodexBoundary(exe, directory);
+      const responses =
+        'snapshot' in job && job.promptVersion === responsesVersion
+          ? responseDraftTask(job.snapshot)
+          : undefined;
       if ('snapshot' in job) {
-        if (!aarPromptVersions.includes(job.promptVersion))
+        if (!responses && !aarPromptVersions.includes(job.promptVersion))
           throw new Error('AAR prompt version mismatch.');
         await prepareCodex(
           exe,
           directory,
-          AarOutputSchema,
-          'Select and classify attributed tabletop discussion evidence from the fixed app snapshot. Recommendations are proposals, not facts or executed actions. No tools. Return only requested JSON.',
+          responses?.schema ?? AarOutputSchema,
+          responses
+            ? responseDraftInstruction
+            : 'Select and classify attributed tabletop discussion evidence from the fixed app snapshot. Recommendations are proposals, not facts or executed actions. No tools. Return only requested JSON.',
         );
       }
       if ('input' in job) {
@@ -201,7 +209,7 @@ try {
           ? await runCodexStructured(
               exe,
               directory,
-              aarPrompt(job.snapshot, job.promptVersion),
+              responses?.prompt ?? aarPrompt(job.snapshot, job.promptVersion),
               controller.signal,
             )
           : 'input' in job

@@ -49,6 +49,33 @@
 .aar-options[open] > summary {
   border-bottom: 1px solid #d8e0de;
 }
+.aar-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  min-width: 0;
+  margin: 6px 0 10px;
+  padding: 0;
+  border: 0;
+}
+.aar-source legend {
+  padding: 0 0 8px;
+  color: #4c625c;
+  font-size: 13px;
+}
+.aar-source label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  cursor: pointer;
+}
+.aar-source input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #215f50;
+}
 .aar-heading {
   clear: both;
   padding-top: 14px;

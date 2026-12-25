@@ -41,6 +41,9 @@ export function registerAarRoutes(
   app.post<{ Params: { runId: string; id: string }; Body: ReviewAar }>(
     base + '/:id/review',
     {
+      // An edited draft can resubmit 25 complete fields of 3,000 characters
+      // each. The usual request limit is in bytes, not characters.
+      bodyLimit: 512_000,
       schema: {
         params: Type.Object({ runId: IdSchema, id: IdSchema }, { additionalProperties: false }),
         body: ReviewAarSchema,

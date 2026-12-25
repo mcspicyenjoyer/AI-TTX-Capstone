@@ -18,6 +18,13 @@ import {
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import { AppError } from './errors.js';
+import {
+  finalResponses,
+  isResponseDraft,
+  localResponsesVersion,
+  responsesVersion,
+} from '../contracts/aar-responses.js';
+import { expandResponseDraft } from './aar-responses.js';
 
 function conflict(message: string): never {
   throw new AppError(409, 'AAR_CONFLICT', message);
@@ -27,7 +34,7 @@ export class AarService {
   private readonly exercises: ExerciseService;
   constructor(
     private readonly store: Store,
-    private readonly enabled = false,
+    private readonly enabled: boolean | 'local' = false,
   ) {
     this.reports = new RecordReportService(store);
     this.exercises = new ExerciseService(store);
@@ -59,7 +66,8 @@ export class AarService {
     this.store.transaction(() => this.expire());
     return {
       people: this.people(actor, runId),
-      enabled: this.enabled,
+      enabled: !!this.enabled,
+      localOnly: this.enabled === 'local',
       remainingCalls: Math.max(0, 3 - this.store.aars.list().filter((r) => r.startedAt).length),
       records: this.store.aars
         .list()
@@ -79,8 +87,14 @@ export class AarService {
       const all = this.store.aars.list();
       if (all.filter((r) => r.runId === runId).length >= 20)
         conflict('The bounded AAR record limit is reached.');
-      if (input.mode === 'ai') {
+      if (input.mode !== 'manual') {
         if (!this.enabled) conflict('AI AAR is disabled. Manual review remains available.');
+        if ((input.mode === 'local-responses') !== (this.enabled === 'local'))
+          conflict('The AI destination changed. Check the current report options.');
+        if (input.mode !== 'ai' && !finalResponses(snapshot))
+          conflict(
+            'The final responses cannot be grouped safely. Review the full record manually.',
+          );
         if (all.some((r) => ['queued', 'running'].includes(r.status)))
           conflict('An AAR attempt is already pending.');
         if (all.filter((r) => r.startedAt).length >= 3)
@@ -96,8 +110,13 @@ export class AarService {
         snapshotId: input.snapshotId,
         snapshotHash: input.snapshotHash,
         revision: 1,
-        status: input.mode === 'ai' ? 'queued' : 'manual',
-        promptVersion: aarPromptVersion,
+        status: input.mode === 'manual' ? 'manual' : 'queued',
+        promptVersion:
+          input.mode === 'local-responses'
+            ? localResponsesVersion
+            : input.mode === 'responses'
+              ? responsesVersion
+              : aarPromptVersion,
         createdAt: at,
         updatedAt: at,
         startedAt: null,
@@ -127,6 +146,9 @@ export class AarService {
         return null;
       const record = all.find((r) => r.status === 'queued');
       if (!record) return null;
+      // A change of worker or app configuration must never redirect a queued record.
+      if ((record.promptVersion === localResponsesVersion) !== (this.enabled === 'local'))
+        return null;
       if (all.filter((r) => r.startedAt).length >= 3) {
         this.store.aars.fail(record, 'The three-call AAR budget is exhausted.');
         return null;
@@ -143,12 +165,17 @@ export class AarService {
       return { id: record.id, snapshot, promptVersion: record.promptVersion };
     });
   }
-  complete(value: unknown) {
+  complete(value: unknown, localContextLimit = false) {
     const input = readStored(AarResultSchema, value);
     return this.store.transaction(() => {
       this.expire();
       const record = this.store.aars.get(input.id)?.record;
       if (!record || record.status !== 'running') return { saved: false };
+      if (
+        !this.enabled ||
+        (record.promptVersion === localResponsesVersion) !== (this.enabled === 'local')
+      )
+        return { saved: false };
       const usage = {
         inputTokens: input.inputTokens < 0 ? null : input.inputTokens,
         outputTokens: input.outputTokens < 0 ? null : input.outputTokens,
@@ -156,7 +183,9 @@ export class AarService {
       try {
         if (input.failed) throw new Error('Provider failed.');
         const snapshot = this.source(this.store.actor(record.ownerId)!, record);
-        const proposal = validateAar(input.output, snapshot),
+        const proposal = isResponseDraft(record.promptVersion)
+            ? expandResponseDraft(input.output, snapshot)
+            : validateAar(input.output, snapshot),
           at = new Date().toISOString();
         this.store.aars.save({
           ...record,
@@ -171,7 +200,9 @@ export class AarService {
       } catch {
         this.store.aars.fail(
           { ...record, ...usage },
-          'AAR failed or contained invalid snapshot evidence. Continue manually; no automatic retry.',
+          this.enabled === 'local' && localContextLimit
+            ? 'The final responses and space for a reply exceed the local model limit. No draft was generated. The original record is intact. Continue manually.'
+            : 'AAR failed or contained invalid snapshot evidence. Continue manually; no automatic retry.',
         );
         return { saved: false };
       }

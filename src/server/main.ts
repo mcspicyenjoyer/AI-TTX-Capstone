@@ -7,7 +7,7 @@ const config = readConfig();
 const app = await buildApp({ ...config, staticDirectory: resolve('dist/ui') });
 await app.listen({ host: config.host, port: config.port });
 console.log(
-  `TTX Platform ready on port ${config.port}. Subscription extraction ${config.subscriptionEnabled ? 'configured' : 'disabled'}. Synthetic data only.`,
+  `TTX Platform ready on port ${config.port}. ${config.localAar ? 'Local AAR only.' : config.subscriptionEnabled ? 'Subscription configured.' : 'AI disabled.'} Synthetic data only.`,
 );
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
