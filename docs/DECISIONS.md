@@ -2,6 +2,12 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-060 - Attach final responses before reviewing the draft
+
+24 December 2026. In the [Orchid comparison](evaluation/orchid-end-to-end.md), accurate excerpts still missed the last condition in all three long decisions. Selecting shorter fields without requiring them lost 29 of 30 open points. For five closed team responses, let the app supply the original fields. Ask the model only to distinguish a proposed step from an open decision and to suggest a question for each recorded issue. A question or a category is not a finding of effectiveness. Keep the full saved record, the subscription's wider draft option and manual review.
+
+The [narrow local worker](local-aar.md) serves this one drafting task on the same computer. It is not a general provider switch. Bind the destination to the queued attempt. If the request will not fit, do not truncate, retry or change destination. The three-attempt budget, ownership, evidence checks and facilitator review still apply. Local inference and the 17-question worksheet are evaluation choices, not new Form B or Cyber Trust requirements.
+
 ## ADR-059 - Show the decision first and retain the original
 
 13 December 2026. For a released role message, put the discussion question next to the response rather than after the narrative. Extend ADR-046's reading view with an optional `promptStart` offset. The server supplies it only for the matching frozen run, package and delivered role body when the generated suffix matches exactly. Never split a story on a quoted label or infer an instruction from a question mark. Without a match, keep the message together. The original release remains available and unchanged.
@@ -66,6 +72,8 @@ Both keep the three player roles, two facilitator-played suppliers, five updates
 **Review gate.** Each family carries `reviewed`. Both new families initially had generation disabled. On 1 December the user explicitly approved both revised [wordings](research/threat-family-review.md) after the ADR-056 retest. Enable both, generate and playtest the payment case first, and offer the supplier case only if supported by the selected confirmed profile. A service dependency, supplier access to that system and a data relationship on the same system must be grounded and not in conflict. A support contract by itself does not qualify. Library approval does not accept a generated package, bypass the review and release controls or authorise a supplier exercise for an unsuitable SME.
 
 Alternatives: a family choice made by the model (the facilitator should choose what to practise), new player roles per family such as Finance (changes accounts, assignments and every role contract for little gain: business leadership can include the finance manager), or building the families only after review (the engine work and tests would wait for wording). Maintenance: two families' tables, two structural rules, two recipes and two interpretation schema variants.
+
+## ADR-053 - Withdraw the separate pre-exercise contact check
 
 17 November 2026: the user states that the Step 0 requirement belonged to a separate project and was applied to this one by mistake, and directs that it be removed from every form, from the code and from the documents so that later work does not build on it. Step 0 was the recorded team contact-route check before technical inject 1: three oral answers, named respondents and a facilitator Ready / Clarification required / Hold decision, required before start, approval, release and resume (ADR-022, extended by ADR-024/025 and referenced by ADR-033). It is not a Form B obligation. This is the explicit user authority AGENTS requires for removing a run precondition.
 
@@ -417,7 +425,7 @@ At the ADR-029 checkpoint the interface was fake-provider-only. ADR-030 adds the
 
 ## Decision register
 
-Current delivery precedence: ADR-053 withdraws Step 0; mentions of it in earlier entries are history. ADR-021 applies Form B first, with a five-inject intermediate baseline, expansion to ten and a parallel operational skeleton. ADR-029/030 record profile-first intake and its bounded subscription adapter; ADR-031 selects the simpler next-draft incident direction. Earlier decisions remain historical where superseded; their additional features are not prerequisites of baseline delivery.
+Current delivery precedence: [Form B](PROJECT.md#form-b-traceability) comes first (ADR-021). ADR-048 replaces expansion to ten main injects: five main updates and six reviewed alternatives make eleven prepared entries. Deliver eight, normally with five team responses (ADR-050). ADR-053 withdraws the separate contact check. The operational development fixture stays separate. Earlier decisions are historical where superseded.
 
 | ID / status / date | Decision and reason | Alternatives / consequence |
 | --- | --- | --- |

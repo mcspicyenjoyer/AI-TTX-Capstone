@@ -1,476 +1,402 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<meta name="description" content="Self-contained, interactive HTML architecture diagram for an AI-assisted TTX platform with separate technical and operational exercise tracks."/>
-<title>AI-assisted TTX Platform · Architecture</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System architecture | TTX Platform</title>
 <style>
-:root { --ink:#19324a; --muted:#64788b; --line:#dce5ee; --paper:#fff; --bg:#f3f6fa; --blue:#4c6e99; --teal:#146b63; --purple:#8060ac; --amber:#a57631; }
-* { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font-family:'Segoe UI',Arial,sans-serif; -webkit-font-smoothing:antialiased; }
-main { width:min(1520px,100%); padding:36px 40px 30px; margin:0 auto; }
-header { display:flex; justify-content:space-between; gap:24px; align-items:center; margin-bottom:24px; }
-.eyebrow { margin:0 0 9px; color:var(--teal); font-size:11px; letter-spacing:1.6px; font-weight:750; }
-h1 { margin:0; font-size:clamp(24px,2.4vw,34px); font-weight:670; letter-spacing:-1px; line-height:1.2; }
-.subtitle { color:var(--muted); font-size:14px; margin:11px 0 0; line-height:1.6; }
-.doc-mark { display:flex; gap:8px; align-items:center; background:#e7f1ed; color:#27675f; border:1px solid #cedeD6; padding:9px 12px; border-radius:7px; font-size:11px; font-weight:700; white-space:nowrap; }
-.doc-mark svg { width:15px; height:15px; }
-.diagram-shell { background:white; border:1px solid var(--line); border-radius:15px; box-shadow:0 8px 30px #19324a05; overflow:hidden; }
-.toolbar { padding:15px 19px; display:flex; justify-content:space-between; align-items:center; gap:14px; border-bottom:1px solid #e8edf3; flex-wrap:wrap; }
-.modes { display:flex; gap:4px; padding:4px; background:#f2f5f9; border-radius:9px; flex-wrap:wrap; }
-button { font:inherit; cursor:pointer; border:1px solid transparent; }
-.mode { color:#5d7083; background:transparent; padding:8px 12px; font-size:12px; line-height:1.2; border-radius:6px; font-weight:600; }
-.mode[aria-pressed=true] { background:white; color:#19324a; box-shadow:0 1px 4px #19324a15; border-color:#dde6ee; }
-.mode:hover { color:var(--teal); }
-.tools { display:flex; gap:8px; }
-.tool { display:inline-flex; align-items:center; gap:7px; background:white; padding:8px 11px; border:1px solid var(--line); border-radius:7px; color:#465f76; font-size:12px; }
-.tool:hover { background:#f4f8fb; border-color:#a7bece; }
-.tool svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
-button:focus-visible, summary:focus-visible { outline:3px solid #4c6e99; outline-offset:3px; }
-.legend { display:flex; align-items:center; gap:23px; flex-wrap:wrap; padding:16px 28px 6px; font-size:11px; color:#64788b; }
-.legend-item { display:inline-flex; gap:8px; align-items:center; }
-.swatch { width:26px; height:0; border-top:2px solid; display:inline-block; }
-.flow-color { border-color:var(--teal); }.access-color { border-color:var(--blue); }.ai-color { border-color:var(--purple); border-top-style:dashed; }.ref-color { border-color:var(--amber); }
-.legend .hint { margin-left:auto; font-size:11px; color:#8293a2; }
-.canvas { padding:0 12px; overflow-x:auto; }
-#architecture { display:block; width:100%; height:auto; min-width:940px; }
-.caption { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 25px 15px; border-top:1px solid #e8edf3; font-size:11px; color:#738699; line-height:1.5; }
-.caption strong { color:#4c6278; font-weight:600; }
-#status { color:#42647c; white-space:nowrap; }
-.inspector { margin-top:16px; padding:22px 25px; border:1px solid var(--line); background:white; border-radius:12px; display:grid; grid-template-columns:minmax(230px,.75fr) minmax(400px,1.7fr); gap:30px; }
-.inspector h2 { margin:0 0 8px; font-size:16px; font-weight:650; }
-.inspector p { color:#64788b; font-size:12px; line-height:1.65; margin:0; }
-.inspector .label { color:#648092; text-transform:uppercase; letter-spacing:1.4px; font-size:10px; font-weight:700; margin-bottom:9px; }
-.connections { display:flex; gap:7px; flex-wrap:wrap; align-content:start; }
-.connection { border:1px solid #e0e7ef; background:#f8fafc; border-radius:6px; padding:7px 10px; font-size:11px; line-height:1.55; color:#526a80; }
-.connection strong { color:#25455f; font-weight:600; }
-.connection .arrow { margin:0 6px; color:#7b91a4; }
-.connection .connection-label { color:#7a6a43; margin-left:5px; }
-.note { padding:0; display:grid; grid-template-columns:1fr 1fr; gap:18px; }
-.note h3 { font-size:12px; color:#36516a; margin:0 0 7px; }
-.source { margin-top:16px; border:1px solid var(--line); border-radius:10px; background:#f9fbfd; }
-summary { cursor:pointer; padding:13px 18px; font-size:12px; font-weight:600; color:#566d81; }
-.source-body { padding:0 18px 18px; }
-.source-body .tool { margin:0 0 10px; }
-pre { padding:20px; background:#eef3f8; border:1px solid #dce5ee; border-radius:8px; white-space:pre; overflow:auto; font:12px/1.65 Consolas,'Courier New',monospace; color:#324f67; margin:0; }
-footer { margin-top:20px; display:flex; justify-content:space-between; gap:15px; font-size:10px; line-height:1.7; color:#8293a2; }
-#toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#1b3c54; color:white; border-radius:9px; padding:12px 20px; font-size:12px; box-shadow:0 3px 20px #17334a25; opacity:0; pointer-events:none; transition:opacity .2s; z-index:10; }
-#toast.visible { opacity:1; }
-@media(min-width:1700px) { main { padding-top:44px; } }
-@media(max-width:900px) { main { padding:22px 16px; } header { align-items:flex-start; }.doc-mark { display:none; }.inspector { grid-template-columns:1fr; gap:18px; }.legend .hint { display:none; }.caption { align-items:flex-start; }.toolbar { padding:12px; }.legend { gap:12px; padding:15px 18px 6px; }.caption { padding:12px 18px; }.canvas { padding:0 4px; } }
-@media(max-width:540px) { .modes { width:100%; }.mode { padding:8px; font-size:11px; }.tools { margin-left:auto; }.caption { flex-direction:column; }.note { grid-template-columns:1fr; }.inspector { padding:18px; }h1 { letter-spacing:-.6px; } }
-@media(prefers-reduced-motion:reduce) { * { transition:none!important; } }
-@media print { @page { size:A3 portrait; margin:12mm; } body { background:white; }main { width:100%; padding:0; }header { margin-bottom:12px; }.toolbar,.inspector,.source,footer,#toast,.legend .hint { display:none!important; }.diagram-shell { border:0; border-radius:0; box-shadow:none; }.canvas { padding:0; overflow:visible; }#architecture { width:100%; min-width:0; }.caption { padding:9px 0 0; }.legend { padding:8px 0; }.node.dim,.edge.dim { opacity:1!important; }.node.selected .card { stroke-width:1.5; }.focus-ring { opacity:0!important; }* { print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
+  :root { font: 15px/1.5 'Segoe UI', Arial, sans-serif; color: #182e3c; background: #f5f8f8; }
+  * { box-sizing: border-box; letter-spacing: 0; }
+  body, h1, h2, p, figure { margin: 0; }
+  main { max-width: 1280px; padding: 28px 32px; margin: auto; }
+  header, .toolbar, .tools, .tabs, .exports, .key, .note, .source { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  header, .toolbar { justify-content: space-between; gap: 14px; }
+  header { padding-bottom: 18px; }
+  h1 { font-size: 28px; line-height: 1.2; font-weight: 650; }
+  .byline, .key, #status, footer { color: #496273; font-size: 13px; }
+  .byline { margin-bottom: 4px; font-weight: 600; }
+  button { font: inherit; font-size: 14px; font-weight: 600; color: #284454; background: white; border: 1px solid #c5d1d5; border-radius: 5px; min-height: 38px; min-width: 38px; padding: 7px 11px; display: inline-flex; gap: 7px; align-items: center; justify-content: center; cursor: pointer; }
+  button:hover { background: #e9f2f4; border-color: #6e909e; }
+  button:disabled { cursor: default; opacity: .4; }
+  button:focus-visible, summary:focus-visible, a:focus-visible, .viewport:focus-visible { outline: 3px solid #13668b; outline-offset: 3px; }
+  .primary { color: #fff; background: #186652; border-color: #186652; }
+  .primary:hover { background: #114d40; }
+  .icon { width: 38px; padding: 0; }
+  .toolbar { border-block: 1px solid #d1dcdf; padding: 10px 0; }
+  .tabs, .tools { gap: 4px; }
+  .tabs button, .tools button { background: transparent; border-color: transparent; }
+  .tabs button:hover, .tools button:not(:disabled):hover { background: #e2ebee; }
+  .tabs [aria-pressed="true"] { color: #135b4a; background: #dfefe8; border-color: #abcec0; }
+  .tools output { font-variant-numeric: tabular-nums; font-size: 13px; width: 48px; text-align: center; }
+  figure { background: white; border-bottom: 1px solid #cedade; }
+  .viewport { overflow: auto; padding: 18px 12px; }
+  #architecture { display: block; width: 100%; height: auto; margin: auto; }
+  .node { cursor: pointer; }
+  .node:is(:focus-visible, :hover, .picked) rect { stroke: #175a80; stroke-width: 4; }
+  .node:focus { outline: none; }
+  .muted { opacity: .24; }
+  .node.muted:is(:hover, :focus-visible) { opacity: 1; }
+  .key { gap: 18px; padding: 0 20px 14px; }
+  .key span { display: flex; align-items: center; gap: 8px; }
+  .key span::before { content: ''; width: 28px; border-top: 2px solid #1a465f; }
+  .key span + span::before { border-top: 2px dashed #4b716c; }
+  #status { min-height: 19px; margin-left: auto; }
+  .note { flex-wrap: nowrap; align-items: baseline; gap: 20px; padding: 18px 0; }
+  h2 { font-size: 17px; min-width: 205px; color: #155f50; }
+  .note p { max-width: 880px; }
+  details { border-block: 1px solid #d1dcdf; }
+  summary { padding-block: 12px; font-weight: 600; cursor: pointer; }
+  .source { justify-content: space-between; align-items: start; padding-bottom: 16px; }
+  pre { overflow-x: auto; margin: 0; font-size: 13px; max-width: 100%; }
+  footer { padding-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  footer a { white-space: nowrap; }
+  a { color: #18596d; }
+  @media (max-width: 760px) {
+    main { padding: 16px; }
+    .note { display: block; }
+    .note p { margin-top: 6px; }
+    .viewport { padding: 10px 2px; }
+    .toolbar { gap: 6px; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+    .tabs button { font-size: 13px; padding: 6px 3px; line-height: 1.3; }
+    .tools { margin-left: auto; }
+    .key { gap: 6px 15px; padding: 6px 10px; }
+    #status { margin-left: 0; }
+  }
+  @page { size: A4 landscape; margin: 12mm; }
+  @media print {
+    body, :root { background: white; }
+    main, .viewport { padding: 0; max-width: none; overflow: visible; }
+    header, .toolbar, figcaption, .note, details, footer { display: none !important; }
+    figure { border: 0; }
+    #architecture { width: 100% !important; }
+    .muted { opacity: 1; }
+    .node:is(:hover, .picked, :focus-visible) rect { stroke-width: 2; }
+  }
 </style>
 </head>
 <body>
 <main>
-<header>
- <div><p class="eyebrow">SYSTEM ARCHITECTURE / APPLICATION VIEW</p><h1>AI-assisted TTX Platform</h1><p class="subtitle">Preparation, exercise delivery and after-action review — with facilitator-controlled approvals.</p></div>
- <div class="doc-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2 21 6v6c0 5-9 10-9 10S3 17 3 12V6z"/><path d="m8 12 3 3 5-6"/></svg>HUMAN-IN-THE-LOOP</div>
-</header>
-<p class="subtitle"><strong>Historical component view.</strong> This illustration includes later branching concepts and the earlier preparation order. The <a href="docs/diagrams/ttx-five-inject-workflow.svg">current five-inject workflow (22 September 2026)</a> starts with purpose and track before detailed intake. Readiness criteria remain pending; this diagram does not describe implemented runtime behaviour.</p>
-<section class="diagram-shell" aria-label="Interactive system architecture">
- <div class="toolbar">
-  <div class="modes" role="group" aria-label="Connection view">
-   <button class="mode" type="button" data-mode="all" aria-pressed="true">All connections</button>
-   <button class="mode" type="button" data-mode="flow" aria-pressed="false">Exercise flow</button>
-   <button class="mode" type="button" data-mode="access" aria-pressed="false">API &amp; storage</button>
-   <button class="mode" type="button" data-mode="ai" aria-pressed="false">AI &amp; references</button>
+  <header>
+    <div>
+      <p class="byline">TTX Platform &nbsp; / &nbsp; Technical exercise</p>
+      <h1>System architecture</h1>
+    </div>
+    <div class="exports">
+      <button id="save-svg" class="primary" title="Download the complete editable diagram as SVG"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-download" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>SVG</button>
+      <button id="save-png" title="Download the complete diagram as a 2400 by 1253 PNG"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-download" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>PNG</button>
+      <button class="icon" id="print" aria-label="Print the full diagram" title="Print the full diagram"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-printer" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"></path><rect x="6" y="14" width="12" height="8" rx="1"></rect></svg></button>
+    </div>
+  </header>
+  <div class="toolbar">
+    <div class="tabs" role="group" aria-label="Highlight a path">
+      <button data-mode="all" aria-pressed="true">Overview</button>
+      <button data-mode="manual" aria-pressed="false">AI off</button>
+      <button data-mode="hosted" aria-pressed="false">Hosted AI</button>
+      <button data-mode="local" aria-pressed="false">Local AI</button>
+    </div>
+    <div class="tools" role="group" aria-label="Diagram controls">
+      <button class="icon" id="out" aria-label="Zoom out" title="Zoom out"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zoom-out" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="8" x2="14" y1="11" y2="11"></line></svg></button>
+      <output id="scale" aria-label="Zoom">100%</output>
+      <button class="icon" id="in" aria-label="Zoom in" title="Zoom in"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zoom-in" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="11" x2="11" y1="8" y2="14"></line><line x1="8" x2="14" y1="11" y2="11"></line></svg></button>
+      <button class="icon" id="fit" aria-label="Fit to width" title="Fit to width"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-maximize" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg></button>
+      <button class="icon" id="reset" aria-label="Reset diagram" title="Reset diagram"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-ccw" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg></button>
+    </div>
   </div>
-  <div class="tools">
-   <button class="tool" id="reset" type="button" title="Clear selection and show all connections (Escape)"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 9M3 4v6h6"/></svg>Reset</button>
-   <button class="tool" id="save-svg" type="button" title="Export the complete diagram as an editable SVG"><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg>Save SVG</button>
-  </div>
- </div>
- <div class="legend" aria-label="Connection legend">
-  <span class="legend-item"><i class="swatch flow-color"></i>Exercise lifecycle</span>
-  <span class="legend-item"><i class="swatch access-color"></i>API / data access</span>
-  <span class="legend-item"><i class="swatch ai-color"></i>AI assistance*</span>
-  <span class="legend-item"><i class="swatch ref-color"></i>Reference input</span>
-  <span class="hint">Select a component to trace its connections</span>
- </div>
- <div class="canvas"><svg id="architecture" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1164" role="group" aria-labelledby="diagram-title diagram-desc">
-<title id="diagram-title">AI-assisted TTX Platform — system architecture</title>
-<desc id="diagram-desc">Twelve components and all seventeen relationships from the supplied Mermaid diagram. Web workspaces and the approved AI service are outside the application host. Preparation, design, package approval, the exercise engine and after-action review form the main lifecycle. The API, SQLite, protected file store, reference library and AI coordinator remain inside the host. Solid lines represent API, workflow or reference connections; dashed purple arrows represent requests to the AI coordinator.</desc>
-<style>
-text { font-family: 'Segoe UI', Arial, sans-serif; }
-.host { fill: #fafcfe; stroke: #bdccdc; stroke-width: 1.5; }
-.host-rule { stroke: #e3eaf1; stroke-width: 1; }
-.overline { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; fill: #607487; }
-.host-title { font-size: 15px; font-weight: 700; fill: #314b64; letter-spacing: .8px; }
-.host-tech { font-size: 13px; fill: #42627c; font-weight: 600; }
-.node { cursor: pointer; outline: none; }
-.card { fill: #ffffff; stroke: #d3dde7; stroke-width: 1.5; }
-.node-title { fill: #19324a; font-size: 18px; font-weight: 650; }
-.node-body { fill: #536a7e; font-size: 14px; }
-.node-sub { fill: #607487; font-size: 10.5px; font-weight: 650; letter-spacing: .85px; }
-.node-number { font-size: 11px; font-weight: 750; letter-spacing: 1px; fill: #146b63; }
-.node.flow .card { stroke: #bfd6d1; }
-.node.gate .card { stroke: #c9a064; stroke-width: 1.8; fill: #fffdf8; }
-.node.gate .node-number { fill: #956426; }
-.node.ai .card { fill: #faf8fe; stroke: #bfb0d7; }
-.node.reference .card { fill: #fffdf8; stroke: #d4c5a9; }
-.node.external .card { fill: #f3f7fc; stroke: #b9cbe0; }
-.node.model .card { fill: #faf8fe; stroke: #bfb0d7; }
-.icon { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-.node-icon { color: #4c6e99; }
-.node.flow .node-icon { color: #146b63; }
-.node.gate .node-icon, .node.reference .node-icon { color: #a57631; }
-.node.ai .node-icon, .node.model .node-icon { color: #8060ac; }
-.icon-bg { fill: #edf3f9; }
-.node.flow .icon-bg { fill: #eaf4f1; }
-.node.gate .icon-bg, .node.reference .icon-bg { fill: #f8f0e1; }
-.node.ai .icon-bg, .node.model .icon-bg { fill: #efe9f8; }
-.tag-bg { fill: #eaf4f1; }
-.tag-text { font-size: 11px; font-weight: 600; fill: #246d64; }
-.node.gate .tag-bg { fill: #f6ecd9; }
-.node.gate .tag-text { fill: #916325; }
-.edge-halo { fill: none; stroke: #fafcfe; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.edge-path { fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.edge.flow .edge-path { stroke: #146b63; stroke-width: 2.4; }
-.edge.access .edge-path { stroke: #4c6e99; }
-.edge.ai .edge-path { stroke: #8060ac; }
-.edge.reference .edge-path { stroke: #a57631; }
-.edge.dashed .edge-path { stroke-dasharray: 5 6; }
-.edge-label { fill: #506780; font-size: 12px; font-weight: 500; }
-.edge.ai .edge-label { fill: #775c9e; }
-.node.dim { opacity: .25; }
-.edge.dim { opacity: .07; }
-.node.selected .card, .node:focus-visible .card { stroke: #1b5676; stroke-width: 3; }
-.node.selected .focus-ring { opacity: 1; }
-.focus-ring { fill: none; stroke: #1b5676; stroke-width: 1; opacity: 0; }
-.node:hover .card { stroke-width: 2.4; }
-</style><defs><marker id="arrow-flow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M1 1L6 3.5 1 6" fill="none" stroke="#146b63" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></marker>
-<marker id="arrow-access" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M1 1L6 3.5 1 6" fill="none" stroke="#4c6e99" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></marker>
-<marker id="arrow-ai" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M1 1L6 3.5 1 6" fill="none" stroke="#8060ac" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></marker>
-<marker id="arrow-reference" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M1 1L6 3.5 1 6" fill="none" stroke="#a57631" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect x="0" y="0" width="1440" height="1164" fill="#ffffff"/>
-<rect class="host" x="32" y="180" width="1376" height="792" rx="18"/>
-<text class="host-title" x="64" y="212">APPROVED APPLICATION HOST</text>
-<rect x="1200" y="195" width="176" height="29" rx="14.5" fill="#eaf1f8"/>
-<text class="host-tech" x="1288" y="215" text-anchor="middle">Node.js / TypeScript</text>
-<path class="host-rule" d="M64 236H1376"/>
-<g id="connections"><g id="e11" class="edge reference" data-a="LIBRARY" data-b="DESIGN" data-group="reference"><title>Curated reference library → Exercise design</title>
-<path class="edge-halo" d="M 448 814 L 448 664"/>
-<path class="edge-path" d="M 448 814 L 448 664" marker-end="url(#arrow-reference)"/>
-</g><g id="e12" class="edge reference" data-a="LIBRARY" data-b="AI" data-group="reference"><title>Curated reference library → AI coordinator</title>
-<path class="edge-halo" d="M 572 874 L 664 874"/>
-<path class="edge-path" d="M 572 874 L 664 874" marker-end="url(#arrow-reference)"/>
-</g><g id="e01" class="edge access" data-a="UI" data-b="API" data-group="access"><title>Web workspaces ↔ Authenticated API: REST commands and role-filtered event stream</title>
-<path class="edge-halo" d="M 720 124 L 720 258"/>
-<path class="edge-path" d="M 720 124 L 720 258" marker-end="url(#arrow-access)" marker-start="url(#arrow-access)"/>
-<text class="edge-label" x="738" y="157">REST commands + role-filtered event stream</text>
-</g><g id="e02" class="edge access" data-a="API" data-b="PREP" data-group="access"><title>Authenticated API → Preparation</title>
-<path class="edge-halo" d="M 576 370 L 576 422 L 176 422 L 176 490"/>
-<path class="edge-path" d="M 576 370 L 576 422 L 176 422 L 176 490" marker-end="url(#arrow-access)"/>
-</g><g id="e07" class="edge access" data-a="API" data-b="RUN" data-group="access"><title>Authenticated API ↔ Exercise engine</title>
-<path class="edge-halo" d="M 802 370 L 802 432 L 992 432 L 992 490"/>
-<path class="edge-path" d="M 802 370 L 802 432 L 992 432 L 992 490" marker-end="url(#arrow-access)" marker-start="url(#arrow-access)"/>
-</g><g id="e08" class="edge access" data-a="API" data-b="REPORT" data-group="access"><title>Authenticated API ↔ After-action review</title>
-<path class="edge-halo" d="M 914 370 L 914 402 L 1264 402 L 1264 490"/>
-<path class="edge-path" d="M 914 370 L 914 402 L 1264 402 L 1264 490" marker-end="url(#arrow-access)" marker-start="url(#arrow-access)"/>
-</g><g id="e09" class="edge access" data-a="API" data-b="STORE" data-group="access"><title>Authenticated API ↔ SQLite</title>
-<path class="edge-halo" d="M 476 314 L 392 314"/>
-<path class="edge-path" d="M 476 314 L 392 314" marker-end="url(#arrow-access)" marker-start="url(#arrow-access)"/>
-</g><g id="e10" class="edge access" data-a="API" data-b="FILES" data-group="access"><title>Authenticated API ↔ Protected file store</title>
-<path class="edge-halo" d="M 964 314 L 1048 314"/>
-<path class="edge-path" d="M 964 314 L 1048 314" marker-end="url(#arrow-access)" marker-start="url(#arrow-access)"/>
-</g><g id="e13" class="edge ai dashed" data-a="PREP" data-b="AI" data-group="ai"><title>Preparation → AI coordinator</title>
-<path class="edge-halo" d="M 176 664 L 176 744 L 760 744 L 760 814"/>
-<path class="edge-path" d="M 176 664 L 176 744 L 760 744 L 760 814" marker-end="url(#arrow-ai)"/>
-</g><g id="e14" class="edge ai dashed" data-a="DESIGN" data-b="AI" data-group="ai"><title>Exercise design → AI coordinator</title>
-<path class="edge-halo" d="M 490 664 L 490 710 L 900 710 L 900 814"/>
-<path class="edge-path" d="M 490 664 L 490 710 L 900 710 L 900 814" marker-end="url(#arrow-ai)"/>
-</g><g id="e15" class="edge ai dashed" data-a="RUN" data-b="AI" data-group="ai"><title>Exercise engine → AI coordinator</title>
-<path class="edge-halo" d="M 992 664 L 992 752 L 1056 752 L 1056 814"/>
-<path class="edge-path" d="M 992 664 L 992 752 L 1056 752 L 1056 814" marker-end="url(#arrow-ai)"/>
-</g><g id="e16" class="edge ai dashed" data-a="REPORT" data-b="AI" data-group="ai"><title>After-action review → AI coordinator</title>
-<path class="edge-halo" d="M 1264 664 L 1264 784 L 1216 784 L 1216 814"/>
-<path class="edge-path" d="M 1264 664 L 1264 784 L 1216 784 L 1216 814" marker-end="url(#arrow-ai)"/>
-</g><g id="e17" class="edge ai" data-a="AI" data-b="MODEL" data-group="ai"><title>AI coordinator ↔ Approved AI service: Permitted context only</title>
-<path class="edge-halo" d="M 1020 934 L 1020 1036"/>
-<path class="edge-path" d="M 1020 934 L 1020 1036" marker-end="url(#arrow-ai)" marker-start="url(#arrow-ai)"/>
-<text class="edge-label" x="1038" y="1000">Permitted context only</text>
-</g><g id="e03" class="edge flow" data-a="PREP" data-b="DESIGN" data-group="flow"><title>Preparation → Exercise design: User-approved profile</title>
-<path class="edge-halo" d="M 288 578 L 336 578"/>
-<path class="edge-path" d="M 288 578 L 336 578" marker-end="url(#arrow-flow)"/>
-</g><g id="e04" class="edge flow" data-a="DESIGN" data-b="PACKAGE" data-group="flow"><title>Exercise design → Package approval</title>
-<path class="edge-halo" d="M 560 578 L 608 578"/>
-<path class="edge-path" d="M 560 578 L 608 578" marker-end="url(#arrow-flow)"/>
-</g><g id="e05" class="edge flow" data-a="PACKAGE" data-b="RUN" data-group="flow"><title>Package approval → Exercise engine: Approved definition</title>
-<path class="edge-halo" d="M 832 578 L 880 578"/>
-<path class="edge-path" d="M 832 578 L 880 578" marker-end="url(#arrow-flow)"/>
-</g><g id="e06" class="edge flow" data-a="RUN" data-b="REPORT" data-group="flow"><title>Exercise engine → After-action review</title>
-<path class="edge-halo" d="M 1104 578 L 1152 578"/>
-<path class="edge-path" d="M 1104 578 L 1152 578" marker-end="url(#arrow-flow)"/>
-</g></g>
-<g id="components"><g id="node-UI" class="node external" data-node="UI" tabindex="0" role="button" aria-label="Web workspaces: Planner / facilitator / participants" aria-pressed="false">
-<title>Web workspaces</title>
-<rect class="focus-ring" x="481" y="27" width="478" height="102" rx="17"/>
-<rect class="card" x="486" y="32" width="468" height="92" rx="12"/>
-<rect class="icon-bg" x="504" y="51" width="38" height="38" rx="10"/>
-<svg x="511" y="58" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></g></svg>
-<text class="node-title" x="556" y="75">Web workspaces</text>
-<text class="node-body" x="556" y="99">Planner / facilitator / participants</text>
-</g><g id="node-API" class="node access" data-node="API" tabindex="0" role="button" aria-label="Authenticated API: Exercise membership and role checks" aria-pressed="false">
-<title>Authenticated API</title>
-<rect class="focus-ring" x="471" y="253" width="498" height="122" rx="17"/>
-<rect class="card" x="476" y="258" width="488" height="112" rx="12"/>
-<rect class="icon-bg" x="494" y="277" width="38" height="38" rx="10"/>
-<svg x="501" y="284" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><path d="M12 2 21 6v6c0 5-9 10-9 10S3 17 3 12V6z"/><path d="m8 12 3 3 5-6"/></g></svg>
-<text class="node-title" x="546" y="301">Authenticated API</text>
-<text class="node-body" x="546" y="325">Exercise membership and role checks</text>
-</g><g id="node-STORE" class="node access" data-node="STORE" tabindex="0" role="button" aria-label="SQLite: Versioned records, jobs, inboxes and audit events" aria-pressed="false">
-<title>SQLite</title>
-<rect class="focus-ring" x="59" y="253" width="338" height="122" rx="17"/>
-<rect class="card" x="64" y="258" width="328" height="112" rx="12"/>
-<rect class="icon-bg" x="82" y="277" width="38" height="38" rx="10"/>
-<svg x="89" y="284" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><ellipse cx="12" cy="5" rx="8.5" ry="3"/><path d="M3.5 5v14c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3V5M3.5 12c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3"/></g></svg>
-<text class="node-title" x="134" y="301">SQLite</text>
-<text class="node-body" x="134" y="325">Versioned records, jobs, inboxes</text>
-<text class="node-body" x="134" y="344">and audit events</text>
-</g><g id="node-FILES" class="node access" data-node="FILES" tabindex="0" role="button" aria-label="Protected file store: Sources, synthetic artefacts and exports" aria-pressed="false">
-<title>Protected file store</title>
-<rect class="focus-ring" x="1043" y="253" width="338" height="122" rx="17"/>
-<rect class="card" x="1048" y="258" width="328" height="112" rx="12"/>
-<rect class="icon-bg" x="1066" y="277" width="38" height="38" rx="10"/>
-<svg x="1073" y="284" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><path d="M3 7V4h7l3 3h8v13H3z"/><path d="M3 10h18"/></g></svg>
-<text class="node-title" x="1118" y="301">Protected file store</text>
-<text class="node-body" x="1118" y="325">Sources, synthetic artefacts</text>
-<text class="node-body" x="1118" y="344">and exports</text>
-</g><g id="node-PREP" class="node flow" data-node="PREP" tabindex="0" role="button" aria-label="Preparation: Safe intake, extraction and profile review" aria-pressed="false">
-<title>Preparation</title>
-<rect class="focus-ring" x="59" y="485" width="234" height="184" rx="17"/>
-<rect class="card" x="64" y="490" width="224" height="174" rx="12"/>
-<rect class="icon-bg" x="82" y="507" width="31" height="25" rx="7"/>
-<text class="node-number" x="97.5" y="524" text-anchor="middle">01</text>
-<svg x="244" y="508" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><path d="M4 4h16v16H4zM8 14h8M12 6v7m-3-3 3 3 3-3"/></g></svg>
-<text class="node-title" x="82" y="558">Preparation</text>
-<text class="node-body" x="82" y="584">Safe intake, extraction</text>
-<text class="node-body" x="82" y="604">and profile review</text>
-<rect class="tag-bg" x="82" y="623" width="188" height="25" rx="5"/>
-<text class="tag-text" x="92" y="640">User-approved profile</text>
-</g><g id="node-DESIGN" class="node flow" data-node="DESIGN" tabindex="0" role="button" aria-label="Exercise design: Threat and impact mapping, scenario and MSEL" aria-pressed="false">
-<title>Exercise design</title>
-<rect class="focus-ring" x="331" y="485" width="234" height="184" rx="17"/>
-<rect class="card" x="336" y="490" width="224" height="174" rx="12"/>
-<rect class="icon-bg" x="354" y="507" width="31" height="25" rx="7"/>
-<text class="node-number" x="369.5" y="524" text-anchor="middle">02</text>
-<svg x="516" y="508" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></g></svg>
-<text class="node-title" x="354" y="558">Exercise design</text>
-<text class="node-body" x="354" y="584">Threat and impact mapping;</text>
-<text class="node-body" x="354" y="604">scenario and MSEL</text>
-</g><g id="node-PACKAGE" class="node gate" data-node="PACKAGE" tabindex="0" role="button" aria-label="Package approval: Freeze reviewed content and branches" aria-pressed="false">
-<title>Package approval</title>
-<rect class="focus-ring" x="603" y="485" width="234" height="184" rx="17"/>
-<rect class="card" x="608" y="490" width="224" height="174" rx="12"/>
-<rect class="icon-bg" x="626" y="507" width="31" height="25" rx="7"/>
-<text class="node-number" x="641.5" y="524" text-anchor="middle">03</text>
-<svg x="788" y="508" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-7 5 2 2 4-4"/></g></svg>
-<text class="node-title" x="626" y="558">Package approval</text>
-<text class="node-body" x="626" y="584">Freeze reviewed content</text>
-<text class="node-body" x="626" y="604">and branches</text>
-<rect class="tag-bg" x="626" y="623" width="188" height="25" rx="5"/>
-<text class="tag-text" x="636" y="640">Approved definition</text>
-</g><g id="node-RUN" class="node flow" data-node="RUN" tabindex="0" role="button" aria-label="Exercise engine: State, branch eligibility and release approval" aria-pressed="false">
-<title>Exercise engine</title>
-<rect class="focus-ring" x="875" y="485" width="234" height="184" rx="17"/>
-<rect class="card" x="880" y="490" width="224" height="174" rx="12"/>
-<rect class="icon-bg" x="898" y="507" width="31" height="25" rx="7"/>
-<text class="node-number" x="913.5" y="524" text-anchor="middle">04</text>
-<svg x="1060" y="508" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="16" y="2" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M8 12h4V5h4m-4 7v7h4"/></g></svg>
-<text class="node-title" x="898" y="558">Exercise engine</text>
-<text class="node-body" x="898" y="584">State, branch eligibility</text>
-<text class="node-body" x="898" y="604">and release approval</text>
-<rect class="tag-bg" x="898" y="623" width="188" height="25" rx="5"/>
-<text class="tag-text" x="908" y="640">Release approval</text>
-</g><g id="node-REPORT" class="node flow" data-node="REPORT" tabindex="0" role="button" aria-label="After-action review: Observed evidence, findings and actions" aria-pressed="false">
-<title>After-action review</title>
-<rect class="focus-ring" x="1147" y="485" width="234" height="184" rx="17"/>
-<rect class="card" x="1152" y="490" width="224" height="174" rx="12"/>
-<rect class="icon-bg" x="1170" y="507" width="31" height="25" rx="7"/>
-<text class="node-number" x="1185.5" y="524" text-anchor="middle">05</text>
-<svg x="1332" y="508" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><path d="M5 2h10l4 4v16H5zM15 2v5h4M8 11h8M8 15h8M8 19h5"/></g></svg>
-<text class="node-title" x="1170" y="558">After-action review</text>
-<text class="node-body" x="1170" y="584">Observed evidence,</text>
-<text class="node-body" x="1170" y="604">findings and actions</text>
-</g><g id="node-LIBRARY" class="node reference" data-node="LIBRARY" tabindex="0" role="button" aria-label="Curated reference library: Guidance, incident patterns and templates" aria-pressed="false">
-<title>Curated reference library</title>
-<rect class="focus-ring" x="59" y="809" width="518" height="130" rx="17"/>
-<rect class="card" x="64" y="814" width="508" height="120" rx="12"/>
-<rect class="icon-bg" x="82" y="833" width="38" height="38" rx="10"/>
-<svg x="89" y="840" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><path d="M3 3h5v18H3zM10 3h4v18h-4zM16 4l4-1 3 17-4 1zM3 7h5m2 0h4"/></g></svg>
-<text class="node-title" x="134" y="857">Curated reference library</text>
-<text class="node-body" x="134" y="881">Guidance, incident patterns and templates</text>
-<text class="node-sub" x="134" y="911">INPUT TO EXERCISE DESIGN + AI</text>
-</g><g id="node-AI" class="node ai" data-node="AI" tabindex="0" role="button" aria-label="AI coordinator: Scoped context, structured output and validation" aria-pressed="false">
-<title>AI coordinator</title>
-<rect class="focus-ring" x="659" y="809" width="722" height="130" rx="17"/>
-<rect class="card" x="664" y="814" width="712" height="120" rx="12"/>
-<rect class="icon-bg" x="682" y="833" width="38" height="38" rx="10"/>
-<svg x="689" y="840" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5zM20 2v4m-2-2h4"/></g></svg>
-<text class="node-title" x="734" y="857">AI coordinator</text>
-<text class="node-body" x="734" y="881">Scoped context, structured output and validation</text>
-<text class="node-sub" x="734" y="911">ASSISTS PREPARATION, DESIGN, ENGINE + REVIEW</text>
-</g><g id="node-MODEL" class="node model" data-node="MODEL" tabindex="0" role="button" aria-label="Approved AI service: Internal endpoint, or explicitly approved provider" aria-pressed="false">
-<title>Approved AI service</title>
-<rect class="focus-ring" x="787" y="1031" width="466" height="106" rx="17"/>
-<rect class="card" x="792" y="1036" width="456" height="96" rx="12"/>
-<rect class="icon-bg" x="810" y="1055" width="38" height="38" rx="10"/>
-<svg x="817" y="1062" width="24" height="24" viewBox="0 0 24 24" class="node-icon" aria-hidden="true"><g class="icon"><path d="M6 19a5 5 0 0 1-1-10 7 7 0 0 1 13-2 6 6 0 0 1 0 12H6z"/><path d="m9 13 2 2 4-4"/></g></svg>
-<text class="node-title" x="862" y="1079">Approved AI service</text>
-<text class="node-body" x="862" y="1103">Internal endpoint, or explicitly approved provider</text>
-</g></g>
-</svg></div>
- <div class="caption"><span><strong>Approval hand-offs:</strong> user-approved profile → approved definition → release approval.<br/>*Dashed arrows: module-to-coordinator requests. The approved AI service uses a solid, two-way connection.</span><span id="status" role="status" aria-live="polite">12 components · 17 connections</span></div>
-</section>
-<section class="inspector" aria-label="Component details">
- <div><div class="label" id="detail-label">READING THE DIAGRAM</div><h2 id="detail-title">A single application host</h2><p id="detail-body">The bounded area contains your Node.js / TypeScript application and its supporting components. Web workspaces and the AI service remain outside that boundary.</p></div>
- <div id="detail-connections" class="note"><div><h3>The exercise lifecycle is the main path</h3><p>Read the five numbered stages from left to right. The approval labels identify the two named hand-offs in the original diagram and the engine’s release-approval responsibility.</p></div><div><h3>Supporting relationships stay explicit</h3><p>All 17 original connections are shown. Select a component or a view to focus the diagram. Crossing lines are not shared buses; arrowheads identify the endpoints.</p></div></div>
-</section>
-<details class="source"><summary>Original Mermaid source</summary><div class="source-body"><button class="tool" id="copy-source" type="button">Copy Mermaid</button><pre id="mermaid-source">flowchart TB
-    UI[&quot;Web workspaces&lt;br/&gt;Planner / facilitator / participants&quot;]
-
-    subgraph APP[&quot;Approved application host - Node.js / TypeScript&quot;]
-        API[&quot;Authenticated API&lt;br/&gt;Exercise membership and role checks&quot;]
-        PREP[&quot;Preparation&lt;br/&gt;Safe intake, extraction and profile review&quot;]
-        DESIGN[&quot;Exercise design&lt;br/&gt;Threat and impact mapping, scenario and MSEL&quot;]
-        PACKAGE[&quot;Package approval&lt;br/&gt;Freeze reviewed content and branches&quot;]
-        RUN[&quot;Exercise engine&lt;br/&gt;State, branch eligibility and release approval&quot;]
-        REPORT[&quot;After-action review&lt;br/&gt;Observed evidence, findings and actions&quot;]
-        AI[&quot;AI coordinator&lt;br/&gt;Scoped context, structured output and validation&quot;]
-        STORE[(&quot;SQLite&lt;br/&gt;Versioned records, jobs, inboxes and audit events&quot;)]
-        FILES[&quot;Protected file store&lt;br/&gt;Sources, synthetic artefacts and exports&quot;]
-        LIBRARY[&quot;Curated reference library&lt;br/&gt;Guidance, incident patterns and templates&quot;]
-
-        API --&gt; PREP
-        PREP --&gt;|&quot;User-approved profile&quot;| DESIGN
-        DESIGN --&gt; PACKAGE
-        PACKAGE --&gt;|&quot;Approved definition&quot;| RUN
-        RUN --&gt; REPORT
-        API &lt;--&gt; RUN
-        API &lt;--&gt; REPORT
-        API &lt;--&gt; STORE
-        API &lt;--&gt; FILES
-        LIBRARY --&gt; DESIGN
-        LIBRARY --&gt; AI
-        PREP -.-&gt; AI
-        DESIGN -.-&gt; AI
-        RUN -.-&gt; AI
-        REPORT -.-&gt; AI
-    end
-
-    UI &lt;--&gt;|&quot;REST commands and role-filtered event stream&quot;| API
-    AI &lt;--&gt;|&quot;Permitted context only&quot;| MODEL[&quot;Approved AI service&lt;br/&gt;Internal endpoint, or explicitly approved provider&quot;]</pre></div></details>
-<footer><span>Self-contained HTML + inline SVG · No external libraries, fonts or network requests.</span><span>MSEL: Master Scenario Events List · TTX: tabletop exercise</span></footer>
+  <figure>
+    <div class="viewport" tabindex="0" aria-label="System architecture diagram">
+      <!-- The unmodified SVG is also the report figure. Sizes match the 6.2 inch column. -->
+      <svg id="architecture" xmlns="http://www.w3.org/2000/svg" width="157.48mm" height="82.218mm" viewBox="0 0 1200 626.5" role="group" aria-labelledby="diagram-title diagram-desc" font-family="Arial, sans-serif" font-size="22" fill="#192f40">
+        <title id="diagram-title">TTX Platform: technical exercise architecture</title>
+        <desc id="diagram-desc">Separate facilitator and participant sessions use one local application. The server checks each release and stores exercise records in SQLite. Dashed paths are optional alternatives: a Windows worker contacts hosted ChatGPT, or a native app requests a final-response report draft from local Qwen. Neither can send an exercise update.</desc>
+        <rect width="100%" height="100%" fill="white"/>
+        <g font-size="25" font-weight="bold" fill="#294d63">
+          <text id="browser-heading" x="8" y="36">React web app</text>
+          <text id="app-heading" x="356" y="36">Local application</text>
+          <text id="ai-heading" x="846" y="36">Optional AI (one mode)</text>
+        </g>
+        <g id="links" fill="#20465e" stroke="#20465e" stroke-width="3">
+          <g data-link="facilitator server">
+            <path d="M299 174H347"/><path stroke="none" d="M291 174l13-7v14z M355 174l-13-7v14z"/>
+          </g>
+          <g data-link="team server">
+            <path d="M299 392H347"/><path stroke="none" d="M291 392l13-7v14z M355 392l-13-7v14z"/>
+          </g>
+          <g data-link="server store">
+            <path d="M568 435V469"/><path stroke="none" d="M568 426l7 13h-14z M568 477l7-13h-14z"/>
+          </g>
+          <g data-link="server worker">
+            <path fill="none" stroke-dasharray="9 6" d="M790 133H837"/><path stroke="none" d="M781 133l13-7v14z M845 133l-13-7v14z"/>
+          </g>
+          <g data-link="worker hosted">
+            <path stroke-dasharray="9 6" d="M867 209V257"/><path stroke="none" d="M867 201l7 13h-14z M867 265l7-13h-14z"/>
+            <text x="889" y="240" font-size="21" font-weight="bold" fill="#963e22" stroke="none">Task data leaves this PC</text>
+          </g>
+          <g data-link="server local">
+            <path fill="none" stroke-dasharray="9 6" d="M790 365H813V525H837"/><path stroke="none" d="M781 365l13-7v14z M845 525l-13-7v14z"/>
+          </g>
+        </g>
+        <g id="facilitator" transform="translate(8 65)">
+          <rect width="282" height="260" rx="6" fill="#ffffff" stroke="#5e8eac" stroke-width="2"/>
+          <text x="18" y="40" font-size="26" font-weight="bold">Facilitator</text>
+          <text x="18" y="83">Checks the package,</text>
+          <text x="18" y="112">selects recipients and</text>
+          <text x="18" y="141">releases each update.</text>
+          <text x="18" y="194">Reviews decisions and</text>
+          <text x="18" y="223">the after-action report.</text>
+        </g>
+        <g id="team" transform="translate(8 358)">
+          <rect width="282" height="260" rx="6" fill="#ffffff" stroke="#5e8eac" stroke-width="2"/>
+          <text x="18" y="40" font-size="26" font-weight="bold">Participants</text>
+          <text x="18" y="83">Each role sees only</text>
+          <text x="18" y="112">the updates released</text>
+          <text x="18" y="141">to that role.</text>
+          <text x="18" y="194">The team shares one</text>
+          <text x="18" y="223">reply per decision.</text>
+        </g>
+        <g id="server" transform="translate(356 65)">
+          <rect width="424" height="360" rx="6" fill="#e4eff6" stroke="#5e8eac" stroke-width="2"/>
+          <text x="22" y="40" font-size="26" font-weight="bold">Exercise server</text>
+          <text x="22" y="72" font-size="21" fill="#36566b">Node.js, Fastify and TypeScript</text>
+          <path d="M22 95H402" stroke="#97b5c7" stroke-width="1.5"/>
+          <text x="22" y="133">Checks identity, role and run state.</text>
+          <text x="22" y="179">Validates inputs and AI proposals.</text>
+          <text x="22" y="225">Rechecks the approved version</text>
+          <text x="22" y="254">and recipients before release.</text>
+          <text x="22" y="300">Saves a fixed exercise record</text>
+          <text x="22" y="329">for the facilitator to review.</text>
+        </g>
+        <g id="store" transform="translate(356 478)">
+          <rect width="424" height="140" rx="6" fill="#e4eff6" stroke="#5e8eac" stroke-width="2"/>
+          <text x="22" y="39" font-size="26" font-weight="bold">SQLite database</text>
+          <text x="22" y="80">Source passages, versions, releases,</text>
+          <text x="22" y="109">replies, decisions and reports.</text>
+        </g>
+        <g id="worker" transform="translate(846 65)">
+          <rect width="346" height="135" rx="6" fill="#ffffff" stroke="#536f82" stroke-width="2" stroke-dasharray="9 5"/>
+          <text x="18" y="39" font-size="25" font-weight="bold">Windows host worker</text>
+          <text x="18" y="78">Connects the Docker app to</text>
+          <text x="18" y="107">the operator's subscription.</text>
+        </g>
+        <g id="hosted" transform="translate(846 266)">
+          <rect width="346" height="129" rx="6" fill="#fff5ed" stroke="#a96341" stroke-width="2" stroke-dasharray="9 5"/>
+          <text x="18" y="38" font-size="25" font-weight="bold">Hosted ChatGPT</text>
+          <text x="18" y="76">Suggests content, analysis</text>
+          <text x="18" y="105">and report drafts.</text>
+        </g>
+        <g id="local" transform="translate(846 433)">
+          <rect width="346" height="185" rx="6" fill="#e8f5ef" stroke="#3d7666" stroke-width="2" stroke-dasharray="9 5"/>
+          <text x="18" y="39" font-size="25" font-weight="bold">Local Qwen via llama.cpp</text>
+          <text x="18" y="70" font-size="21" font-weight="bold" fill="#185d4a">Native app only, on this PC</text>
+          <text x="18" y="107">Drafts a report from the</text>
+          <text x="18" y="136">objectives, five final replies</text>
+          <text x="18" y="165">and the facilitator's reviews.</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="key">
+      <span>Exercise data</span><span>Optional AI request and result</span>
+      <output id="status" role="status"></output>
+    </figcaption>
+  </figure>
+  <section class="note" aria-live="polite" aria-atomic="true">
+    <h2 id="label">Facilitator control</h2>
+    <p id="detail">The server checks each release. AI may suggest content, but only the facilitator can send an update. A prepared exercise can run with AI off.</p>
+  </section>
+  <details>
+    <summary>Mermaid source</summary>
+    <div class="source"><pre id="mermaid"></pre><button id="copy"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>Copy source</button></div>
+  </details>
+  <footer>
+    <span>25 December 2026</span>
+    <a href="docs/architecture.md">Implementation notes</a>
+    <a href="https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=24-632">Figure 3 in Figma</a>
+    <a href="docs/diagrams/current-storyboard.md">Screen storyboard</a>
+  </footer>
 </main>
-<div id="toast" role="status" aria-live="polite"></div>
-<script id="architecture-data" type="application/json">{"nodes": [{"id": "UI", "title": "Web workspaces", "body": "Planner / facilitator / participants", "x": 486, "y": 32, "w": 468, "h": 92, "kind": "external", "icon": "screen", "lines": ["Planner / facilitator / participants"]}, {"id": "API", "title": "Authenticated API", "body": "Exercise membership and role checks", "x": 476, "y": 258, "w": 488, "h": 112, "kind": "access", "icon": "shield", "lines": ["Exercise membership and role checks"]}, {"id": "STORE", "title": "SQLite", "body": "Versioned records, jobs, inboxes and audit events", "x": 64, "y": 258, "w": 328, "h": 112, "kind": "access", "icon": "database", "lines": ["Versioned records, jobs, inboxes", "and audit events"]}, {"id": "FILES", "title": "Protected file store", "body": "Sources, synthetic artefacts and exports", "x": 1048, "y": 258, "w": 328, "h": 112, "kind": "access", "icon": "folder", "lines": ["Sources, synthetic artefacts", "and exports"]}, {"id": "PREP", "title": "Preparation", "body": "Safe intake, extraction and profile review", "x": 64, "y": 490, "w": 224, "h": 174, "kind": "flow", "number": "01", "lines": ["Safe intake, extraction", "and profile review"], "tag": "User-approved profile", "icon": "intake"}, {"id": "DESIGN", "title": "Exercise design", "body": "Threat and impact mapping, scenario and MSEL", "x": 336, "y": 490, "w": 224, "h": 174, "kind": "flow", "number": "02", "lines": ["Threat and impact mapping;", "scenario and MSEL"], "icon": "design"}, {"id": "PACKAGE", "title": "Package approval", "body": "Freeze reviewed content and branches", "x": 608, "y": 490, "w": 224, "h": 174, "kind": "gate", "number": "03", "lines": ["Freeze reviewed content", "and branches"], "tag": "Approved definition", "icon": "check"}, {"id": "RUN", "title": "Exercise engine", "body": "State, branch eligibility and release approval", "x": 880, "y": 490, "w": 224, "h": 174, "kind": "flow", "number": "04", "lines": ["State, branch eligibility", "and release approval"], "tag": "Release approval", "icon": "route"}, {"id": "REPORT", "title": "After-action review", "body": "Observed evidence, findings and actions", "x": 1152, "y": 490, "w": 224, "h": 174, "kind": "flow", "number": "05", "lines": ["Observed evidence,", "findings and actions"], "icon": "report"}, {"id": "LIBRARY", "title": "Curated reference library", "body": "Guidance, incident patterns and templates", "x": 64, "y": 814, "w": 508, "h": 120, "kind": "reference", "icon": "library", "lines": ["Guidance, incident patterns and templates"], "sub": "INPUT TO EXERCISE DESIGN + AI"}, {"id": "AI", "title": "AI coordinator", "body": "Scoped context, structured output and validation", "x": 664, "y": 814, "w": 712, "h": 120, "kind": "ai", "icon": "spark", "lines": ["Scoped context, structured output and validation"], "sub": "ASSISTS PREPARATION, DESIGN, ENGINE + REVIEW"}, {"id": "MODEL", "title": "Approved AI service", "body": "Internal endpoint, or explicitly approved provider", "x": 792, "y": 1036, "w": 456, "h": 96, "kind": "model", "icon": "cloud", "lines": ["Internal endpoint, or explicitly approved provider"]}], "edges": [{"id": "e01", "a": "UI", "b": "API", "group": "access", "bi": true, "label": "REST commands and role-filtered event stream", "d": "M 720 124 L 720 258"}, {"id": "e02", "a": "API", "b": "PREP", "group": "access", "bi": false, "label": "", "d": "M 576 370 L 576 422 L 176 422 L 176 490"}, {"id": "e03", "a": "PREP", "b": "DESIGN", "group": "flow", "bi": false, "label": "User-approved profile", "d": "M 288 578 L 336 578"}, {"id": "e04", "a": "DESIGN", "b": "PACKAGE", "group": "flow", "bi": false, "label": "", "d": "M 560 578 L 608 578"}, {"id": "e05", "a": "PACKAGE", "b": "RUN", "group": "flow", "bi": false, "label": "Approved definition", "d": "M 832 578 L 880 578"}, {"id": "e06", "a": "RUN", "b": "REPORT", "group": "flow", "bi": false, "label": "", "d": "M 1104 578 L 1152 578"}, {"id": "e07", "a": "API", "b": "RUN", "group": "access", "bi": true, "label": "", "d": "M 802 370 L 802 432 L 992 432 L 992 490"}, {"id": "e08", "a": "API", "b": "REPORT", "group": "access", "bi": true, "label": "", "d": "M 914 370 L 914 402 L 1264 402 L 1264 490"}, {"id": "e09", "a": "API", "b": "STORE", "group": "access", "bi": true, "label": "", "d": "M 476 314 L 392 314"}, {"id": "e10", "a": "API", "b": "FILES", "group": "access", "bi": true, "label": "", "d": "M 964 314 L 1048 314"}, {"id": "e11", "a": "LIBRARY", "b": "DESIGN", "group": "reference", "bi": false, "label": "", "d": "M 448 814 L 448 664"}, {"id": "e12", "a": "LIBRARY", "b": "AI", "group": "reference", "bi": false, "label": "", "d": "M 572 874 L 664 874"}, {"id": "e13", "a": "PREP", "b": "AI", "group": "ai", "bi": false, "label": "", "d": "M 176 664 L 176 744 L 760 744 L 760 814", "dashed": true}, {"id": "e14", "a": "DESIGN", "b": "AI", "group": "ai", "bi": false, "label": "", "d": "M 490 664 L 490 710 L 900 710 L 900 814", "dashed": true}, {"id": "e15", "a": "RUN", "b": "AI", "group": "ai", "bi": false, "label": "", "d": "M 992 664 L 992 752 L 1056 752 L 1056 814", "dashed": true}, {"id": "e16", "a": "REPORT", "b": "AI", "group": "ai", "bi": false, "label": "", "d": "M 1264 664 L 1264 784 L 1216 784 L 1216 814", "dashed": true}, {"id": "e17", "a": "AI", "b": "MODEL", "group": "ai", "bi": true, "label": "Permitted context only", "d": "M 1020 934 L 1020 1036"}]}</script>
 <script>
-/* All geometry is in the inline SVG above. These data records preserve the
-   supplied graph, and drive connection highlighting and accessible details. */
-(() => {
- 'use strict';
- const {nodes, edges} = JSON.parse(document.getElementById('architecture-data').textContent);
- const index = Object.fromEntries(nodes.map(node => [node.id, node]));
- const svg = document.getElementById('architecture');
- const controls = [...document.querySelectorAll('[data-mode]')];
- const nodeElements = [...document.querySelectorAll('[data-node]')];
- const edgeElements = [...document.querySelectorAll('#connections > .edge')];
- const detailLabel = document.getElementById('detail-label');
- const detailTitle = document.getElementById('detail-title');
- const detailBody = document.getElementById('detail-body');
- const detailConnections = document.getElementById('detail-connections');
- const defaultDetails = {label:detailLabel.textContent,title:detailTitle.textContent,body:detailBody.textContent,html:detailConnections.innerHTML};
- let mode = 'all';
- let selected = null;
- let timer;
- const messages = {
-  flow: ['Exercise lifecycle', 'The user-facing entry point and the five-stage preparation-to-review path. All other connections are dimmed, not removed.'],
-  access: ['API and persistent data', 'The API’s six original connections: web workspaces, preparation, the exercise engine, after-action review, SQLite and the protected file store.'],
-  ai: ['Scoped AI assistance', 'Four modules call the AI coordinator. The curated reference library feeds exercise design and the coordinator; the coordinator exchanges permitted context with the approved AI service.']
- };
- function inMode(edge) {
-  if (mode === 'all') return true;
-  if (mode === 'flow') return edge.group === 'flow' || edge.id === 'e01' || edge.id === 'e02';
-  if (mode === 'ai') return edge.group === 'ai' || edge.group === 'reference';
-  return edge.group === 'access';
- }
- function relationChip(edge) {
-  const chip = document.createElement('div'); chip.className = 'connection';
-  const a = document.createElement('strong'); a.textContent = index[edge.a].title;
-  const arrow = document.createElement('span'); arrow.className = 'arrow'; arrow.textContent = edge.bi ? '↔' : '→';
-  const b = document.createElement('strong'); b.textContent = index[edge.b].title;
-  chip.append(a, arrow, b);
-  if (edge.label) { const label = document.createElement('span'); label.className = 'connection-label'; label.textContent = ' · ' + edge.label; chip.append(label); }
-  return chip;
- }
- function render() {
-  const active = edges.filter(edge => selected ? edge.a === selected || edge.b === selected : inMode(edge));
-  const activeEdges = new Set(active.map(edge => edge.id));
-  const activeNodes = new Set(active.flatMap(edge => [edge.a,edge.b]));
-  if (selected) activeNodes.add(selected);
-  for (const el of edgeElements) el.classList.toggle('dim', !activeEdges.has(el.id));
-  for (const el of nodeElements) {
-   const id = el.dataset.node;
-   el.classList.toggle('dim', !activeNodes.has(id));
-   el.classList.toggle('selected', id === selected);
-   el.setAttribute('aria-pressed', String(id === selected));
+  const byId = id => document.getElementById(id);
+  const graph = byId('architecture');
+  const viewport = graph.parentElement;
+  const original = graph.cloneNode(true);
+  const report = new XMLSerializer().serializeToString(original);
+  const modes = {
+    all: [byId('label').textContent, byId('detail').textContent],
+    manual: ['AI off', 'The team can run a prepared exercise, record decisions and write a report manually. Generating a new package requires the subscription path.'],
+    hosted: ['ChatGPT subscription', 'A Windows worker passes a requested task through the Docker bridge. Extracted sources, selected exercise text or report evidence may leave this computer. Review the destination before requesting a draft.'],
+    local: ['Local report draft', 'The native app sends objectives, five final responses and the five closing reviews to a local Qwen server. It does not send the full record or switch to ChatGPT if a draft fails.']
+  };
+  const nodes = {
+    facilitator: 'The facilitator checks the briefing, approves a specific version and audience, then sends it separately. Choosing one of two reviewed follow-ups does not release it.',
+    team: 'Separate sessions protect role messages. An assigned team member can revise the shared response, but cannot read the private assessment or future updates.',
+    server: 'The server validates the session and request. A release transaction rechecks state, the package, the exact approval and the current recipients before saving the delivery and receipt together.',
+    store: 'The app keeps cited passages rather than uploaded originals. A new record can include later debrief notes without changing earlier copies. One app owns the data directory.',
+    worker: 'The operator runs a worker outside Docker. It claims a task and returns its result through a bridge in the container. The operator’s sign-in stays on the host.',
+    hosted: 'Subscription tasks cover source suggestions, package content, optional story images, response analysis and report drafts. Results still need application checks and human review.',
+    local: 'A worker in the native app calls a separate llama.cpp process on loopback. Only the final-response report task is available. If it will not fit, the facilitator can continue manually.'
+  };
+  const edges = [...graph.querySelectorAll('[data-link]')];
+  const buttons = [...document.querySelectorAll('[data-mode]')];
+  const title = id => byId(id).querySelector('text').textContent;
+  const ids = Object.keys(nodes);
+  const links = edge => edge.dataset.link.split(' ');
+  const modeFor = id => id === 'worker' || id === 'hosted' ? 'hosted' : id === 'local' ? 'local' : null;
+  let mode = 'all';
+  let chosen;
+  let zoom = 1;
+
+  function highlight(nextMode, id) {
+    const path = modeFor(id);
+    mode = nextMode === 'all' ? nextMode : path || nextMode;
+    chosen = id;
+    const active = new Set();
+    for (const edge of edges) {
+      const pair = links(edge);
+      const inMode = mode === 'all' || pair.every(node => !modeFor(node) || modeFor(node) === mode);
+      const on = inMode && (!id || pair.includes(id));
+      edge.classList.toggle('muted', !on);
+      if (on) pair.forEach(key => active.add(key));
+    }
+    for (const key of ids) {
+      const el = byId(key);
+      el.classList.toggle('muted', !active.has(key));
+      el.classList.toggle('picked', key === id);
+      el.setAttribute('aria-pressed', String(key === id));
+    }
+    buttons.forEach(button => button.setAttribute('aria-pressed', String(mode === button.dataset.mode)));
+    byId('label').textContent = id ? title(id) : modes[mode][0];
+    byId('detail').textContent = id ? nodes[id] : modes[mode][1];
+    byId('status').textContent = '';
   }
-  controls.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
-  document.getElementById('status').textContent = selected ? `${index[selected].title} · ${active.length} connection${active.length===1?'':'s'}` : mode === 'all' ? '12 components · 17 connections' : `${active.length} of 17 connections highlighted`;
-  if (!selected && mode === 'all') {
-   detailLabel.textContent = defaultDetails.label; detailTitle.textContent = defaultDetails.title;
-   detailBody.textContent = defaultDetails.body; detailConnections.className = 'note'; detailConnections.innerHTML = defaultDetails.html;
-  } else {
-   detailLabel.textContent = selected ? 'COMPONENT CONNECTIONS' : 'FOCUSED VIEW';
-   detailTitle.textContent = selected ? index[selected].title : messages[mode][0];
-   detailBody.textContent = selected ? index[selected].body : messages[mode][1];
-   detailConnections.className = 'connections'; detailConnections.replaceChildren(...active.map(relationChip));
+
+  ids.forEach(id => {
+    const el = byId(id);
+    el.classList.add('node');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', title(id));
+    const select = () => highlight(mode, id === chosen ? undefined : id);
+    el.addEventListener('click', select);
+    el.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        select();
+      }
+    });
+  });
+  buttons.forEach(button => button.addEventListener('click', () => highlight(button.dataset.mode)));
+  graph.addEventListener('click', event => {
+    if (!event.target.closest('.node')) highlight(mode);
+  });
+
+  // Stack the same SVG groups on phones. Print and downloads always use the full horizontal figure.
+  const narrow = matchMedia('(max-width: 700px)');
+  function layout(phone) {
+    graph.setAttribute('viewBox', phone ? '0 0 620 1680' : original.getAttribute('viewBox'));
+    graph.setAttribute('width', phone ? '620' : original.getAttribute('width'));
+    graph.setAttribute('height', phone ? '1680' : original.getAttribute('height'));
+    const moves = {
+      'browser-heading': [0, 0], 'app-heading': [-147, 365], 'ai-heading': [-682, 1043],
+      facilitator: [0, 0], team: [322, -293], server: [-258, 370], store: [-258, 374],
+      worker: [-709, 1050], hosted: [-709, 1050], local: [-709, 1050]
+    };
+    for (const [id, [dx, dy]] of Object.entries(moves)) {
+      const source = original.querySelector('#' + id).getAttribute('transform') || '';
+      byId(id).setAttribute('transform', phone ? 'translate(' + dx + ' ' + dy + ') ' + source : source);
+    }
+    const mobilePaths = {
+      'facilitator server': ['M149 335V426', 'M149 326l7 13h-14z M149 434l7-13h-14z'],
+      'team server': ['M471 335V426', 'M471 326l7 13h-14z M471 434l7-13h-14z'],
+      'server store': ['M310 805V843', 'M310 796l7 13h-14z M310 851l7-13h-14z'],
+      'server worker': ['M532 620H555V1182H492', 'M523 620l13-7v14z M484 1182l13-7v14z'],
+      'server local': ['M532 523H596V1575H492', 'M523 523l13-7v14z M484 1575l13-7v14z']
+    };
+    const originals = original.querySelectorAll('[data-link]');
+    edges.forEach((edge, i) => {
+      const paths = mobilePaths[edge.dataset.link];
+      if (!paths) {
+        edge.setAttribute('transform', phone ? 'translate(-709 1050)' : '');
+        return;
+      }
+      const src = originals[i].querySelectorAll('path');
+      edge.querySelectorAll('path').forEach((path, j) => path.setAttribute('d', phone ? paths[j] : src[j].getAttribute('d')));
+    });
   }
- }
- function choose(id) { selected = selected === id ? null : id; render(); }
- controls.forEach(button => button.addEventListener('click', () => { mode=button.dataset.mode; selected=null; render(); }));
- nodeElements.forEach(el => {
-  el.addEventListener('click', event => { event.stopPropagation(); choose(el.dataset.node); });
-  el.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(el.dataset.node); } });
- });
- svg.addEventListener('click', () => { if(selected) { selected=null; render(); } });
- const reset = () => {mode='all'; selected=null; render();};
- document.getElementById('reset').addEventListener('click', reset);
- document.addEventListener('keydown', event => { if (event.key === 'Escape') reset(); });
- function toast(message) {
-  const el=document.getElementById('toast'); el.textContent=message; el.classList.add('visible');
-  clearTimeout(timer); timer=setTimeout(()=>el.classList.remove('visible'), 2600);
- }
- document.getElementById('save-svg').addEventListener('click', () => {
-  try {
-   const clone=svg.cloneNode(true);
-   clone.querySelectorAll('.dim,.selected').forEach(el=>el.classList.remove('dim','selected'));
-   clone.querySelectorAll('[aria-pressed]').forEach(el=>el.setAttribute('aria-pressed','false'));
-   clone.setAttribute('width','1440'); clone.setAttribute('height','1164');
-   const content='<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(clone);
-   const url=URL.createObjectURL(new Blob([content],{type:'image/svg+xml;charset=utf-8'}));
-   const link=document.createElement('a'); link.href=url; link.download='AI_TTX_Architecture.svg';
-   document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000);
-   toast('Complete diagram exported as SVG.');
-  } catch(error) { toast('SVG export failed. The diagram remains available in this HTML file.'); console.error(error); }
- });
- document.getElementById('copy-source').addEventListener('click', async () => {
-  const text=document.getElementById('mermaid-source').textContent;
-  try {
-   if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); }
-   else {
-    const temp=document.createElement('textarea'); temp.value=text; temp.style.position='fixed'; temp.style.opacity='0'; document.body.append(temp); temp.select();
-    const ok=document.execCommand('copy'); temp.remove(); if(!ok) throw new Error('Clipboard unavailable');
-   }
-   toast('Original Mermaid source copied.');
-  } catch(error) { toast('Clipboard unavailable. Select and copy the source text below.'); }
- });
- render();
-})();
+  function setZoom(value) {
+    const old = zoom;
+    zoom = Math.max(1, Math.min(3, value));
+    graph.style.width = zoom * 100 + '%';
+    byId('scale').textContent = zoom * 100 + '%';
+    byId('out').disabled = zoom === 1;
+    byId('in').disabled = zoom === 3;
+    viewport.scrollLeft = (viewport.scrollLeft + viewport.clientWidth / 2) * zoom / old - viewport.clientWidth / 2;
+  }
+  function reset() { highlight('all'); setZoom(1); }
+  byId('in').onclick = () => setZoom(zoom + .25);
+  byId('out').onclick = () => setZoom(zoom - .25);
+  byId('fit').onclick = () => setZoom(1);
+  byId('reset').onclick = reset;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') reset(); });
+  narrow.addEventListener('change', () => { layout(narrow.matches); setZoom(1); });
+  window.addEventListener('beforeprint', () => layout(false));
+  window.addEventListener('afterprint', () => layout(narrow.matches));
+  byId('print').onclick = () => window.print();
+
+  function download(blob, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'AI_TTX_Architecture.' + type;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    byId('status').textContent = 'Complete ' + type.toUpperCase() + ' prepared.';
+  }
+  const svgFile = new Blob([report], { type: 'image/svg+xml;charset=utf-8' });
+  byId('save-svg').onclick = () => download(svgFile, 'svg');
+  byId('save-png').onclick = async () => {
+    const src = URL.createObjectURL(svgFile);
+    try {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = 2400;
+      canvas.height = 1253;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (!png) throw new Error('PNG encoding failed');
+      download(png, 'png');
+    } catch {
+      byId('status').textContent = 'PNG export failed. Use SVG instead.';
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  };
+
+  const mermaid = [
+    'flowchart LR',
+    ...ids.map(id => '  ' + id + '["' + title(id) + '"]'),
+    ...edges.map(edge => {
+      const [a, b] = links(edge);
+      const connector = modeFor(b) ? ' <-.-> ' : ' <--> ';
+      return '  ' + a + connector + b;
+    }),
+    '  %% Dashed alternatives: subscription via the host worker, OR native local AAR only.'
+  ].join('\n');
+  byId('mermaid').textContent = mermaid;
+  byId('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(mermaid);
+      byId('status').textContent = 'Mermaid source copied.';
+    } catch {
+      const selection = window.getSelection();
+      selection.selectAllChildren(byId('mermaid'));
+      byId('status').textContent = 'Source selected for copying.';
+    }
+  };
+  layout(narrow.matches);
+  reset();
 </script>
 </body>
 </html>

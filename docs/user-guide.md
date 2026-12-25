@@ -68,6 +68,8 @@ In **Package approval**, a reconnection notice may flag a plan instruction given
 
 Nominate one person to submit the team's shared response. Ask what the team would do next, why and what information it needs. In **Responses and outcomes**, the current update opens first with the response and review together. Expand a closed update to check an earlier decision.
 
+Each response and facilitator review field holds up to 3,000 characters. The last 100 count down. If pasted text would exceed the limit, the app cancels the paste and leaves the existing draft alone. Keep the conditions, decision maker and unresolved issues when you shorten the note. Check the ending before saving.
+
 Example: "Hold the customer review for now. We know the drawings will not open, but we do not know why. Ask IT to check who else is affected before we shut anything down." This records a proposed action, not a completed check.
 
 - **Questions:** Answer during the discussion. To keep a question in the record, log the actual question and a source-supported answer before closing the update. If nobody knows, record that. A facilitator's private clarification does not send a message; tell the team the answer as well.
@@ -86,7 +88,12 @@ After completing the run, open **Exercise record**. Only the facilitator can acc
 
 Select **Save a copy of the exercise record**. Choose this fixed copy when preparing an after-action report (AAR). Later feedback or reviews do not change it. Select **Save a new copy** if those changes belong in the report.
 
-In **After-action review**, open **New report draft** and select **Write report yourself** to draft without AI. **Draft report with AI** sends the selected exercise record when you request it; check permission and the subscription allowance first.
+In **After-action review**, open **New report draft**. **Write report yourself** always works without AI. For **Draft report with AI**, check the destination, permission and remaining attempts first.
+
+- **Final responses** sends the objectives, five final team replies and the facilitator's closing review of each. The app keeps the original wording. A proposed step starts under **Strengths**; a decision left open starts under **Areas for improvement**. This is a starting point, not a score. In **Edit draft**, use the arrow beside a team decision to move it without retyping the evidence. Remove any action link to that decision before moving it to strengths.
+- **Full exercise record** includes the wider record, such as the debrief and the reasons for choosing follow-ups. The model selects quotations, so check for missing conditions. This option is available only with the subscription. The [local option](local-aar.md) never switches to it.
+
+Use the full record or write the report yourself if a response is missing, a later update needed another answer, or the debrief changes the conclusion. A longer note can fit and still be misunderstood. Check the last sentence of the original, not just the suggested question.
 
 Start with **What the team proposed** and **For follow-up**. A closing note beside a response shows what the facilitator recorded as unresolved. It is context, not an extra finding. Expand **Supporting findings** for the exact words and source. Do not turn missing records into a participant failure.
 

@@ -70,6 +70,10 @@ This is **one engineering update**, not the ClassHub exercise. A new installatio
 - To resume, repeat the chosen start block with the original folder/project and port. Sign in again. Interrupted active runs recover paused; check saved state and recipients before resuming and reapproving. If a send result is uncertain, use **Retry the last action**, not another release.
 - Wrong accounts, unexpected records or AI enabled? Stop and verify the folder/project and port before entering data. If the port is busy, change it in the start block and URLs, not the binding address. If the UI is missing, check that the build completed. For Docker failures inspect `docker compose -p ttx-handover-01 logs --tail=30 app` privately. Do not expose this prototype over a LAN or treat demo codes as production authentication.
 
+## Optional local draft
+
+Leave AI off for handover. For a separate synthetic trial, the [native local setup](../local-aar.md) can draft an after-action report from the five final responses and their reviews. It does not generate the exercise or use the Docker or subscription workers. Review the draft against the fixed record before deciding whether to accept it.
+
 ## Optional subscription work
 
 Leave it off for handover. Guided intake can use fictional answers without uploads. New AI-generated packages require separate authorisation, an eligible confirmed profile and an operator-installed `/data/package-target.json` matching that database's profile ID, revision, hash, review revision and review hash. Restart and verify the binding; selecting a profile is not enough.

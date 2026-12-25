@@ -14,7 +14,15 @@ package-player-access.json
 # Local reference library supplied for review; do not publish with project plans.
 /references/
 
-# Generated output when the application exists.
+# Local school drafts and the superseded three-page plan. Keep the v1.2 fixture tracked.
+/docs/Form E2 - Final Report CP*.docx
+/docs/organisation/example-sme-02/02-Merlion-Incident-Response-Plan.pdf
+
+# Report exports come from the tracked, self-contained HTML figure.
+AI_TTX_Architecture.png
+AI_TTX_Architecture.svg
+
+# Generated application output.
 node_modules/
 dist/
 build/
