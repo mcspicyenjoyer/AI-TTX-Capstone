@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useUnsavedGuard } from './unsaved-guard.js';
 import { Check, Pencil, RefreshCw } from 'lucide-react';
 import type { Run } from '../contracts/exercise.js';
 import { ResponseViewSchema, type TeamOutcomes } from '../contracts/outcomes.js';
 import type { OutcomeModel } from './use-outcomes.js';
+
+const maxLength = 3000;
 
 export function OutcomeText({
   label,
@@ -14,15 +16,43 @@ export function OutcomeText({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const hint = useId();
+  const [blocked, setBlocked] = useState(false);
+  const remaining = maxLength - value.length;
   return (
     <label>
       {label}
       <textarea
         aria-label={label}
+        aria-describedby={blocked || remaining <= 100 ? hint : undefined}
         value={value}
-        maxLength={3000}
-        onChange={(event) => onChange(event.target.value)}
+        maxLength={maxLength}
+        onPaste={(event) => {
+          // Native maxlength can silently drop a final qualification on paste.
+          const { selectionStart, selectionEnd } = event.currentTarget;
+          const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+          const tooLong = text.length > remaining + (selectionEnd - selectionStart);
+          if (tooLong) event.preventDefault();
+          setBlocked(tooLong);
+        }}
+        onChange={(event) => {
+          setBlocked(false);
+          onChange(event.target.value);
+        }}
       />
+      {blocked ? (
+        <span id={hint} role="alert">
+          Paste cancelled. Your text is unchanged. The limit is 3,000 characters.
+        </span>
+      ) : remaining === 0 ? (
+        <span id={hint} role="status">
+          3,000-character limit reached.
+        </span>
+      ) : remaining <= 100 ? (
+        <span id={hint}>
+          {remaining} {remaining === 1 ? 'character' : 'characters'} left
+        </span>
+      ) : null}
     </label>
   );
 }

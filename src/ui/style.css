@@ -320,6 +320,9 @@
   font-size: 12px;
   font-weight: 600;
 }
+.record-form > label > [role='alert'] {
+  color: #974d3d;
+}
 .record-form > .acknowledgement {
   display: flex;
   font-weight: 400;
