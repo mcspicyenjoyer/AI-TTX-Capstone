@@ -22,7 +22,15 @@ import {
 import { ClarificationService } from '../src/server/clarification-service.js';
 import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
 import { generationTarget, generationProfile, withFollowUps } from './generation-fixture.js';
-import { fakeAar, questionableAar } from './aar-fixture.js';
+import { fakeAar, questionableAar, responseSuggestions } from './aar-fixture.js';
+import {
+  finalResponses,
+  localResponsesVersion,
+  responsesVersion,
+  supportingNotes,
+} from '../src/contracts/aar-responses.js';
+import { expandResponseDraft, responseDraftTask } from '../src/server/aar-responses.js';
+import { contentHash } from '../src/server/integrity.js';
 import {
   aarReviewChecks,
   omittedContext,
@@ -99,7 +107,10 @@ function sourceRows() {
     ),
   );
 }
-function request(mode: 'ai' | 'manual' = 'ai', commandId = randomUUID()) {
+function request(
+  mode: 'ai' | 'manual' | 'responses' | 'local-responses' = 'ai',
+  commandId = randomUUID(),
+) {
   return service.request(context.actor, context.runId, {
     commandId,
     snapshotId: snapshot.report.id,
@@ -107,6 +118,212 @@ function request(mode: 'ai' | 'manual' = 'ai', commandId = randomUUID()) {
     mode,
   });
 }
+
+test('a final-response draft binds all five closing decisions, observations and open points without granting approval', () => {
+  const { actor, player, runId } = context;
+  const before = context.outcomes.review(actor, 'technical', runId);
+  const id = randomUUID();
+  const queued = request('responses', id);
+  assert.equal(queued.record.promptVersion, responsesVersion);
+  assert.deepEqual(request('responses', id), queued);
+  assert.throws(() => request('ai', id), /different content/);
+  const job = service.claim()!;
+  const { prompt, schema } = responseDraftTask(job.snapshot);
+  assert(!prompt.includes(snapshot.report.packageId));
+  assert(!prompt.includes('Synthetic approved review.'));
+  assert(!prompt.includes(snapshot.report.ownerId + '"'));
+  const rows = finalResponses(snapshot)!;
+  assert.equal(rows.length, 5);
+  const packet = JSON.parse(prompt.split('\n').at(-1)!);
+  assert.deepEqual(
+    Object.values(packet.teamReplies),
+    rows.map((r) => r.team),
+  );
+  assert.deepEqual(
+    Object.values(packet.observations),
+    rows.map((r) => r.facilitator.observations),
+  );
+  assert.deepEqual(
+    Object.values(packet.openPoints),
+    rows.map((r) => r.facilitator.unresolvedGaps),
+  );
+  assert.deepEqual(
+    schema.properties.checks.properties.round5,
+    schema.properties.checks.properties.round1,
+  );
+  assert.equal(schema.properties.checks.properties.round5.minLength, 4);
+  assert(
+    service.complete({
+      id: job.id,
+      output: responseSuggestions(),
+      failed: false,
+      inputTokens: 110,
+      outputTokens: 20,
+    }).saved,
+  );
+  const view = service.get(actor, runId, job.id);
+  assert.equal(view.record.review, null);
+  assert.equal(view.record.status, 'ready');
+  assert.equal(view.record.snapshotHash, snapshot.hash);
+  const output = view.record.proposal!;
+  assert.equal(output.improvementActions.length, 5);
+  for (const row of rows) {
+    const { position: n, team, facilitator } = row;
+    const objective =
+      output.objectives[snapshot.report.objectives.findIndex((o) => o.positions.includes(n))]!;
+    const item = (n === 2 ? objective.areasForImprovement : objective.strengths).find(
+      (f) => f.id === 'team-' + n,
+    )!;
+    assert.deepEqual(
+      item.evidence,
+      Object.entries(team).map(([field, quote]) => ({ field, quote, recordId: row.responseId })),
+    );
+    const gap = objective.areasForImprovement.find((f) => f.id === 'open-' + n)!;
+    assert.equal(gap.category, 'origin-not-established');
+    assert.deepEqual(
+      gap.evidence.map((e) => e.quote),
+      [facilitator.unresolvedGaps, facilitator.observations],
+    );
+    assert(gap.evidence.every((e) => e.recordId === row.dispositionId));
+    const check = output.improvementActions[n - 1]!;
+    assert.deepEqual(check.findingIds, [gap.id]);
+    assert(check.status === 'proposed' && check.owner === '');
+  }
+  assert.throws(() => service.get(player, runId, job.id));
+  assert.deepEqual(before, context.outcomes.review(actor, 'technical', runId));
+  assert.equal(service.list(actor, runId).remainingCalls, 2);
+});
+
+test('final-response input never crosses a release or silently omits an unanswered update', () => {
+  const { actor, runId } = prepareInterpretationRun(store, true, undefined, [], withFollowUps());
+  const copy = new RecordReportService(store).capture(actor, runId, randomUUID());
+  const rows = finalResponses(copy)!;
+  assert.equal(rows.length, 5);
+  const { prompt } = responseDraftTask(copy);
+  assert(!prompt.includes('Follow-up read and noted'));
+  const closure = copy.report.records.find((r) => r.kind === 'closure' && r.position === 2)!;
+  closure.fields.find((f) => f.label === 'dispositionId')!.value = rows[0]!.dispositionId;
+  assert.throws(() => responseDraftTask(copy), /snapshot changed/);
+  copy.hash = contentHash(JSON.stringify(copy.report));
+  assert.equal(finalResponses(copy), null);
+  assert.throws(() => expandResponseDraft(responseSuggestions(), copy));
+  const missed = prepareInterpretationRun(store, true, undefined, [3]);
+  const unanswered = new RecordReportService(store).capture(actor, missed.runId, randomUUID());
+  assert.equal(finalResponses(unanswered), null);
+  const cmd = {
+    snapshotHash: unanswered.hash,
+    snapshotId: unanswered.report.id,
+    commandId: randomUUID(),
+  };
+  assert.throws(
+    () => service.request(actor, missed.runId, { ...cmd, mode: 'responses' }),
+    /grouped safely/,
+  );
+  assert.equal(
+    service.request(actor, missed.runId, { ...cmd, mode: 'manual' }).record.status,
+    'manual',
+  );
+  assert.equal(service.list(actor, missed.runId).remainingCalls, 3);
+});
+
+test('long and empty fields retain attribution without inventing an open issue or losing a restriction', () => {
+  const copy = structuredClone(snapshot);
+  const set = (kind: string, n: number, label: string, value: string) => {
+    const record = copy.report.records.find((r) => r.kind === kind && r.position === n)!;
+    record.fields.find((f) => f.label === label)!.value = value;
+  };
+  const long = 'a'.repeat(2971) + ' Only the Director may agree.';
+  assert.equal(long.length, 3000);
+  set('response', 1, 'actions', long);
+  set('response', 1, 'informationRequests', '');
+  set('disposition', 1, 'observations', long);
+  set('disposition', 1, 'unresolvedGaps', '');
+  set(
+    'disposition',
+    3,
+    'unresolvedGaps',
+    'EXERCISE-SURFACED: The test was not part of this scenario.',
+  );
+  copy.hash = contentHash(JSON.stringify(copy.report));
+  const proposed = responseSuggestions();
+  assert.throws(() => expandResponseDraft(proposed, copy), /No open point/);
+  proposed.checks.round1 = '';
+  const output = expandResponseDraft(proposed, copy);
+  const team = output.objectives[0]!.strengths[0]!;
+  assert.equal(team.evidence.length, 2);
+  assert.equal(team.evidence[0]!.quote, long);
+  assert.equal(
+    supportingNotes(responsesVersion, copy, output).get(team.evidence[0]!.recordId)?.text,
+    long,
+  );
+  assert.equal(output.improvementActions.length, 4);
+  assert.equal(
+    output.objectives.flatMap((o) => o.areasForImprovement).find((f) => f.id === 'open-3')!
+      .category,
+    'exercise-gap',
+  );
+  const task = responseDraftTask(copy);
+  assert.equal(task.prompt.split(long).length, 3);
+  assert.equal(task.schema.properties.checks.properties.round1.const, '');
+  for (const value of ['None.', 'N/A', 'No open issues']) {
+    set('disposition', 1, 'unresolvedGaps', value);
+    copy.hash = contentHash(JSON.stringify(copy.report));
+    assert.equal(expandResponseDraft(proposed, copy).improvementActions.length, 4);
+    assert.equal(responseLimits(output, copy).size, 0);
+  }
+  set('disposition', 1, 'unresolvedGaps', 'None confirmed yet. Who can authorise access?');
+  copy.hash = contentHash(JSON.stringify(copy.report));
+  assert.equal(responseLimits(output, copy).size, 1);
+  assert.throws(() => expandResponseDraft(proposed, copy), /Missing follow-up/);
+  set('response', 1, 'actions', long + 'x');
+  copy.hash = contentHash(JSON.stringify(copy.report));
+  assert.equal(finalResponses(copy), null);
+});
+
+test('provider cannot select evidence, inject extra fields or omit a required check', () => {
+  const valid = responseSuggestions();
+  for (const output of [
+    { ...valid, owner: 'admin' },
+    { ...valid, checks: { ...valid.checks, round1: '' } },
+    { ...valid, decisions: { ...valid.decisions, round2: 'accepted' } },
+    fakeAar(snapshot),
+    { ...valid, checks: { ...valid.checks, round3: 'The transfer succeeded.' } },
+  ])
+    assert.throws(() => expandResponseDraft(output, snapshot));
+  request('responses');
+  assert.equal(finish(fakeAar(snapshot)).saved, false);
+  assert.equal(service.list(context.actor, context.runId).remainingCalls, 2);
+  assert.equal(request('manual').record.status, 'manual');
+});
+
+test('a queued AAR cannot be redirected between the subscription and local workers', () => {
+  const local = new AarService(store, 'local');
+  const req = {
+    snapshotHash: snapshot.hash,
+    snapshotId: snapshot.report.id,
+    commandId: randomUUID(),
+  };
+  const { actor, runId } = context;
+  assert.throws(() => local.request(actor, runId, { ...req, mode: 'ai' }), /destination/);
+  assert.throws(() => local.request(actor, runId, { ...req, mode: 'responses' }), /destination/);
+  assert.throws(() => request('local-responses'), /destination/);
+  const job = local.request(actor, runId, { ...req, mode: 'local-responses' });
+  assert.equal(job.record.promptVersion, localResponsesVersion);
+  assert.equal(service.claim(), null);
+  assert.equal(local.claim()?.id, job.record.id);
+  const result = {
+    id: job.record.id,
+    failed: false,
+    inputTokens: 20,
+    outputTokens: 10,
+    output: responseSuggestions(),
+  };
+  assert.equal(service.complete(result).saved, false);
+  assert.equal(local.complete(result).saved, true);
+  const full = request('ai');
+  assert.equal(local.claim(), null);
+  assert.equal(service.claim()?.id, full.record.id);
+});
 function finish(output: unknown = fakeAar(snapshot), failed = false) {
   const job = service.claim()!;
   assert(job);

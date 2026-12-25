@@ -150,6 +150,52 @@ test('team response, exact retry, revision, private facilitator review and expli
   }
 });
 
+test('an oversized review paste leaves the draft intact and a fitting replacement keeps its ending', async ({
+  page,
+  baseURL,
+}, testInfo) => {
+  await prepare(page, baseURL!);
+  await page.getByRole('button', { name: 'Send to selected inboxes', exact: true }).click();
+  const observation = page.getByLabel('What did the team decide?', { exact: true });
+  const limits = page.getByText('3,000-character limit reached.', { exact: true });
+  const warning = page.getByText('Paste cancelled. Your text is unchanged.', { exact: false });
+  // Exercise the real paste handler without reading or replacing the system clipboard.
+  async function paste(text: string) {
+    const allowed = await observation.evaluate((field, text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', text);
+      return field.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }),
+      );
+    }, text);
+    if (allowed) await page.keyboard.insertText(text.replace(/\r\n?/g, '\n'));
+    return allowed;
+  }
+  const original = 'Hold until the director agrees.';
+  await observation.fill(original);
+  await observation.press('End');
+  expect(await paste('x'.repeat(3001 - original.length))).toBe(false);
+  await expect(observation).toHaveValue(original);
+  await expect(warning).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fits(page);
+  await observation.locator('..').screenshot({ path: testInfo.outputPath('paste-warning.png') });
+  await observation.selectText();
+  const prefix = 'Discuss. '.repeat(329).padEnd(2999 - original.length);
+  expect(await paste(prefix + '\r\n' + original)).toBe(true);
+  await expect(warning).toHaveCount(0);
+  await expect(limits).toBeVisible();
+  await observation.press('End');
+  await observation.press('Z');
+  await expect(observation).toHaveValue(prefix + '\n' + original);
+  await fits(page);
+  await observation.press('Backspace');
+  await expect(limits).toHaveCount(0);
+  await expect(observation).toHaveAccessibleDescription('1 character left');
+  await observation.fill('');
+  await expect(observation).toHaveAccessibleDescription('');
+});
+
 test('unsaved exercise input asks before leaving and keeps the draft when the user stays', async ({
   page,
   browser,

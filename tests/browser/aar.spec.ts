@@ -7,10 +7,83 @@ import { ExerciseService } from '../../src/server/exercise-service.js';
 import { OutcomeService } from '../../src/server/outcome-service.js';
 import { RecordReportService } from '../../src/server/record-report-service.js';
 import { prepareInterpretationRun } from '../interpretation-fixture.js';
-import { fakeAar, questionableAar } from '../aar-fixture.js';
+import { fakeAar, questionableAar, responseSuggestions } from '../aar-fixture.js';
+import { responsesVersion } from '../../src/contracts/aar-responses.js';
 import { generationProfile } from '../generation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
+
+test('the facilitator can review and move a final decision without retyping any of its evidence', async ({
+  page,
+  exerciseServer,
+}, info) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const { actor, runId } = prepareInterpretationRun(store, true);
+    const snapshot = new RecordReportService(store).capture(actor, runId, randomUUID());
+    const service = new AarService(store, true);
+    await login(page, 'facilitator');
+    await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+    await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
+    await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
+    const workspace = page.getByRole('region', { name: 'After-action review workspace' });
+    await expect(workspace.getByRole('radio', { name: 'Final responses' })).toBeChecked();
+    await expect(workspace).toContainText('ChatGPT receives the objectives');
+    await fits(page);
+    await workspace.screenshot({ path: info.outputPath('response-scope.png') });
+    await workspace.getByRole('button', { name: 'Draft report with AI' }).click();
+    await expect(workspace).toContainText('Status: Waiting to start');
+    const job = service.claim()!;
+    expect(job.promptVersion).toBe(responsesVersion);
+    expect(job.snapshot.hash).toBe(snapshot.hash);
+    expect(
+      service.complete({
+        id: job.id,
+        output: responseSuggestions(),
+        failed: false,
+        inputTokens: 300,
+        outputTokens: 120,
+      }).saved,
+    ).toBe(true);
+    await workspace.getByRole('button', { name: 'Refresh reports' }).click();
+    await expect(workspace).toContainText('Supporting findings (10)');
+    await expect(workspace.getByRole('region', { name: 'Executive summary' })).toContainText(
+      'Test evidence absent.',
+    );
+    await expect(workspace.getByRole('button', { name: 'Print reviewed report' })).toHaveCount(0);
+    await workspace.getByRole('button', { name: 'Edit draft' }).click();
+    const team = workspace.locator('[data-finding-id="team-2"]');
+    const quotes = await team
+      .getByLabel('Exact excerpt')
+      .evaluateAll((nodes) => nodes.map((n) => (n as HTMLTextAreaElement).value));
+    expect(quotes).toHaveLength(3);
+    await team.getByTitle('Move to strengths').click();
+    await expect(team.getByTitle('Move to areas for improvement')).toBeVisible();
+    await expect(team.getByLabel('Exact excerpt').nth(0)).toHaveValue(quotes[0]!);
+    await fits(page);
+    await workspace.getByRole('button', { name: 'Preview draft' }).click();
+    await expect(team.locator('blockquote')).toHaveText(quotes);
+    await workspace
+      .getByLabel('Reason for your report decision')
+      .fill('A conditional hold is a proposal in this example.');
+    await workspace.getByRole('button', { name: 'Submit edited review' }).click();
+    await expect(workspace).toContainText('Facilitator review:');
+    const saved = service.get(actor, runId, job.id).record;
+    expect(saved.review?.decision).toBe('edit');
+    const moved = saved
+      .review!.output!.objectives.flatMap((o) => o.strengths)
+      .find((f) => f.id === 'team-2')!;
+    expect(saved.proposal!.objectives.flatMap((o) => o.areasForImprovement)).toContainEqual(moved);
+    await page.reload();
+    await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+    await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
+    await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
+    await expect(workspace.getByRole('button', { name: 'Print reviewed report' })).toBeVisible();
+    await fits(page);
+  } finally {
+    store.close();
+  }
+});
 
 test('facilitator resolves only material evidence questions and prints the reviewed version', async ({
   page,

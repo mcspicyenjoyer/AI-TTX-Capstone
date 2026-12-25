@@ -1,6 +1,25 @@
 import type { AarOutput } from '../src/contracts/aar.js';
 import type { RecordReportView } from '../src/contracts/record-report.js';
 
+export function responseSuggestions() {
+  return {
+    decisions: {
+      round1: 'proposal',
+      round2: 'undecided',
+      round3: 'proposal',
+      round4: 'proposal',
+      round5: 'proposal',
+    },
+    checks: {
+      round1: 'What evidence of a test can the team check?',
+      round2: 'Is a test result available for review?',
+      round3: 'Who can obtain the test evidence?',
+      round4: 'Which test records are still needed?',
+      round5: 'What result would be needed before returning to use?',
+    },
+  };
+}
+
 export function questionableAar(snapshot: RecordReportView): AarOutput {
   const draft = fakeAar(snapshot);
   const excerpt = draft.objectives[0]!.strengths[0]!.evidence[0]!;
