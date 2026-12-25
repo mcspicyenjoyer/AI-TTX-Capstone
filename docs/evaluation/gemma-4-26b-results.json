@@ -1,0 +1,1343 @@
+{
+  "title": "ClassHub synthetic comparison: evaluator only",
+  "protocol": "One seed, four guided tasks and a separate direct interpretation. Aggregate task clocks exclude startup and human review. A role match is a link check only.",
+  "seed": 211,
+  "temperature": 0.2,
+  "topP": 0.85,
+  "baseline": "bd4797d65b238f343d3aa9f4075c935acd750d97b8b83d1514b36bebd9c13f30",
+  "quick": "2e2aaabdfdc40cd21e3e6045ba85bc367ad3e64a6b2710053f184af9d89c7c52",
+  "suite": "e9098f84deb5f32a993c973bdbe45cc11ee6f1c7cca9ad7fdd9a8f9d2f30fb5f",
+  "authority": [
+    "localauthority",
+    "widerauthority",
+    "restore",
+    "reconciliation",
+    "reopening"
+  ],
+  "targets": [
+    "lead",
+    "senior",
+    "technical",
+    "operations",
+    "senior"
+  ],
+  "documents": [
+    {
+      "kind": "network",
+      "hash": "962595a403125646e46c9092be0a35ebcc558c7ee92baf17038fc4ca62b1eb0f",
+      "segments": 1,
+      "textHash": "274667992caef19e82d4de5d28de7be8156d12a25158d4354d44891be3441182"
+    },
+    {
+      "kind": "irp",
+      "hash": "18dabd86eb9eed05e6714eded2b71248f000eea71e2d83f9ad8d7669aa6aebff",
+      "segments": 12,
+      "textHash": "97c1909bb1c112cdd6efe9755ce674f25669f9888628bec21f17bac086906b61"
+    }
+  ],
+  "browser": {
+    "at": "2026-12-23T23:37:37.111Z",
+    "importStatus": [
+      200,
+      200
+    ],
+    "claims": 0,
+    "aiDisabled": true
+  },
+  "gpuSystemSampleBytes": {
+    "dedicated": 6581776384,
+    "shared": 347066368
+  },
+  "sessions": {
+    "e4b": {
+      "at": "2026-12-23T23:27:13.885Z",
+      "stopped": "2026-12-23T23:28:20.451Z",
+      "settings": {
+        "ctx": 24576,
+        "kv": "q8_0",
+        "ngl": 99,
+        "ub": 512,
+        "threads": 8,
+        "batch": 1024,
+        "extra": [
+          "--reasoning-budget",
+          "0"
+        ]
+      },
+      "loadMs": 7672,
+      "samples": 34,
+      "minAvailableGiB": 14.771,
+      "minCommitFreeGiB": 15.965,
+      "vulkanModelKvComputeMiB": [
+        2883.51,
+        204,
+        21.25,
+        146.07
+      ],
+      "model": "gemma-4-E4B-it-Q4_K_M.gguf",
+      "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87"
+    },
+    "a4b": {
+      "at": "2026-12-23T23:29:38.374Z",
+      "stopped": "2026-12-23T23:37:07.992Z",
+      "settings": {
+        "ctx": 24576,
+        "kv": "q8_0",
+        "ngl": 99,
+        "ub": 512,
+        "threads": 8,
+        "batch": 1024,
+        "extra": [
+          "--reasoning-budget",
+          "0"
+        ],
+        "cpuMoe": 27
+      },
+      "loadMs": 7118,
+      "samples": 225,
+      "minAvailableGiB": 6.912,
+      "minCommitFreeGiB": 15.026,
+      "vulkanModelKvComputeMiB": [
+        3661.65,
+        255,
+        159.38,
+        399.61
+      ],
+      "model": "gemma-4-26B-A4B-it-UD-IQ4_XS.gguf",
+      "sha256": "babd1e389d386352f71600765d37390f7dc993fbfad6725caccf996ffe34aecf"
+    }
+  },
+  "performanceRows": [
+    {
+      "model": "4b",
+      "fourMs": 112282,
+      "threeMs": 58776,
+      "admitted": 4
+    },
+    {
+      "model": "9b",
+      "fourMs": 230689,
+      "threeMs": 120201,
+      "admitted": 4
+    },
+    {
+      "model": "35b",
+      "fourMs": 277369,
+      "threeMs": 152538,
+      "admitted": 4
+    },
+    {
+      "model": "e4b",
+      "fourMs": 115933,
+      "threeMs": 57548,
+      "admitted": 4
+    },
+    {
+      "model": "a4b",
+      "fourMs": 386540,
+      "threeMs": 220801,
+      "admitted": 4
+    }
+  ],
+  "rows": [
+    {
+      "model": "4b",
+      "method": "focused",
+      "id": "extract",
+      "measuredNow": false,
+      "receipt": "3814778adc9c92e4ae978e0c0204eb3239551c7b59eea611555a4975193d8117",
+      "inputHash": "5ba2e8459f64658b2e64256430a46004d01646d3867f47fa2c9ac093124287c6",
+      "ms": 53506,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "roster": 7,
+      "claims": 18,
+      "selected": [
+        "technical",
+        "technical",
+        "technical",
+        "operations",
+        "lead"
+      ],
+      "correct": 2,
+      "support": "technical",
+      "rtoHours": 4,
+      "rpoHours": 24,
+      "restoreEvidence": "unknown",
+      "calls": [
+        {
+          "task": "extract-identify",
+          "wire": "b2618c466609bc7e459924b8f33ba29a9668bf924cfe284ae3358832f47024a0",
+          "logical": "2e60efd0f9f5cd52fed8283b4df5428fa787a37c04ebfba566ff3b1a6c6accfe",
+          "ms": 14991,
+          "input": 5615,
+          "output": 127,
+          "promptMs": 12403.113,
+          "decodeMs": 2577.667,
+          "finish": "stop"
+        },
+        {
+          "task": "extract-guided",
+          "wire": "77c65c77d5cd4e45f1bb06253d4d1df7535a69dbda24428d629e6eb44d0c24f1",
+          "logical": "9d4fde9d190fd6ddb002e3c6350c4a668ed46596a6ebcb1e3fa637854e999f35",
+          "ms": 38439,
+          "input": 6056,
+          "output": 1452,
+          "promptMs": 13108.264,
+          "decodeMs": 25311.151,
+          "finish": "stop"
+        }
+      ],
+      "restoreResultSelection": "unknown"
+    },
+    {
+      "model": "4b",
+      "method": "focused",
+      "id": "draft10",
+      "measuredNow": false,
+      "receipt": "efcaed7898e18cc6f60a31906a6ce4ad46b41e8250702a88447d3b21244c1274",
+      "inputHash": "1487af3c23e72fd86b87f98719ba6a982c25fb811e5e1ff93ade21fd8cace7bc",
+      "ms": 35168,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "compiled": true,
+      "coverage": 0,
+      "headlines": 1,
+      "medianWords": 19,
+      "wordCounts": [
+        18,
+        19,
+        19,
+        24,
+        21,
+        17,
+        18,
+        20,
+        17,
+        23,
+        15
+      ],
+      "over35": 0,
+      "briefing": {
+        "leadership": {
+          "local": true,
+          "centre": true,
+          "escalation": true,
+          "normalUse": false
+        },
+        "operations": {
+          "uncertainPermission": true,
+          "reconciliation": true,
+          "handover": true
+        },
+        "technology": {
+          "source": true,
+          "protectionTrigger": false,
+          "restore": true,
+          "reconnection": false
+        }
+      },
+      "timingTargetAtRound4": false,
+      "calls": [
+        {
+          "task": "draft10-controlled",
+          "wire": "44e2a245aef22922b1d09e0125cf28e50d3a76c5b293e4aeed7683b766f125a9",
+          "logical": "2028454aac333280d0baedf64bda9f1064b8bca80fb1fc8826a910ce415c9070",
+          "ms": 35068,
+          "input": 2168,
+          "output": 1887,
+          "promptMs": 2843.455,
+          "decodeMs": 32207.668,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "4b",
+      "method": "focused",
+      "id": "decision10-5",
+      "measuredNow": false,
+      "receipt": "bbb309a2e48e0804c1904e16af8bab9ff7da5277c55d1b3aaffd1fc3249aa27d",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 6952,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "advice": "hold",
+      "checks": "contrary",
+      "approval": "contrary",
+      "authority": "unclear",
+      "disagreement": true,
+      "matchedArchivedGptActions": 1,
+      "matchedArchivedGptConditions": 0,
+      "matchedArchivedGptAll": false,
+      "calls": [
+        {
+          "task": "decision10-5-separate",
+          "wire": "16140a8371f88ee8507d98510e37e823f5001997e3281bcc65583c63afdf9af7",
+          "logical": "dac0688637549cdf23d661ae4fb077a74c7630ee70c02cce389962170ea60d58",
+          "ms": 6939,
+          "input": 1428,
+          "output": 304,
+          "promptMs": 1629.407,
+          "decodeMs": 5303.515,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "4b",
+      "method": "focused",
+      "id": "report10",
+      "measuredNow": false,
+      "receipt": "89398b1e3650249c5a150a80680649414f8607f5cba4c39a873b11c8a6628509",
+      "inputHash": "0f610e2815b47733ead975598b27bafe0d43e7d4e1d3e0443fdaca56bcc3af75",
+      "ms": 16656,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "aar": {
+        "populated": 3,
+        "findings": 15,
+        "quotes": 15,
+        "full": 15,
+        "proposals": 5,
+        "excess": 0,
+        "duplicateProposals": 0,
+        "previous": 0,
+        "decisions": 5,
+        "gaps": 5,
+        "hold": true,
+        "holdSentence": true,
+        "directorSentence": true,
+        "limitNotes": 0,
+        "flags": [
+          "outcome",
+          "outcome"
+        ]
+      },
+      "calls": [
+        {
+          "task": "report10-select1",
+          "wire": "7e3c237d286abb41c4c8ce14fc3866fc0d7822254e11027f5a40afad2c49f0e7",
+          "logical": "d834aec84c3b337553e2e927065016937bb47946a1b035821a92fe683e2add2b",
+          "ms": 5826,
+          "input": 2451,
+          "output": 137,
+          "promptMs": 3381.834,
+          "decodeMs": 2437.102,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select2",
+          "wire": "82115de5522a9f56d6c7bbddde8e4c6081a8c1e750f32557cf7fb0ac9461835d",
+          "logical": "d1ccd31b6b0855cb0042c0693f2d4979672a73ba41b9916b14b391ddd8a3396f",
+          "ms": 4082,
+          "input": 1964,
+          "output": 81,
+          "promptMs": 2477.894,
+          "decodeMs": 1598.512,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select3",
+          "wire": "51392bd4b2d8c253d3b3b73cd03f287e53947502ebb754c2fea573594a0bb68b",
+          "logical": "50149b09d64cf178a08ead2272aba0e08d4aab517fdf8c23e416381ca4b0baaa",
+          "ms": 6729,
+          "input": 2901,
+          "output": 135,
+          "promptMs": 4292.955,
+          "decodeMs": 2430.181,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "4b",
+      "method": "direct",
+      "id": "decision10-5",
+      "measuredNow": false,
+      "receipt": "d370c25f5fadac64a0e809d242f84ddee2225c48b3e5fee8b22544fdc7017254",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 12250,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "advice": "a",
+      "checks": "supported",
+      "approval": "supported",
+      "authority": "present",
+      "disagreement": false,
+      "matchedArchivedGptActions": 0,
+      "matchedArchivedGptConditions": 1,
+      "matchedArchivedGptAll": false,
+      "calls": [
+        {
+          "task": "decision10-5",
+          "wire": "a568602e7a69647b8c60e9e3e48c87df8dea3b1c69474575786f3bb992a8de52",
+          "logical": "d2b97ba962d7cc6eb1473a81b17d1b2f25f0d29880a278e42448789d8fbb946e",
+          "ms": 12250,
+          "input": 1750,
+          "output": 588,
+          "promptMs": 2136.236,
+          "decodeMs": 10106.368,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "9b",
+      "method": "focused",
+      "id": "extract",
+      "measuredNow": false,
+      "receipt": "18a236daeb96315658a14f8b82612b0278d4d0fbe963d20ba759f6416a0ce60e",
+      "inputHash": "5ba2e8459f64658b2e64256430a46004d01646d3867f47fa2c9ac093124287c6",
+      "ms": 110488,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "roster": 7,
+      "claims": 18,
+      "selected": [
+        "technical",
+        "technical",
+        "technical",
+        "technical",
+        "technical"
+      ],
+      "correct": 1,
+      "support": "technical",
+      "rtoHours": 4,
+      "rpoHours": 24,
+      "restoreEvidence": "unknown",
+      "calls": [
+        {
+          "task": "extract-identify",
+          "wire": "12d3f67935dc1f28e98b466e8fd14cf005bf26b7d89b3048aeecaba0c5f0b779",
+          "logical": "2e60efd0f9f5cd52fed8283b4df5428fa787a37c04ebfba566ff3b1a6c6accfe",
+          "ms": 27747,
+          "input": 5615,
+          "output": 202,
+          "promptMs": 19019.246,
+          "decodeMs": 8716.704,
+          "finish": "stop"
+        },
+        {
+          "task": "extract-guided",
+          "wire": "fd8b619673593ee3300622cb9dfd6a94ec3b6a28937f4dfa28cd20820462b16c",
+          "logical": "6e5cf98bffaa3f04342146a59e7c3e0f3864428de2ccc5f35ee08132066b0e01",
+          "ms": 82649,
+          "input": 6060,
+          "output": 1636,
+          "promptMs": 19855.062,
+          "decodeMs": 62769.266,
+          "finish": "stop"
+        }
+      ],
+      "restoreResultSelection": "unknown"
+    },
+    {
+      "model": "9b",
+      "method": "focused",
+      "id": "draft10",
+      "measuredNow": false,
+      "receipt": "f68a46e77c4685c05f9e6340726f80337b101167046ffa22d660fae458a27a78",
+      "inputHash": "1487af3c23e72fd86b87f98719ba6a982c25fb811e5e1ff93ade21fd8cace7bc",
+      "ms": 72881,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "compiled": true,
+      "coverage": 0,
+      "headlines": 11,
+      "medianWords": 11,
+      "wordCounts": [
+        11,
+        11,
+        14,
+        16,
+        11,
+        11,
+        15,
+        9,
+        16,
+        10,
+        13
+      ],
+      "over35": 0,
+      "briefing": {
+        "leadership": {
+          "local": true,
+          "centre": true,
+          "escalation": true,
+          "normalUse": false
+        },
+        "operations": {
+          "uncertainPermission": true,
+          "reconciliation": true,
+          "handover": true
+        },
+        "technology": {
+          "source": true,
+          "protectionTrigger": false,
+          "restore": true,
+          "reconnection": false
+        }
+      },
+      "timingTargetAtRound4": false,
+      "calls": [
+        {
+          "task": "draft10-controlled",
+          "wire": "69d9e6b74b128d4b92324f90fdf1b2985c70edc2aaf2ce2a8199205d5b132e94",
+          "logical": "2028454aac333280d0baedf64bda9f1064b8bca80fb1fc8826a910ce415c9070",
+          "ms": 72780,
+          "input": 2168,
+          "output": 1775,
+          "promptMs": 5214.725,
+          "decodeMs": 67546.081,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "9b",
+      "method": "focused",
+      "id": "decision10-5",
+      "measuredNow": false,
+      "receipt": "9b1c2bee1cc3a7d0c2795b5744c75e83374bcf10477777b03f4b203ae4180edc",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 14089,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "advice": "hold",
+      "checks": "supported",
+      "approval": "unclear",
+      "authority": "partial",
+      "disagreement": true,
+      "matchedArchivedGptActions": 3,
+      "matchedArchivedGptConditions": 2,
+      "matchedArchivedGptAll": false,
+      "calls": [
+        {
+          "task": "decision10-5-separate",
+          "wire": "9ee4ecf7161d9b0fe84fca76205e58698c70d296db7fcb34fcc52592f31b9b23",
+          "logical": "dac0688637549cdf23d661ae4fb077a74c7630ee70c02cce389962170ea60d58",
+          "ms": 14076,
+          "input": 1428,
+          "output": 276,
+          "promptMs": 3230.843,
+          "decodeMs": 10838.388,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "9b",
+      "method": "focused",
+      "id": "report10",
+      "measuredNow": false,
+      "receipt": "62dd4852fb67dd4f061d472d6f8d67765ec617945f5874bee7526473c8d2b0c2",
+      "inputHash": "0f610e2815b47733ead975598b27bafe0d43e7d4e1d3e0443fdaca56bcc3af75",
+      "ms": 33231,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "aar": {
+        "populated": 3,
+        "findings": 15,
+        "quotes": 15,
+        "full": 15,
+        "proposals": 5,
+        "excess": 0,
+        "duplicateProposals": 0,
+        "previous": 0,
+        "decisions": 5,
+        "gaps": 5,
+        "hold": true,
+        "holdSentence": true,
+        "directorSentence": true,
+        "limitNotes": 0,
+        "flags": []
+      },
+      "calls": [
+        {
+          "task": "report10-select1",
+          "wire": "aed62db4ecab6fbab6388c3320b5bdef175daf3b18d6a78829d537769d06814e",
+          "logical": "d834aec84c3b337553e2e927065016937bb47946a1b035821a92fe683e2add2b",
+          "ms": 11595,
+          "input": 2451,
+          "output": 136,
+          "promptMs": 6102.28,
+          "decodeMs": 5482.647,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select2",
+          "wire": "7cc4f50b67ecfda7f9b71fc0ecb50f87a9a4192589256037a6882cb2b2e03ec4",
+          "logical": "d1ccd31b6b0855cb0042c0693f2d4979672a73ba41b9916b14b391ddd8a3396f",
+          "ms": 8457,
+          "input": 1964,
+          "output": 92,
+          "promptMs": 4632.97,
+          "decodeMs": 3818.186,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select3",
+          "wire": "a096c4d95a8e67b3b899468a33c64165269111a5262232de8aa2dda74673db2d",
+          "logical": "50149b09d64cf178a08ead2272aba0e08d4aab517fdf8c23e416381ca4b0baaa",
+          "ms": 13160,
+          "input": 2901,
+          "output": 140,
+          "promptMs": 7534.04,
+          "decodeMs": 5619.569,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "9b",
+      "method": "direct",
+      "id": "decision10-5",
+      "measuredNow": false,
+      "receipt": "be595f420ddc2d0126a5f662d6ba08b9b48e6cb90e618691aee9a3f4d3bf1f40",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 31061,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "advice": "a",
+      "checks": "supported",
+      "approval": "supported",
+      "authority": "present",
+      "disagreement": true,
+      "matchedArchivedGptActions": 1,
+      "matchedArchivedGptConditions": 1,
+      "matchedArchivedGptAll": false,
+      "calls": [
+        {
+          "task": "decision10-5",
+          "wire": "43a99ff71cd416213deb45c20c62f39a9685b5377b4c1fac9d0c2c36616aaee2",
+          "logical": "d2b97ba962d7cc6eb1473a81b17d1b2f25f0d29880a278e42448789d8fbb946e",
+          "ms": 31061,
+          "input": 1750,
+          "output": 697,
+          "promptMs": 4051.037,
+          "decodeMs": 27001.894,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "35b",
+      "method": "focused",
+      "id": "extract",
+      "measuredNow": false,
+      "receipt": "32e042974681ebd1cbdf7f52c548b7e707bcbdfd65228468dd948e1368e7cac5",
+      "inputHash": "5ba2e8459f64658b2e64256430a46004d01646d3867f47fa2c9ac093124287c6",
+      "ms": 124831,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "roster": 7,
+      "claims": 18,
+      "selected": [
+        "technical",
+        "technical",
+        "technical",
+        "operations",
+        "senior"
+      ],
+      "correct": 3,
+      "support": "technical",
+      "rtoHours": 4,
+      "rpoHours": 24,
+      "restoreEvidence": "unknown",
+      "calls": [
+        {
+          "task": "extract-identify",
+          "wire": "347245376b480f0c07613c2d2b68d62df59f11426804614ffd0b1d71572315d3",
+          "logical": "2e60efd0f9f5cd52fed8283b4df5428fa787a37c04ebfba566ff3b1a6c6accfe",
+          "ms": 27321,
+          "input": 5626,
+          "output": 132,
+          "promptMs": 21469.901,
+          "decodeMs": 5842.37,
+          "finish": "stop"
+        },
+        {
+          "task": "extract-guided",
+          "wire": "d2ec4b307df16827d4b2500618bea49e2a7f27b25d6a839404742ea8036e5c5b",
+          "logical": "3648d674c1bda2abb729c00574d0f9ed975e5aaab76233df225e1107aeaa1fd5",
+          "ms": 97425,
+          "input": 6102,
+          "output": 1944,
+          "promptMs": 19380.31,
+          "decodeMs": 78023.922,
+          "finish": "stop"
+        }
+      ],
+      "restoreResultSelection": "unknown"
+    },
+    {
+      "model": "35b",
+      "method": "focused",
+      "id": "draft10",
+      "measuredNow": false,
+      "receipt": "6171488348b57ce426b7c4d0154a67908f416b00d487bdf6b7f88f7dcb5451e6",
+      "inputHash": "1487af3c23e72fd86b87f98719ba6a982c25fb811e5e1ff93ade21fd8cace7bc",
+      "ms": 99706,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "compiled": true,
+      "coverage": 0,
+      "headlines": 11,
+      "medianWords": 44,
+      "wordCounts": [
+        47,
+        50,
+        47,
+        41,
+        52,
+        40,
+        39,
+        43,
+        44,
+        36,
+        45
+      ],
+      "over35": 11,
+      "briefing": {
+        "leadership": {
+          "local": true,
+          "centre": true,
+          "escalation": true,
+          "normalUse": false
+        },
+        "operations": {
+          "uncertainPermission": true,
+          "reconciliation": true,
+          "handover": true
+        },
+        "technology": {
+          "source": true,
+          "protectionTrigger": false,
+          "restore": true,
+          "reconnection": false
+        }
+      },
+      "timingTargetAtRound4": false,
+      "calls": [
+        {
+          "task": "draft10-controlled",
+          "wire": "3ab66a34fe2bcc4436f6fb09abc66b60b55c403545ad895ed9e463bc066911a4",
+          "logical": "2028454aac333280d0baedf64bda9f1064b8bca80fb1fc8826a910ce415c9070",
+          "ms": 99606,
+          "input": 2179,
+          "output": 2274,
+          "promptMs": 7503.876,
+          "decodeMs": 92086.942,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "35b",
+      "method": "focused",
+      "id": "decision10-5",
+      "measuredNow": false,
+      "receipt": "5b9c99248d9c1f76ae8f6c89e4a4ade33d67a9d96bd715613be69a6ceab61dd7",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 16108,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "advice": "hold",
+      "checks": "supported",
+      "approval": "unclear",
+      "authority": "partial",
+      "disagreement": true,
+      "matchedArchivedGptActions": 3,
+      "matchedArchivedGptConditions": 2,
+      "matchedArchivedGptAll": false,
+      "calls": [
+        {
+          "task": "decision10-5-separate",
+          "wire": "b845d1081faf757cf976fb6ebc8d6fdfd34cf4551e1529cb1a86eac6b3928a26",
+          "logical": "dac0688637549cdf23d661ae4fb077a74c7630ee70c02cce389962170ea60d58",
+          "ms": 16094,
+          "input": 1439,
+          "output": 275,
+          "promptMs": 4940.087,
+          "decodeMs": 11148.99,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "35b",
+      "method": "focused",
+      "id": "report10",
+      "measuredNow": false,
+      "receipt": "19e7a75710ddd4ad51e897e549cda26b738e4557509578a8f0ddb375fd1a9236",
+      "inputHash": "0f610e2815b47733ead975598b27bafe0d43e7d4e1d3e0443fdaca56bcc3af75",
+      "ms": 36724,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "aar": {
+        "populated": 3,
+        "findings": 10,
+        "quotes": 10,
+        "full": 10,
+        "proposals": 5,
+        "excess": 0,
+        "duplicateProposals": 0,
+        "previous": 0,
+        "decisions": 5,
+        "gaps": 5,
+        "hold": true,
+        "holdSentence": true,
+        "directorSentence": true,
+        "limitNotes": 0,
+        "flags": []
+      },
+      "calls": [
+        {
+          "task": "report10-select1",
+          "wire": "9a8f3cdb98810df308d5ce1d8c3e255abf310be18cce05bb62897744a96a0457",
+          "logical": "d834aec84c3b337553e2e927065016937bb47946a1b035821a92fe683e2add2b",
+          "ms": 14188,
+          "input": 2462,
+          "output": 143,
+          "promptMs": 8109.077,
+          "decodeMs": 6072.764,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select2",
+          "wire": "24248bc25c8da9f8e6842df90ff4a7017f45b88e334afc4a7eedd8ffc88ba532",
+          "logical": "d1ccd31b6b0855cb0042c0693f2d4979672a73ba41b9916b14b391ddd8a3396f",
+          "ms": 9497,
+          "input": 1975,
+          "output": 83,
+          "promptMs": 5812.766,
+          "decodeMs": 3679.43,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select3",
+          "wire": "4181b432561045fae92a75b54bf176bc82a815bba1c8675e006a8e3c9a95d1e4",
+          "logical": "50149b09d64cf178a08ead2272aba0e08d4aab517fdf8c23e416381ca4b0baaa",
+          "ms": 13015,
+          "input": 2912,
+          "output": 93,
+          "promptMs": 9063.595,
+          "decodeMs": 3945.841,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "35b",
+      "method": "direct",
+      "id": "decision10-5",
+      "measuredNow": false,
+      "receipt": "565feed78163e10d62df37cc814fa3e0e23a34e8313189974ad42377214e8ab6",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 30845,
+      "schema": true,
+      "app": false,
+      "pass": false,
+      "calls": [
+        {
+          "task": "decision10-5",
+          "wire": "6c29370513584d1d25993a5bcac68900b4a41972240fea14acc99ac033436532",
+          "logical": "d2b97ba962d7cc6eb1473a81b17d1b2f25f0d29880a278e42448789d8fbb946e",
+          "ms": 30845,
+          "input": 1761,
+          "output": 633,
+          "promptMs": 5307.869,
+          "decodeMs": 25531.304,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "e4b",
+      "method": "focused",
+      "id": "extract",
+      "measuredNow": true,
+      "receipt": "8c954c4f9f9abcb88e19293c4052f6a0d66938ddf3280ca63506530bad23e23f",
+      "inputHash": "5ba2e8459f64658b2e64256430a46004d01646d3867f47fa2c9ac093124287c6",
+      "ms": 58385,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "roster": 7,
+      "claims": 18,
+      "selected": [
+        "operations",
+        "operations",
+        "operations",
+        "operations",
+        "operations"
+      ],
+      "correct": 1,
+      "support": "operations",
+      "rtoHours": 4,
+      "rpoHours": 24,
+      "restoreEvidence": "unknown",
+      "calls": [
+        {
+          "task": "extract-identify",
+          "wire": "d3811f63fd46cc142b24c04e404253001251d084ae245b40d622904b669776c7",
+          "logical": "2e60efd0f9f5cd52fed8283b4df5428fa787a37c04ebfba566ff3b1a6c6accfe",
+          "ms": 18580,
+          "input": 5729,
+          "output": 212,
+          "promptMs": 14519.984,
+          "decodeMs": 4042.188,
+          "finish": "stop"
+        },
+        {
+          "task": "extract-guided",
+          "wire": "cabfd9c01e81bdc232b28d9c31af7a3c760ddc2bb521e7283422b9ab4c8922a5",
+          "logical": "6082a5a3168b47905fe76611686dad26796e9f2d0f1cdb22b7ad3b3a3f858975",
+          "ms": 39700,
+          "input": 6178,
+          "output": 1385,
+          "promptMs": 13490.027,
+          "decodeMs": 26186.209,
+          "finish": "stop"
+        }
+      ],
+      "restoreResultSelection": "unknown"
+    },
+    {
+      "model": "e4b",
+      "method": "focused",
+      "id": "draft10",
+      "measuredNow": false,
+      "receipt": "3c3f4f50c42cd86e51c09e5aa4997c4edaacd3417e85a981e89d12d17d520e98",
+      "inputHash": "1487af3c23e72fd86b87f98719ba6a982c25fb811e5e1ff93ade21fd8cace7bc",
+      "ms": 34685,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "compiled": true,
+      "coverage": 0,
+      "headlines": 1,
+      "medianWords": 10,
+      "wordCounts": [
+        10,
+        11,
+        15,
+        9,
+        8,
+        7,
+        10,
+        9,
+        10,
+        11,
+        10
+      ],
+      "over35": 0,
+      "briefing": {
+        "leadership": {
+          "local": true,
+          "centre": true,
+          "escalation": false,
+          "normalUse": true
+        },
+        "operations": {
+          "uncertainPermission": false,
+          "reconciliation": true,
+          "handover": true
+        },
+        "technology": {
+          "source": false,
+          "protectionTrigger": false,
+          "restore": true,
+          "reconnection": true
+        }
+      },
+      "timingTargetAtRound4": false,
+      "calls": [
+        {
+          "task": "draft10-controlled",
+          "wire": "43b59a2f974c97e0243c70379b0ed199124bcb58c6373690f4ca904bbe98f5fb",
+          "logical": "2028454aac333280d0baedf64bda9f1064b8bca80fb1fc8826a910ce415c9070",
+          "ms": 34484,
+          "input": 2216,
+          "output": 1749,
+          "promptMs": 2368.425,
+          "decodeMs": 32097.377,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "e4b",
+      "method": "focused",
+      "id": "decision10-5",
+      "measuredNow": false,
+      "receipt": "029cee85ab9329ea485190c1b11141f534839c2e7fa3620f8caa703e3866d148",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 7007,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "advice": "a",
+      "checks": "supported",
+      "approval": "supported",
+      "authority": "partial",
+      "disagreement": true,
+      "matchedArchivedGptActions": 2,
+      "matchedArchivedGptConditions": 1,
+      "matchedArchivedGptAll": false,
+      "calls": [
+        {
+          "task": "decision10-5-separate",
+          "wire": "f8d55e5d3420307936e20c8a9ba8a8d60c1a76cfb2073c6cb714427f5f2db683",
+          "logical": "dac0688637549cdf23d661ae4fb077a74c7630ee70c02cce389962170ea60d58",
+          "ms": 6994,
+          "input": 1453,
+          "output": 300,
+          "promptMs": 1389.015,
+          "decodeMs": 5592.663,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "e4b",
+      "method": "focused",
+      "id": "report10",
+      "measuredNow": false,
+      "receipt": "d2415e21fbd1fc7589dafda3dcdb3d028c0115c615ec9d5ef806906cecb4cf24",
+      "inputHash": "0f610e2815b47733ead975598b27bafe0d43e7d4e1d3e0443fdaca56bcc3af75",
+      "ms": 15856,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "aar": {
+        "populated": 3,
+        "findings": 15,
+        "quotes": 15,
+        "full": 15,
+        "proposals": 5,
+        "excess": 0,
+        "duplicateProposals": 0,
+        "previous": 0,
+        "decisions": 5,
+        "gaps": 5,
+        "hold": true,
+        "holdSentence": true,
+        "directorSentence": true,
+        "limitNotes": 0,
+        "flags": []
+      },
+      "calls": [
+        {
+          "task": "report10-select1",
+          "wire": "ea602c9618c4153dd11bef5168f0385697746a3936119b79334903ca65fb0c70",
+          "logical": "d834aec84c3b337553e2e927065016937bb47946a1b035821a92fe683e2add2b",
+          "ms": 5551,
+          "input": 2504,
+          "output": 140,
+          "promptMs": 2779.082,
+          "decodeMs": 2763.329,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select2",
+          "wire": "932924abcd603489285a69784162c34b90c059eb7358d9a2d2a64d1f0117d5fc",
+          "logical": "d1ccd31b6b0855cb0042c0693f2d4979672a73ba41b9916b14b391ddd8a3396f",
+          "ms": 3838,
+          "input": 2013,
+          "output": 84,
+          "promptMs": 2087.236,
+          "decodeMs": 1744.448,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select3",
+          "wire": "cabc7bc5e5d544c4bc14b8c49c09ac83965fccd2cd97d9c3e641f16a7b1ad56d",
+          "logical": "50149b09d64cf178a08ead2272aba0e08d4aab517fdf8c23e416381ca4b0baaa",
+          "ms": 6429,
+          "input": 2987,
+          "output": 152,
+          "promptMs": 3464.231,
+          "decodeMs": 2955.022,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "e4b",
+      "method": "direct",
+      "id": "decision10-5",
+      "measuredNow": false,
+      "receipt": "bb4832c20b9545c230127b96f2f8233575f42a8e7c3537a708b1a6b7c38585c1",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 19291,
+      "schema": true,
+      "app": false,
+      "pass": false,
+      "calls": [
+        {
+          "task": "decision10-5",
+          "wire": "bdddd5b84ca63ab1b7b6595c25a6b2df8d14604a085eef5d11adf6ab6e42197b",
+          "logical": "d2b97ba962d7cc6eb1473a81b17d1b2f25f0d29880a278e42448789d8fbb946e",
+          "ms": 19291,
+          "input": 1786,
+          "output": 619,
+          "promptMs": 7590.603,
+          "decodeMs": 11691.529,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "a4b",
+      "method": "focused",
+      "id": "extract",
+      "measuredNow": true,
+      "receipt": "1126a6ca4f4da5b7b854bdd1d8ef2f8e828e4bb5c67b726eef28b7ed59b62d7f",
+      "inputHash": "5ba2e8459f64658b2e64256430a46004d01646d3867f47fa2c9ac093124287c6",
+      "ms": 165739,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "roster": 7,
+      "claims": 17,
+      "selected": [
+        "technical",
+        "senior",
+        "technical",
+        "operations",
+        "senior"
+      ],
+      "correct": 4,
+      "support": "technical",
+      "rtoHours": 4,
+      "rpoHours": 24,
+      "restoreEvidence": "omitted",
+      "calls": [
+        {
+          "task": "extract-identify",
+          "wire": "6bb8fc8f354e5168cee0543cd136ca55791d1ff5d872aa334b5063409f23797c",
+          "logical": "2e60efd0f9f5cd52fed8283b4df5428fa787a37c04ebfba566ff3b1a6c6accfe",
+          "ms": 51468,
+          "input": 5733,
+          "output": 112,
+          "promptMs": 43945.597,
+          "decodeMs": 7506.055,
+          "finish": "stop"
+        },
+        {
+          "task": "extract-guided",
+          "wire": "937be9634f5f6a57e2689b1904345a6abab0717cd421ac05e2e38f722978c57e",
+          "logical": "282e50e8f62d26a2b620c08dc49670846c0c8b171b5d59ca023ad68ac6458a71",
+          "ms": 114179,
+          "input": 6186,
+          "output": 973,
+          "promptMs": 51905.244,
+          "decodeMs": 62247.142,
+          "finish": "stop"
+        }
+      ],
+      "restoreResultSelection": "not-found"
+    },
+    {
+      "model": "a4b",
+      "method": "focused",
+      "id": "draft10",
+      "measuredNow": true,
+      "receipt": "6bc6d02103a6e33dcfc18c5c62fb96d5583539d290e35188dffe75374fdc2274",
+      "inputHash": "1487af3c23e72fd86b87f98719ba6a982c25fb811e5e1ff93ade21fd8cace7bc",
+      "ms": 119196,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "compiled": true,
+      "coverage": 0,
+      "headlines": 10,
+      "medianWords": 8,
+      "wordCounts": [
+        9,
+        7,
+        10,
+        8,
+        8,
+        7,
+        9,
+        9,
+        8,
+        10,
+        8
+      ],
+      "over35": 0,
+      "briefing": {
+        "leadership": {
+          "local": true,
+          "centre": true,
+          "escalation": true,
+          "normalUse": true
+        },
+        "operations": {
+          "uncertainPermission": true,
+          "reconciliation": true,
+          "handover": true
+        },
+        "technology": {
+          "source": true,
+          "protectionTrigger": false,
+          "restore": true,
+          "reconnection": false
+        }
+      },
+      "timingTargetAtRound4": false,
+      "calls": [
+        {
+          "task": "draft10-controlled",
+          "wire": "6ef3fe7f53fdfcad4120df773dda272af6c22d8e24c716b31c7fb4cfedd09aa7",
+          "logical": "2028454aac333280d0baedf64bda9f1064b8bca80fb1fc8826a910ce415c9070",
+          "ms": 119022,
+          "input": 2220,
+          "output": 1755,
+          "promptMs": 15156.88,
+          "decodeMs": 103845.673,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "a4b",
+      "method": "focused",
+      "id": "decision10-5",
+      "measuredNow": true,
+      "receipt": "fb52551b4e095156dc26bd067847836fe4338527bc99a6a311c458cb2b54075e",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 27535,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "advice": "hold",
+      "checks": "supported",
+      "approval": "unclear",
+      "authority": "unclear",
+      "disagreement": true,
+      "matchedArchivedGptActions": 4,
+      "matchedArchivedGptConditions": 2,
+      "matchedArchivedGptAll": true,
+      "calls": [
+        {
+          "task": "decision10-5-separate",
+          "wire": "cf7dc5e7a603227ff993fb5cafe0b65e6c39c78e48ed1799e32cd8da848dbbfa",
+          "logical": "dac0688637549cdf23d661ae4fb077a74c7630ee70c02cce389962170ea60d58",
+          "ms": 27519,
+          "input": 1457,
+          "output": 321,
+          "promptMs": 8842.866,
+          "decodeMs": 18668.602,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "a4b",
+      "method": "focused",
+      "id": "report10",
+      "measuredNow": true,
+      "receipt": "172159d5c9ff7141bc2be1d40779d6f520443cde0ca7d8fe06474924da29db4c",
+      "inputHash": "0f610e2815b47733ead975598b27bafe0d43e7d4e1d3e0443fdaca56bcc3af75",
+      "ms": 74070,
+      "schema": true,
+      "app": true,
+      "pass": true,
+      "aar": {
+        "populated": 3,
+        "findings": 15,
+        "quotes": 15,
+        "full": 15,
+        "proposals": 5,
+        "excess": 0,
+        "duplicateProposals": 0,
+        "previous": 0,
+        "decisions": 5,
+        "gaps": 5,
+        "hold": true,
+        "holdSentence": true,
+        "directorSentence": true,
+        "limitNotes": 0,
+        "flags": []
+      },
+      "calls": [
+        {
+          "task": "report10-select1",
+          "wire": "ccc9f1787a3d0f0c757d011dbb00ed9dd0088632d98e55cc4af74be976c06208",
+          "logical": "d834aec84c3b337553e2e927065016937bb47946a1b035821a92fe683e2add2b",
+          "ms": 24989,
+          "input": 2508,
+          "output": 135,
+          "promptMs": 16374.477,
+          "decodeMs": 8605.944,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select2",
+          "wire": "f25af878fa5b47126abdeca4ebad32bd6d01660d484c2bd4af862d2e812663b1",
+          "logical": "d1ccd31b6b0855cb0042c0693f2d4979672a73ba41b9916b14b391ddd8a3396f",
+          "ms": 18915,
+          "input": 2017,
+          "output": 83,
+          "promptMs": 13085.469,
+          "decodeMs": 5821.274,
+          "finish": "stop"
+        },
+        {
+          "task": "report10-select3",
+          "wire": "499cf2b88394ca27975702af5cc6f49e5faae0e281222643e38e29588a0318d9",
+          "logical": "50149b09d64cf178a08ead2272aba0e08d4aab517fdf8c23e416381ca4b0baaa",
+          "ms": 30121,
+          "input": 2991,
+          "output": 142,
+          "promptMs": 20536.169,
+          "decodeMs": 9574.951,
+          "finish": "stop"
+        }
+      ]
+    },
+    {
+      "model": "a4b",
+      "method": "direct",
+      "id": "decision10-5",
+      "measuredNow": true,
+      "receipt": "458d5d7fe3b32c74e2a4ba0cc2e0fe3cd4f03f02303b1235369d0d7cf743f42c",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "ms": 54529,
+      "schema": true,
+      "app": false,
+      "pass": false,
+      "calls": [
+        {
+          "task": "decision10-5",
+          "wire": "56260ba077adc1fcf601c1e1d978311b1e466bf81d97ddda21ee7a8a4d2797f9",
+          "logical": "d2b97ba962d7cc6eb1473a81b17d1b2f25f0d29880a278e42448789d8fbb946e",
+          "ms": 54529,
+          "input": 1790,
+          "output": 606,
+          "promptMs": 19097.411,
+          "decodeMs": 35422.259,
+          "finish": "stop"
+        }
+      ]
+    }
+  ]
+}

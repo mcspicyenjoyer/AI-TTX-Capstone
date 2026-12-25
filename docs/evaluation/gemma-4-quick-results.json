@@ -1,0 +1,325 @@
+{
+  "title": "ClassHub Gemma 4 quick check, synthetic evaluator material only",
+  "at": "2026-12-23T15:35:10.933Z",
+  "ended": "2026-12-23T15:38:44.739Z",
+  "studyHash": "bd4797d65b238f343d3aa9f4075c935acd750d97b8b83d1514b36bebd9c13f30",
+  "suite": "e9098f84deb5f32a993c973bdbe45cc11ee6f1c7cca9ad7fdd9a8f9d2f30fb5f",
+  "model": "gemma-4-E4B-it-Q4_K_M.gguf",
+  "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+  "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+  "runtime": "llama.cpp b13589 Vulkan",
+  "seed": 211,
+  "temperature": 0.2,
+  "topP": 0.85,
+  "profile": {
+    "ctx": 24576,
+    "kv": "q8_0",
+    "ngl": 99,
+    "ub": 512,
+    "threads": 8,
+    "batch": 1024,
+    "extra": [
+      "--reasoning-budget",
+      "0"
+    ]
+  },
+  "offlineLimitsSeconds": {
+    "draft": 240,
+    "decision": 180,
+    "report": 180
+  },
+  "hardware": {
+    "loadMs": 6135,
+    "minimumAvailableGiB": 13.411,
+    "minimumCommitHeadroomGiB": 6.491,
+    "samples": 107,
+    "offload": "43/43 layers; lazy CPU mapping for embeddings"
+  },
+  "rows": [
+    {
+      "method": "direct",
+      "id": "decision10-5",
+      "kind": "decision",
+      "ms": 19291,
+      "app": false,
+      "schema": true,
+      "pass": false,
+      "compare": {
+        "nLabels": 4,
+        "labels": 0,
+        "nConditions": 2,
+        "conditions": 0,
+        "advice": "invalid",
+        "match": false,
+        "actionLabels": [
+          "invalid",
+          "invalid",
+          "invalid",
+          "invalid"
+        ],
+        "conditionLabels": [
+          "invalid",
+          "invalid"
+        ],
+        "all": false
+      },
+      "receipt": "bb4832c20b9545c230127b96f2f8233575f42a8e7c3537a708b1a6b7c38585c1",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "calls": [
+        {
+          "receipt": "07940c8e72ad5dd4c3ad624c60052b7f5e35ac91fb61f8eb0301fdf098bf7ac9",
+          "request": "bdddd5b84ca63ab1b7b6595c25a6b2df8d14604a085eef5d11adf6ab6e42197b",
+          "ms": 19291,
+          "input": 1786,
+          "output": 619,
+          "promptMs": 7590.603,
+          "decodeMs": 11691.529,
+          "finish": "stop"
+        }
+      ],
+      "archivedQwen": {
+        "4b": {
+          "ms": 12250,
+          "pass": true,
+          "advice": "a"
+        },
+        "9b": {
+          "ms": 31061,
+          "pass": true,
+          "advice": "a"
+        },
+        "35b": {
+          "ms": 30845,
+          "pass": false,
+          "failure": "condition quotation",
+          "advice": "invalid"
+        }
+      }
+    },
+    {
+      "method": "focused",
+      "id": "draft10",
+      "kind": "draft",
+      "ms": 34685,
+      "app": true,
+      "schema": true,
+      "pass": true,
+      "package": {
+        "positions": 5,
+        "information": 6,
+        "compiled": true,
+        "coverage": 0
+      },
+      "receipt": "3c3f4f50c42cd86e51c09e5aa4997c4edaacd3417e85a981e89d12d17d520e98",
+      "inputHash": "1487af3c23e72fd86b87f98719ba6a982c25fb811e5e1ff93ade21fd8cace7bc",
+      "calls": [
+        {
+          "receipt": "d43fb5f27d25b1c8b91ecd47587b575fcaf8b0d4d8b1f37216710c54e7b05d8a",
+          "request": "43b59a2f974c97e0243c70379b0ed199124bcb58c6373690f4ca904bbe98f5fb",
+          "ms": 34484,
+          "input": 2216,
+          "output": 1749,
+          "promptMs": 2368.425,
+          "decodeMs": 32097.377,
+          "finish": "stop"
+        }
+      ],
+      "archivedQwen": {
+        "4b": {
+          "ms": 35168,
+          "pass": true
+        },
+        "9b": {
+          "ms": 72881,
+          "pass": true
+        },
+        "35b": {
+          "ms": 99706,
+          "pass": true
+        }
+      }
+    },
+    {
+      "method": "focused",
+      "id": "decision10-5",
+      "kind": "decision",
+      "ms": 7007,
+      "app": true,
+      "schema": true,
+      "pass": true,
+      "compare": {
+        "nLabels": 4,
+        "labels": 2,
+        "nConditions": 2,
+        "conditions": 1,
+        "advice": "a",
+        "match": false,
+        "actionLabels": [
+          "partial",
+          "missing",
+          "partial",
+          "missing"
+        ],
+        "conditionLabels": [
+          "supported",
+          "supported"
+        ],
+        "all": false
+      },
+      "receipt": "029cee85ab9329ea485190c1b11141f534839c2e7fa3620f8caa703e3866d148",
+      "inputHash": "53482fd1e0e0b5a5f65bde8fb087df42d8ec86534b677544c786bbc8298f89f4",
+      "calls": [
+        {
+          "receipt": "f18786c0e385a4274d1f7303c292adf576a1912c734b91ca324fade7e7214a8d",
+          "request": "f8d55e5d3420307936e20c8a9ba8a8d60c1a76cfb2073c6cb714427f5f2db683",
+          "ms": 6994,
+          "input": 1453,
+          "output": 300,
+          "promptMs": 1389.015,
+          "decodeMs": 5592.663,
+          "finish": "stop"
+        }
+      ],
+      "archivedQwen": {
+        "4b": {
+          "ms": 6952,
+          "pass": true,
+          "advice": "hold"
+        },
+        "9b": {
+          "ms": 14089,
+          "pass": true,
+          "advice": "hold"
+        },
+        "35b": {
+          "ms": 16108,
+          "pass": true,
+          "advice": "hold"
+        }
+      }
+    },
+    {
+      "method": "focused",
+      "id": "report10",
+      "kind": "report",
+      "ms": 15856,
+      "app": true,
+      "schema": true,
+      "pass": true,
+      "citations": {
+        "references": 15,
+        "literal": 15,
+        "unknownRecord": 0,
+        "wrongKind": 0,
+        "wrongPosition": 0,
+        "older": 0,
+        "invalidIds": 0
+      },
+      "aar": {
+        "populated": 3,
+        "findings": 15,
+        "quotes": 15,
+        "full": 15,
+        "proposals": 5,
+        "excess": 0,
+        "duplicateProposals": 0,
+        "previous": 0,
+        "decisions": 5,
+        "gaps": 5,
+        "hold": true,
+        "holdSentence": true,
+        "directorSentence": true,
+        "limitNotes": 0,
+        "flags": []
+      },
+      "receipt": "d2415e21fbd1fc7589dafda3dcdb3d028c0115c615ec9d5ef806906cecb4cf24",
+      "inputHash": "0f610e2815b47733ead975598b27bafe0d43e7d4e1d3e0443fdaca56bcc3af75",
+      "calls": [
+        {
+          "receipt": "5403c45cbadff4c84972d223b2f6b2c6adf76fa9a66d210e8c83bf18878b6102",
+          "request": "ea602c9618c4153dd11bef5168f0385697746a3936119b79334903ca65fb0c70",
+          "ms": 5551,
+          "input": 2504,
+          "output": 140,
+          "promptMs": 2779.082,
+          "decodeMs": 2763.329,
+          "finish": "stop"
+        },
+        {
+          "receipt": "8a30c0fc2c7fc41307d0cda4e34fa85451c65354062ad9e4706a5ff56271d06c",
+          "request": "932924abcd603489285a69784162c34b90c059eb7358d9a2d2a64d1f0117d5fc",
+          "ms": 3838,
+          "input": 2013,
+          "output": 84,
+          "promptMs": 2087.236,
+          "decodeMs": 1744.448,
+          "finish": "stop"
+        },
+        {
+          "receipt": "84342614177566654fc7f4bca135a5b2f940dd73af8da0e1d27c5f0fcca8ed5f",
+          "request": "cabc7bc5e5d544c4bc14b8c49c09ac83965fccd2cd97d9c3e641f16a7b1ad56d",
+          "ms": 6429,
+          "input": 2987,
+          "output": 152,
+          "promptMs": 3464.231,
+          "decodeMs": 2955.022,
+          "finish": "stop"
+        }
+      ],
+      "archivedQwen": {
+        "4b": {
+          "ms": 16656,
+          "pass": true
+        },
+        "9b": {
+          "ms": 33231,
+          "pass": true
+        },
+        "35b": {
+          "ms": 36724,
+          "pass": true
+        }
+      }
+    },
+    {
+      "method": "direct",
+      "id": "draft10",
+      "kind": "draft",
+      "ms": 130200,
+      "app": false,
+      "schema": true,
+      "pass": false,
+      "receipt": "98e9e2cc8c86b971e66e16138b8f19c1a3d45ab2538c6d6c888d227548b8f2ae",
+      "inputHash": "1487af3c23e72fd86b87f98719ba6a982c25fb811e5e1ff93ade21fd8cace7bc",
+      "calls": [
+        {
+          "receipt": "82dc5a1855f38f691fe95c18de91076afe7ca1d8217fcc7c0ced0ef1f9e29028",
+          "request": "0d9124c43daa50ca48e72dc16a344ba216c9c307b96217700b19cdab7c2205d0",
+          "ms": 130200,
+          "input": 8172,
+          "output": 6024,
+          "promptMs": 14150.648,
+          "decodeMs": 116028.905,
+          "finish": "stop"
+        }
+      ],
+      "archivedQwen": {
+        "4b": {
+          "ms": 126740,
+          "pass": false,
+          "failure": "role assignment"
+        },
+        "9b": {
+          "ms": 288188,
+          "pass": false,
+          "failure": "decision structure"
+        },
+        "35b": {
+          "ms": 231042,
+          "pass": false,
+          "failure": "decision structure"
+        }
+      }
+    }
+  ]
+}
