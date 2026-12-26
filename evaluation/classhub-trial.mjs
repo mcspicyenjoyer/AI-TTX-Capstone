@@ -18,15 +18,14 @@ import {
   resolveCodexExecutable,
   runCodexExtraction,
   runCodexStructured,
-  GENERATION_DEADLINE_MS,
-  GENERATION_REASONING_EFFORT,
 } from '../src/server/codex-extraction.js';
+import { runCodexGeneration } from '../src/server/codex-generation.js';
 import { resolveExtraction } from '../src/server/extraction-prompt.js';
 import { GenerationService, packagePlayers } from '../src/server/generation-service.js';
 import { GenerationStore } from '../src/server/generation-store.js';
 import { contentHash } from '../src/server/integrity.js';
-import { generationProviderSchema, generationSchemaVersion } from '../src/contracts/generation.js';
-import { generationPrompt, validateGeneratedPlan } from '../src/server/generation-content.js';
+import { GenerationJobSchema, generationSchemaVersion } from '../src/contracts/generation.js';
+import { validateGeneratedPlan } from '../src/server/generation-content.js';
 import { ArtefactImageService } from '../src/server/artefact-image-service.js';
 import { runCodexImage } from '../src/server/codex-images.js';
 import { ExerciseService } from '../src/server/exercise-service.js';
@@ -548,22 +547,10 @@ async function generate() {
   const exe = resolveCodexExecutable('auto'),
     dir = prepareDataDirectory(join(root, 'text-worker'));
   await auditCodexBoundary(exe, dir);
-  await prepareCodex(
-    exe,
-    dir,
-    generationProviderSchema(job.familyId),
-    'Compose structured synthetic tabletop packages from confirmed profile evidence, with a realistic storyline. Do not use tools. Return only the requested JSON.',
-  );
   let result;
   try {
     result = {
-      ...(await runCodexStructured(
-        exe,
-        dir,
-        generationPrompt(job.profile, job.target, job.familyId, job.branchWordingVersion),
-        undefined,
-        { effort: GENERATION_REASONING_EFFORT, deadlineMs: GENERATION_DEADLINE_MS },
-      )),
+      ...(await runCodexGeneration(exe, dir, readStored(GenerationJobSchema, job))),
       failed: false,
     };
   } catch (err) {
@@ -575,7 +562,7 @@ async function generate() {
   if (receipt.saved) save('package', { id: job.id });
   else if (result.output) {
     try {
-      validateGeneratedPlan(result.output, job.profile, job.target);
+      validateGeneratedPlan(result.output, job.profile, job.target, true, job.branchWordingVersion);
     } catch (err) {
       console.error(err.message);
     }
