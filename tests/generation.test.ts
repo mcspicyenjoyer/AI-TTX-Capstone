@@ -224,8 +224,8 @@ test('the internal rubric follows the queued wording from worker prompt to each 
     item.facilitatorNotes = item.facilitatorNotes.filter((n) => n !== 'suppliers-by-facilitator');
 
   const queued = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
-  assert.equal(queued.branchWordingVersion, 'decision-evidence-3');
-  function complete(draft: PackageDraft) {
+  assert.equal(queued.branchWordingVersion, 'decision-evidence-4');
+  function complete(draft: PackageDraft, proposal = output) {
     const job = readStored(GenerationJobSchema, service.claim());
     assert.equal(job.id, draft.id);
     assert.equal(job.branchWordingVersion, draft.branchWordingVersion);
@@ -237,15 +237,20 @@ test('the internal rubric follows the queued wording from worker prompt to each 
     );
     const version = generationPromptVersionFor(job.profile, job.familyId, job.branchWordingVersion);
     assert.ok(
-      service.complete({ id: job.id, failed: false, output, inputTokens: 1, outputTokens: 1 })
-        .saved,
+      service.complete({
+        id: job.id,
+        failed: false,
+        output: proposal,
+        inputTokens: 1,
+        outputTokens: 1,
+      }).saved,
     );
     const pkg = service.get(actor, job.id).preview!;
     const questions = pkg.injects
       .flatMap((i) => i.roleBodies!.map((r) => r.body.split('Discussion:\n')[1] ?? ''))
       .join('\n');
     const criteria = pkg.injects.flatMap((i) => i.evaluationCriteria ?? []).join('\n');
-    for (const item of output.positions) {
+    for (const item of proposal.positions) {
       const inject = pkg.injects.find((i) => i.id === 'position-' + item.position)!;
       for (const [index, key] of item.expectedActions.entries()) {
         const action = inject.expectedActions![index]!;
@@ -256,16 +261,55 @@ test('the internal rubric follows the queued wording from worker prompt to each 
         );
       }
     }
-    return { prompt, version, questions, criteria };
+    return { prompt, version, questions, criteria, pkg };
   }
-  const current = complete(queued);
-  assert.equal(current.version, 'internal-support-3-scope-1');
+  const withPrivacy = structuredClone(output);
+  const first = withPrivacy.positions[0]!;
+  first.messages
+    .find((m) => m.roleId === 'business-leadership')!
+    .questions.push('check-personal-data');
+  first.expectedActions.push('check-personal-data');
+  first.evaluationCriteria.push('check-personal-data');
+  assert.doesNotThrow(() => validateGeneratedPlan(withPrivacy, profile, target));
+  const supplier = withFollowUps(generationPlan());
+  supplier.positions[0]!.messages[0]!.questions.push('check-personal-data');
+  assert.throws(
+    () =>
+      validateGeneratedPlan(
+        supplier,
+        generationProfile,
+        generationTarget,
+        true,
+        queued.branchWordingVersion,
+      ),
+    /family's questions/,
+  );
+  const current = complete(queued, withPrivacy);
+  assert.equal(current.version, 'internal-support-4-scope-1');
   assert.equal(current.prompt, generationPrompt(profile, target));
   assert.match(current.prompt, /B\.21\.4: practise who would decide/);
   assert.match(current.prompt, /BEFORE or AT the decision, not only in an optional branch/);
   assert.match(current.prompt, /backup-protection instruction, including its trigger/);
   assert.match(current.prompt, /Preserve qualifications like "where possible"/);
-  assert.match(current.questions, /when\? Who decides, who acts/);
+  assert.match(current.questions, /Which connections, if any, should we restrict\?/);
+  assert.equal(current.pkg.injects[1]!.title, 'Should we restrict any connections?');
+  assert.match(current.prompt, /opening briefingEvidence ONLY.*Do not repeat/);
+  assert.match(
+    current.prompt,
+    /duty and escalation trigger in business-leadership briefingEvidence/,
+  );
+  assert.match(current.prompt, /check-personal-data of business-leadership only, at update 1/);
+  assert.match(current.prompt, /alongside the support link in internal-it briefingEvidence/);
+  assert.match(current.prompt, /validate-engineering-integrity of internal-it only, at update 5/);
+  assert.match(current.prompt, /Do not repeat the team's discussion question/);
+  const privacy = 'Who would you ask to check whether personal data is affected, and when?';
+  assert.deepEqual(
+    current.pkg.injects[0]!.roleBodies!.filter((r) => r.body.includes(privacy)).map(
+      (r) => r.roleId,
+    ),
+    ['business-leadership'],
+  );
+  assert.match(current.criteria, /An outage alone does not establish a breach/);
   assert.match(current.questions, /Who decides what work can continue/);
   assert.match(current.questions, /Who checks the recovered work before use/);
   assert.doesNotMatch(current.questions, /who can approve reconnecting|Merlion|ClassHub/);
@@ -276,12 +320,28 @@ test('the internal rubric follows the queued wording from worker prompt to each 
     current.criteria,
     /off the live network where possible.*Consultation is not approval/,
   );
-  assert.match(
-    current.criteria,
-    /Permission to restore or reconnect does not by itself authorise normal use/,
-  );
+  assert.match(current.criteria, /checks before reconnection from approval for normal use/);
 
   // A worker starting after an upgrade must not change an earlier request's rubric.
+  const previous: PackageDraft = {
+    ...queued,
+    id: 'previous-job',
+    branchWordingVersion: 'decision-evidence-3',
+  };
+  assert.throws(
+    () => compileGeneratedPackage({ ...previous, plan: withPrivacy }, profile),
+    /family's questions/,
+  );
+  store.transaction(() => store.generation.save(previous, 'generation-requested'));
+  const v3 = complete(previous);
+  assert.equal(v3.version, 'internal-support-3-scope-1');
+  assert.match(v3.questions, /when\? Who decides, who acts/);
+  assert.equal(v3.pkg.injects[1]!.title, 'What needs to be disconnected?');
+  assert.match(
+    v3.criteria,
+    /Permission to restore or reconnect does not by itself authorise normal use/,
+  );
+  assert.doesNotMatch(v3.prompt, /check-personal-data|Which connections, if any/);
   const earlier: PackageDraft = {
     ...queued,
     id: 'earlier-job',

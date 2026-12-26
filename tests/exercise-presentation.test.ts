@@ -26,7 +26,7 @@ test('objective-coverage labels cover singular, range and missing coverage witho
   const display = problems.map(coverageText);
   assert(
     display.includes(
-      'Update 1 (limiting the disruption): check whether the team can get permission to disconnect equipment.',
+      'Update 1 (limiting the disruption): check whether the team can identify who may restrict connections.',
     ),
   );
   assert(
@@ -108,7 +108,7 @@ test('controlled option labels use sentence case and preserve domain acronyms an
   ];
   const original = JSON.stringify(values);
   assert.deepEqual(values.map(optionLabel), [
-    'Get permission to disconnect equipment',
+    'Identify who may restrict connections',
     'Ransom note',
     'PowerShell transcript',
     'More information needed',

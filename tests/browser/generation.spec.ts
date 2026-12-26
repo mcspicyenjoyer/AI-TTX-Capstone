@@ -64,20 +64,56 @@ test('a reconnection rule must reach the discussion in time, not only in an opti
     await page.route('**/api/packages/' + id + '/review', (route) =>
       route.fulfill({ json: service.review(actor, id, route.request().postDataJSON()) }),
     );
+    await page.route('**/api/packages/' + id + '/preparation', (route) =>
+      route.fulfill({ json: service.reviewPreparation(actor, id, route.request().postDataJSON()) }),
+    );
     await page.getByRole('button', { name: 'Prepare the exercise', exact: true }).click();
     const notice = page.getByRole('status', { name: 'Reconnection review' });
     await expect(notice).toContainText('Update 5: The team is asked');
+    await expect(
+      page.getByRole('tab', { name: /^2\. Should we restrict any connections\?/ }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByLabel('Questions for Business leadership', { exact: true })
+        .locator('option[value="check-personal-data"]'),
+    ).toHaveCount(1);
     await page.getByRole('tab', { name: /^5\. / }).click();
     await page
       .getByLabel('Evidence for Internal IT', { exact: true })
       .selectOption(['it', 'consult']);
     await page.getByRole('button', { name: 'Save edit', exact: true }).click();
     await expect(notice).toContainText('Internal IT has a duty');
+    // Moving the question requires two edits. The notice must survive the gap.
+    await page
+      .getByLabel('Questions for Service operations', { exact: true })
+      .selectOption(['check-dependencies']);
+    await page.getByRole('button', { name: 'Save edit', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save edit', exact: true })).toBeDisabled();
+    await expect(notice).toContainText('Internal IT has a duty');
     await page
       .getByLabel('Questions for Internal IT', { exact: true })
       .selectOption(['obtain-restoration-authority', 'validate-engineering-integrity']);
     await page.getByRole('button', { name: 'Save edit', exact: true }).click();
     await expect(notice).toHaveCount(0);
+
+    // Give IT the rule in the briefing instead of printing it beside the question.
+    await page.getByLabel('Evidence for Internal IT', { exact: true }).selectOption('it');
+    await page.getByRole('button', { name: 'Save edit', exact: true }).click();
+    await expect(notice).toContainText('Update 5: The team is asked');
+    await page.getByRole('tab', { name: /^Briefing/ }).click();
+    await page.getByLabel('Plan being exercised', { exact: true }).selectOption('test-plan');
+    await page
+      .getByLabel('Internal IT briefing', { exact: true })
+      .selectOption(['fs-support', 'consult']);
+    await page.getByRole('button', { name: 'Save briefing', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Save briefing', exact: true })).toBeDisabled();
+    await expect(notice).toHaveCount(0);
+    const preview = service.get(actor, id).preview!;
+    expect(preview.roles.find((r) => r.id === 'internal-it')!.briefing).toContain(value);
+    const message = preview.injects[4]!.roleBodies!.find((r) => r.roleId === 'internal-it')!.body;
+    expect(message).toContain('Who needs to be involved before reconnecting?');
+    expect(message).not.toContain(value);
   } finally {
     store.close();
   }
@@ -311,10 +347,10 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   ]);
   const coverage = page.getByRole('status', { name: 'Objective coverage', exact: true });
   await expect(coverage).toContainText(
-    'Update 1 (limiting the disruption): check whether the team can get permission to disconnect equipment.',
+    'Update 1 (limiting the disruption): check whether the team can identify who may restrict connections.',
   );
   await expect(coverage).toContainText(
-    'include "Get permission to disconnect equipment" under "What to assess in the response"',
+    'include "Identify who may restrict connections" under "What to assess in the response"',
   );
   await criteria.selectOption(covered);
   await page.getByRole('button', { name: 'Save edit', exact: true }).click();
