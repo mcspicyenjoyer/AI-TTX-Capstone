@@ -333,7 +333,9 @@ export async function parseSource(
     }
     return {
       units: bounded(units),
-      warnings: ['Reviewer-supplied synthetic evidence, not independently verified capability.'],
+      warnings: [
+        'Fictional answers supplied by the reviewer. They do not show what the organisation can do.',
+      ],
     };
   }
   if (input.content.length > Math.ceil(MAX_FILE_BYTES / 3) * 4)

@@ -230,7 +230,7 @@ export class IntakeService {
         claims: [],
         confirmedProfile: null,
       };
-      this.store.intakes.save(draft, actor, 'created', 'New synthetic organisation preparation.');
+      this.store.intakes.save(draft, actor, 'created', 'New fictional organisation preparation.');
       this.store.intakes.saveReceipt(actor.id, input.commandId, requestHash, draft);
       return this.get(actor, draft.id);
     });
@@ -373,7 +373,7 @@ export class IntakeService {
             });
           }
         },
-        `Imported synthetic source: ${source.title}. Native extraction is not reviewer acceptance.`,
+        `Imported fictional source: ${source.title}. Native extraction is not reviewer acceptance.`,
       );
     } finally {
       this.busy = false;
