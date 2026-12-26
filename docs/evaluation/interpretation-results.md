@@ -1,6 +1,6 @@
 # Five-position interpretation evaluation
 
-27 October 2026. Scope: frozen Teralqen `package-15` and its completed three-agent trial, plus the fifteen assistant-authored, user-reviewed synthetic response cases. No profile, intake, package, storyline or original exercise-record edits. This is a bounded prototype evaluation, not independent human effectiveness research.
+27 October 2026. Scope: frozen Teralqen `package-15` and its completed three-agent trial, plus the fifteen assistant-authored, user-reviewed fictional response cases. No profile, intake, package, storyline or original exercise-record edits. This is a bounded prototype evaluation, not independent human effectiveness research.
 
 ## Frozen protocol
 
@@ -70,6 +70,6 @@ A private SQLite backup preceded the additive v8 migration. Every existing table
 
 The first Docker verification attempt failed because its allowlist excluded the corpus/review fixtures. The allowlist now includes those exact test inputs; the rebuilt image passes. They are not copied into the runtime image. An initial browser test used a facilitator-only navigation button for a participant; the test now checks the participant's actual landing page, without relaxing the permission check or timeout.
 
-Raw evidence is private and external: `C:\Users\tanwm\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\LocalCache\Local\AI-TTX\interpretation\2026-10-27`. It includes attempt/usage records, per-call output, recipe/run hashes, migration fingerprints and UI captures. Only this aggregate report, synthetic corpus, recipe receipt, software and tests belong in Git. Any later report bundle must exclude credentials, raw databases and the rehearsal folder's three player `access.json` files. The private trial clarification transcripts remain outside the app record and are not AAR evidence.
+Raw evidence is private and external: `C:\Users\tanwm\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\LocalCache\Local\AI-TTX\interpretation\2026-10-27`. It includes attempt/usage records, per-call output, recipe/run hashes, migration fingerprints and UI captures. Only this aggregate report, fictional test answers, recipe receipt, software and tests belong in Git. Any later report bundle must exclude credentials, raw databases and the rehearsal folder's three player `access.json` files. The private trial clarification transcripts remain outside the app record and are not AAR evidence.
 
 Next: fixed-app-record AAR and minimal future-run clarification logging under ADR-034, then a branch-design proposal only. This result does not complete Form B's branch recommendation, ten-entry package, independent human evaluation or handover requirements.

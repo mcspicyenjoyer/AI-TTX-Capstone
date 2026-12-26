@@ -1,6 +1,6 @@
 # Merlion Tampines: subscription-assisted intake
 
-**1 December 2026.** The signed-in subscription produced a reviewable intake proposal from four synthetic Merlion statements. It did **not** produce a payment exercise. The [scenario comparison](merlion-profile-comparison-2026-12-01.md) tested ordinary package requests separately, on a different, confirmed profile.
+**1 December 2026.** The signed-in subscription produced a reviewable intake proposal from four fictional Merlion statements. It did **not** produce a payment exercise. The [scenario comparison](merlion-profile-comparison-2026-12-01.md) tested ordinary package requests separately, on a different, confirmed profile.
 
 ## What was sent
 

@@ -14,7 +14,7 @@ Use the locally supplied `references/GPT_ICT4011_Form_B_AI_Assisted_TTX.docx` (i
 | [Starting arrangements](#starting-arrangements-and-briefing) | The separate contact-route gate belonged to another project. It was withdrawn on 17 November (ADR-053, REQ-020). Do not reinstate it. Keep the briefing and facilitator acknowledgement. |
 | [Other work](#ownership-and-exercise-scope) | Support the separate operational development fixture. Do not mix tracks. A general readiness engine, two-attempt coaching and a tracker for closing improvement actions are outside the baseline. |
 
-The prototype uses synthetic material. Prior permission for a dated trial does not authorise another provider request, real data, deployment or paid fallback. The [decision register](DECISIONS.md) and [earlier scope record](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/PROJECT.md) retain those trial conditions.
+The prototype uses fictional material. Prior permission for a dated trial does not authorise another provider request, real data, deployment or paid fallback. The [decision register](DECISIONS.md) and [earlier scope record](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/PROJECT.md) retain those trial conditions.
 
 ### Form B traceability
 
@@ -35,7 +35,7 @@ FB IDs below map all twelve Project Objectives; numbered Project Scope items and
 | FB-11 / Objective 11; Validation and Testing Report | Controlled known-answer/human-reviewed evaluation of extraction, grounding, consistency, interpretation, branch choice, approval enforcement, manual fallback and usefulness. | REQ-012; QUALITY and evidence at each milestone, consolidated final report. |
 | FB-12 / Objective 12; User Guide and Handover Package; Final Demonstration, Capstone Report, and Presentation | Working prototype, source, technical docs, configuration/schemas/prompt templates/sample data/test notes, operating guide, handover, school-safe demo, capstone report and presentation. | REQ-011/012; final baseline acceptance and handover. |
 
-The Synthetic SME Reference Pack deliverable supports FB-03-07/11: a representative network diagram, optional continuity document, guided answers and expected facts. The authored company material is a starting point, not a completed reference pack. Keep the existing synthetic-only implementation constraint; Form B's allowance for redacted material does not require widening it.
+The fictional SME reference pack (named "Synthetic SME Reference Pack" in Form B) supports FB-03-07/11: a representative network diagram, optional continuity document, guided answers and expected facts. The authored company material is a starting point, not a completed reference pack. Keep the existing rule to use fictional data only; Form B's allowance for redacted material does not require widening it.
 
 ## Problem and users
 
@@ -49,12 +49,12 @@ Use the [Cyber Trust map](cyber-trust.md) alongside Form B. Record the relevant 
 
 - Agree roles using the [role guide](research/cyber-trust-exercise-roles.md) and confirmed plan. Assign each package role. Do not invent missing cover or confer business authority through an app account.
 - Brief participants on their own role and shared information, not private criteria, future updates or specialist weaknesses. No real calls, filings, payments or system changes.
-- Record gaps and their treatment. For an essential gap, review a synthetic assumption, narrow the exercise or hold. Preserve uncertainties and deliberately tested weaknesses. A hold blocks start.
+- Record gaps and their treatment. For an essential gap, review an assumption made for the exercise, narrow the exercise or hold. Preserve uncertainties and deliberately tested weaknesses. A hold blocks start.
 - At start, check the exact confirmed profile and current package and assignments. The facilitator acknowledges the briefing, gap decisions and exercise boundary. This does not count as an inject or certify readiness.
 
 ## Ownership and exercise scope
 
-The candidate owns the technical exercise across frontend, backend, integration and verification. The other worker owns operational content, rules and evaluation. Their [development handoff](operational-handoff.md) covers a runnable boundary, shared contracts, a synthetic example and tests, not a playable operational scenario. Coordinate [shared changes](architecture.md#exercise-based-implementation-ownership) before extending either track.
+The candidate owns the technical exercise across frontend, backend, integration and verification. The other worker owns operational content, rules and evaluation. Their [development handoff](operational-handoff.md) covers a runnable boundary, shared contracts, a fictional example and tests, not a playable operational scenario. Coordinate [shared changes](architecture.md#exercise-based-implementation-ownership) before extending either track.
 
 ## Target MVP and first slice
 
@@ -101,7 +101,7 @@ See [bounded source intake](architecture.md#bounded-source-intake) for supported
 
 [SME01 / Teralqen](organisation/example-sme-01/README.md) is the earlier engineering and supplier-led compatibility case. Use its master register for authoring and its separate brief and role cards for participants. Preserve the stale duty card, missing cover, concentrated duties and distinction between server backups and untested SaaS recovery. Do not disclose specialist weaknesses in common materials or turn a role card into an answer key.
 
-Keep review notes, answer keys and synthetic-data safeguards separate from company-facing documents. Source real institutions and duties in the author notes; a name search is not clearance. The pack does not itself confirm a profile or approve an exercise. See [the import record](WORK.md#task-006---document-intake-and-profile-reconciliation).
+Keep review notes, answer keys and fictional-data safeguards separate from company-facing documents. Source real institutions and duties in the author notes; a name search is not clearance. The pack does not itself confirm a profile or approve an exercise. See [the import record](WORK.md#task-006---document-intake-and-profile-reconciliation).
 
 ## Requirements
 
@@ -119,7 +119,7 @@ The IDs preserve the link between delivery decisions and [Form B](#form-b-tracea
 | REQ-008 | Ingest the baseline network PDF and IRP with source locators. Retain editable diagram, text-based BCP/BIA/DRP and guided inputs as compatible capabilities. Preserve missing or disputed details at review. | Required Form B intake |
 | REQ-009 | Validate package counts, roles, bounded decisions, artefact consistency and approved alternatives. | Package preparation |
 | REQ-010 | Draft AAR/findings/improvement actions distinguish observation from interpretation, cite recorded evidence and receive human review. Coaching-specific outcome distinctions belong only to the deferred extension. | Baseline review output |
-| REQ-011 | Use synthetic exercise data throughout the prototype, server-held credentials and approved external processing. | All stages |
+| REQ-011 | Use fictional exercise data throughout the prototype, server-held credentials and approved external processing. | All stages |
 | REQ-012 | Evaluate extraction, grounding, consistency, interpretation, branch selection, controls, fallback and usefulness with known-answer/human-reviewed cases; report methods, errors and limitations. | All stages; Form B evaluation |
 | REQ-013 | Confirm the SOC/MSSP operating model and bind RACI task responsibilities to responding users/teams before preparing role-specific injects. | Map required role assignments to Form B; defer extra setup |
 | REQ-014 | Limit each inject to two answer submissions; provide one coached retry after an insufficient first answer, then record an unresolved finding if the second remains insufficient. | Deferred until after Form B |
@@ -133,7 +133,7 @@ The IDs preserve the link between delivery decisions and [Form B](#form-b-tracea
 | REQ-022 | Implement reconciliation with confirm/correct/reject/add actions for candidate facts, missing fields, conflicts and assumptions before generation; revisions invalidate affected drafts. | Required assessed preparation |
 | REQ-023 | Use a controlled threat library to map plausible entry points and affected systems to named business services, dependencies, impact and recovery decisions, with source support and labelled assumptions. | Required assessed design |
 | REQ-024 | Generate the organisation-specific TTX package from the confirmed profile, reviewed threat pathway and exercise objectives. Keep provenance, constrain unsupported content, and require package approval before play. | Required assessed generation |
-| REQ-025 | Deliver prototype/source, synthetic input reference pack, specifications, technical documentation, user guide, test results, handover, school-safe demonstration, capstone report and presentation. | Required assessed handover |
+| REQ-025 | Deliver prototype/source, fictional input reference pack, specifications, technical documentation, user guide, test results, handover, school-safe demonstration, capstone report and presentation. | Required assessed handover |
 
 REQ-021-025 retain the laptop's detailed intake/generation/handover requirements, previously numbered REQ-019-023 on main. REQ-019 remains their pathway/generation umbrella; REQ-020 is withdrawn (ADR-053). [ADR-024](DECISIONS.md#adr-024---review-corrections-and-main-reconciliation) records this identifier reconciliation.
 
@@ -145,7 +145,7 @@ No cyber range, exploit/malware execution, production-system changes, autonomous
 
 Use the [operator guide](handover/operator-guide.md) for an isolated, one-laptop demonstration. Keep access codes, private records, backups, model files and school drafts outside Git. A checkout does not include a saved run. LAN publication, production authentication, data sharing and deployment require separate review and authority.
 
-The [runtime](architecture.md#system-architecture) supports manual play of prepared content. The optional subscription sends task data off the computer. The [local Qwen path](local-aar.md) serves final-response report drafts only. Neither path authorises provider use or widens Form B. Prior experiments are not a commitment to support additional providers.
+The [runtime](architecture.md#system-architecture) supports manual play of prepared content. Hosted tasks send fictional data off the computer. The [local model study](local-aar.md) is complete. Keep it separate from the Form B workflow and handover; it did not establish a replacement for hosted AI.
 
 Outstanding work includes independent decisions, human review of findings and usefulness, and final handover and submission. See [next milestones](WORK.md#next-milestones) for the current evidence gaps.
 

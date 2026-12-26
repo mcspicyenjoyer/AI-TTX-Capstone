@@ -1,13 +1,13 @@
 # ClassHub | Eight-minute demonstration
 
-**For a school audience after both independent review passes.** The [local presentation](classhub.html) is a narrated record of a synthetic rehearsal, not a live run or screenshots. It works by itself in a browser with no internet, account, subscription, application or archive. Use the arrows or the keyboard's left/right keys. Home returns to the start. Print landscape for a leave-behind. Test on the actual projector.
+**For a school audience after both independent review passes.** The [local presentation](classhub.html) is a narrated record of a rehearsal with fictional data, not a live run or screenshots. It works by itself in a browser with no internet, account, subscription, application or archive. Use the arrows or the keyboard's left/right keys. Home returns to the start. Print landscape for a leave-behind. Test on the actual projector.
 
 ## Before the audience arrives
 
 - Do not expose the results to anyone still making independent branch choices. Use the [coordinator sequence](README.md#human-evidence) first.
 - Open the presentation locally. Use a clean browser window. Close chat, notifications, terminals and unrelated tabs. Share the presentation window, not the desktop. Do not open the private archive, credentials, reviewer sheets or operational material.
-- Optional live segment: privately perform the [operator check](operator-guide.md#check-delivery) on a separate practice folder first. For the actual demo start a fresh folder with AI off, confirm synthetic scope, sign in separately and stop **before** sending. If the app is unavailable, use the offline route without implying that the audience saw live play.
-- No new provider request is part of this demonstration. Do not press Generate, start a worker, upload real material or try to load the service rehearsal as an app database.
+- Optional live segment: privately perform the [operator check](operator-guide.md#check-delivery) on a separate practice folder first. For the actual demo start a fresh folder with AI off, confirm that the data is fictional, sign in separately and stop **before** sending. If the app is unavailable, use the offline route without implying that the audience saw live play.
+- No new provider request is part of this demonstration. Do not press Generate, start an AI helper, upload real material or try to load the service rehearsal as an app database.
 
 ## Speaker run sheet
 

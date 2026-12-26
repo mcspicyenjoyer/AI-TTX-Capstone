@@ -11,11 +11,11 @@ This is a feasibility check. It is not the branch-agreement evaluation Form B ob
 ## Method
 
 - Script: [`scripts/trial-follow-up-recommendation.ts`](../../scripts/trial-follow-up-recommendation.ts). It uses the application's own request, claim and complete path, so every output passed through the same validator as a real exercise.
-- Data: a disposable synthetic database outside the repository, built from the test fixture's frozen generated package. No generator writes follow-ups yet, so the script added two information-only follow-ups to each decision inject. The interpreted inject was position 1, the containment decision.
+- Data: a disposable database of fictional data outside the repository, built from the test fixture's frozen generated package. No generator writes follow-ups yet, so the script added two information-only follow-ups to each decision inject. The interpreted inject was position 1, the containment decision.
 - Triggers given to the model:
   - **A:** "The team asked the supplier (MSP or SOC) for scope or containment evidence before deciding."
   - **B:** "The team decided on containment without asking the supplier for evidence."
-- Five synthetic team responses, one call each, no retry. Expected options are the author's reading of each response, not independent labels.
+- Five fictional team responses, one call each, no retry. Expected options are the author's reading of each response, not independent labels.
 - Provider: `gpt-6.1-sol` at low reasoning effort through Codex CLI `0.167.0-alpha.3.2` (SHA-256 `4f91ae86895ff124760d70ed1630e2354ca874765c9bb61ae524b600327efc17`), signed in with the user's ChatGPT subscription. The offline isolation audit passed before the run and before every call: no registered tools, nine forced tool calls refused, canary unchanged. No paid fallback.
 
 ## Results

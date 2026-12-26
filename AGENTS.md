@@ -20,7 +20,7 @@
 - Validate application inputs at system boundaries. Never execute uploaded or generated exercise content.
 - Preserve the activity record and manual continuation when AI is unavailable.
 - Distinguish facts, assumptions and unknowns. Cite sources and separate proposed decisions from observed actions.
-- For real SME information, including use with external AI, follow the SME's decision for the data and destination, subject to classification, governance, risk appetite, sector rules and applicable law. Never label real data as synthetic.
+- For real SME information, including use with external AI, follow the SME's decision for the data and destination, subject to classification, governance, risk appetite, sector rules and applicable law. Never label real data as fictional.
 - Keep credentials and sensitive records out of Git and logs.
 
 ## Checks and handover

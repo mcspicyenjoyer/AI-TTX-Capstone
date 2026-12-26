@@ -6,15 +6,18 @@
 
 ## System architecture
 
-Open the HTML file locally to inspect a component or export the complete diagram as SVG or PNG. Solid connections carry the exercise. Dashed connections show alternative AI configurations, not two providers running together. The storyboard illustrates decisions in the UI, not the results of a trial.
+Figure 3 shows the technical exercise workflow. Solid lines connect the browsers, local server and database. The dashed path carries a requested task to ChatGPT through an AI helper on the Windows computer and returns a proposal for review. Open the HTML file locally to export an SVG or PNG. The storyboard illustrates the interface, not the results of a trial.
+
+**Data handling.** Use fictional material only. Do not submit real plans, diagrams or excerpts, even after redaction. Removing names may leave the system dependencies and recovery procedures intact. The source files are parsed locally, but a hosted request can send extracted passages, profile details, replies or report evidence off the computer. The operator and facilitator must check the material before requesting AI; the app cannot determine whether a passage is safe to disclose.
+
+This project rule addresses [external disclosure risk](cyber-trust.md#risk-and-scenario-selection). For example, [CSA Cyber Trust, Table 1, AI risk 8](https://isomer-user-content.by.gov.sg/36/2cff8d23-0f79-4477-9629-377d3bccbcaf/cyber-trust-v202504.pdf#page=19) describes disclosure to an unapproved external AI service. For an exercise based on a private plan, [use fictional inputs and compare the discussion with the plan inside the SME](user-guide.md#before-you-begin).
 
 | Part | Responsibility | Implementation |
 | --- | --- | --- |
 | Separate browser sessions | The facilitator prepares, sends and reviews. Participants read their role's messages and contribute to a shared team decision. React renders the server's permitted view. | [Workspace](../src/ui/main.tsx), [facilitator](../src/ui/facilitator-exercise.tsx), [participant](../src/ui/participant-exercise.tsx) |
 | Local application | A single Node.js process serves the built UI and Fastify API. It authenticates requests, validates commands and delegates decisions to application services. | [Entry point](../src/server/main.ts), [app](../src/server/app.ts), [access](../src/server/access.ts), [contracts](../src/contracts/) |
 | SQLite | Stores source passages, profile and package revisions, exercise history, AI attempts, evidence and reviews. The browser and model do not address the database. | [Storage and migrations](../src/server/storage.ts), [exercise store](../src/server/exercise-store.ts), [record store](../src/server/record-report-store.ts) |
-| Optional subscription path | A Windows host worker exchanges scoped jobs with a bridge in the app container. The worker uses the operator's ChatGPT subscription. This path sends task data off the computer. | [Host worker](../src/server/subscription-worker.ts), [example bridge](../src/server/generation-bridge.ts), [CLI checks](../src/server/codex-isolation.ts) |
-| Optional local path | In native mode a worker inside the app requests only a final-response draft from a separate local llama.cpp server running Qwen. | [Configuration](../src/server/config.ts), [local worker](../src/server/local-aar.ts), [setup and limits](local-aar.md) |
+| Optional subscription path | The **AI helper** (`subscription-worker.ts`) runs on the Windows computer and exchanges one task at a time with a bridge in the app container. It uses the operator's ChatGPT subscription. This path sends task data off the computer. | [AI helper](../src/server/subscription-worker.ts), [example bridge](../src/server/generation-bridge.ts), [CLI checks](../src/server/codex-isolation.ts) |
 
 ### Runtime and persistence
 
@@ -59,7 +62,7 @@ The ransomware generator accepts either the existing two-supplier pathway with a
 
 ### Reviewed story images
 
-The [image service](../src/server/artefact-image-service.ts) can queue a PNG of a saved story message, not a new source of facts. The request is tied to the draft revision, message, recipients and clock. The subscription's `images` worker is separate from text tasks. One image job runs at a time, with up to ten requests per package including failures. Manual review and text-only delivery remain possible.
+The [image service](../src/server/artefact-image-service.ts) can queue a PNG of a saved story message, not a new source of facts. The request is tied to the draft revision, message, recipients and clock. The `images` AI helper is separate from text tasks. One image job runs at a time, with up to ten requests per package including failures. Manual review and text-only delivery remain possible.
 
 - Schema 12 adds `artefact_images` and append-only `artefact_image_history`. Strict schema/identity/hash reads, final-result immutability and existing transactions protect the request and attachment history. PNG validation checks signature, dimensions (maximum 4096 per axis and 8,388,608 pixels), CRC and decoded pixels; input/output are capped at 8 MiB. Re-encoding discards ancillary metadata, while malformed/appended content is rejected. Reads verify the stored bytes against their SHA-256 and length.
 - A ready proposal appears in the existing story-message editor. `POST .../images/attach` is an explicit revision-bound human review decision, not a provider callback. Attach/remove increments the draft revision and resets that position's acceptance. Text, kind, sender, headline, recipient or clock edits detach a mismatched image; preparation changes clear all attachments and acceptances. Images can be reviewed and attached with AI disabled. Frozen packages cannot regenerate or replace their images.
@@ -123,7 +126,7 @@ The [source check](../src/server/interpretation-source.ts) binds the response, r
 
 For new jobs matching the current containment, minimum-service or restoration trigger pair, `response-interpretation-5` asks for [condition evidence](../src/server/branch-assessment.ts), not a follow-up ID. The server resolves the exact approved trigger texts to their IDs, independent of order or letter. A proposal may meet the narrower trigger even when broader action coverage is partial. The provider's original checks are preserved on the interpretation record, separate from the editable assessment, review and actual selection. They are not participant statements or automatic AAR findings.
 
-The [worker](../src/server/subscription-worker.ts) and completion service use the stored job version. Existing jobs, earlier trigger pairs, other families and positions without follow-ups retain their original recipes. Update the worker and app together after pending work finishes. There is no additional call, paid fallback, automatic review, selection or release.
+The [AI helper](../src/server/subscription-worker.ts) and completion service use the stored job version. Existing jobs, earlier trigger pairs, other families and positions without follow-ups retain their original recipes. Update the AI helper and app together after pending work finishes. There is no additional call, paid fallback, automatic review, selection or release.
 
 ## Recording and reviewing decisions
 
@@ -144,7 +147,7 @@ The [interpretation service](../src/server/interpretation-service.ts) excludes s
 
 [ADR-060](DECISIONS.md#adr-060---attach-final-responses-before-reviewing-the-draft) adds a scope, not a second report store. [Selection](../src/contracts/aar-responses.ts) follows each closure to its reviewed disposition and final team response within the same release. Information-only acknowledgements are not decisions. Ineligible records (including unanswered releases) never silently fall back to sending a wider scope. The [draft adapter](../src/server/aar-responses.ts) checks the snapshot hash, sends the objectives and five sets of original fields without record identifiers, and resolves the two five-part outputs against that same source. Nonempty team fields are cited in full. A substantive open point and its observation are quoted together; a review without an open point remains available as context. Blank or standalone no-issue placeholders do not prompt a question. No model-generated record IDs, ownership, quoted evidence or approval are accepted. The ordinary report and review checks run after expansion.
 
-The subscription worker accepts the new scope and retains the previous versioned full-record prompts. The [native worker](../src/server/local-aar.ts) handles only explicitly queued local drafts. The app checks the destination at request, claim and completion. The model server is operator-controlled; the model alias is not a cryptographic check on the weights. The [operator guide](local-aar.md) describes the server, loopback authentication, token counting, deadline and manual recovery. This option neither enables the other AI stages nor changes the Docker or access boundary. The review endpoint alone accepts up to 512,000 bytes for edits containing all 25 fields in multibyte text. Individual limits and source checks are unchanged.
+The AI helper accepts both **Final responses** and **Full exercise record**. These are choices about the evidence sent, not a choice of provider. The app checks the destination at request, claim and completion. The review endpoint alone accepts up to 512,000 bytes for edits containing all 25 fields in multibyte text. Individual limits and source checks are unchanged.
 
 ### Report review
 
@@ -152,15 +155,19 @@ Before accepting, compare each claim with its linked source and closing note. Th
 
 ## AI jobs and failure handling
 
-[Startup configuration](../src/server/config.ts) selects `false`, `codex-subscription` or `local-aar`. The [app](../src/server/app.ts) refuses simultaneous destinations. No worker is required to run a prepared package. Failure does not silently switch destination, create another application request or broaden the data sent.
+The [Docker setup](../compose.yaml) defaults to AI off (`false`). For an authorised trial with fictional data, `codex-subscription` enables the hosted tasks. A prepared package needs no AI helper for delivery. Failure does not switch destination, retry the request or broaden the data sent.
 
 ### Subscription extraction
 
-With the subscription enabled, **Suggest items with AI** sends extracted content from all sources in the draft. The [extraction packet](../src/server/extraction-prompt.ts) uses version `sme-extraction-6` and a 160,000-byte limit. Schema checks, passage references, exact quotations and the original revision must match before the server saves pending candidates. Human review is still required. Manual reconciliation remains available after failure.
+With the subscription enabled, **Suggest items with AI** sends text from [all sources in the draft](../src/server/extraction-jobs.ts), including [reviewed guided answers](../src/server/intake-service.ts). Skipping file upload does not prevent that disclosure. The [extraction packet](../src/server/extraction-prompt.ts) uses version `sme-extraction-6` and a 160,000-byte limit. Schema checks, passage references, exact quotations and the original revision must match before the server saves pending candidates. Human review is still required. Manual reconciliation remains available after failure.
 
-The [host worker](../src/server/subscription-worker.ts) uses `docker exec -i` with a task-specific bridge, not an open worker API. Its modes are `extraction`, `packages`, `images`, `interpretations` and `aars`. The operator's sign-in stays on the host. The worker checks the selected CLI at startup and before each job against an offline mock; text jobs do not expose tools to the model. The worker itself has Docker access and is trusted. This check is not an operating-system sandbox.
+The [AI helper](../src/server/subscription-worker.ts) uses `docker exec -i` with a task-specific bridge, not an open API. Its modes are `extraction`, `packages`, `images`, `interpretations` and `aars`. The operator's sign-in stays on the host. The helper checks the Codex program at startup and before each job against an offline mock; text jobs do not expose tools to the model. The helper itself has Docker access and is trusted. This check is not an operating-system sandbox.
 
-The [text adapter](../src/server/codex-extraction.ts) normally allows 180 seconds, 240 for generation. The database counts started attempts, including failures: 30 interpretations and three AI report drafts. Unknown usage stays unknown. The [native worker](../src/server/local-aar.ts) checks its loopback endpoint and context budget before a final-response draft. The wider exercise record is never a local fallback. See [subscription setup](../README.md#chatgpt-subscription-extraction) and [local AAR setup](local-aar.md).
+The [text adapter](../src/server/codex-extraction.ts) normally allows 180 seconds, 240 for generation. The database counts started attempts, including failures: 30 interpretations and three AI report drafts. Unknown usage stays unknown. See [subscription setup](../README.md#chatgpt-subscription-extraction).
+
+### Separate evaluation
+
+The [Orchid test](evaluation/orchid-app.md) is not part of Figure 3 or the handover setup. A [native test worker](../src/server/local-aar.ts) used Qwen only to draft a report from five final responses and reviews. Its [configuration](../src/server/config.ts) is disabled by default and excluded from Docker. A separate test harness handled document intake, exercise writing and response interpretation. See the [test conditions and limits](local-aar.md).
 
 ## Integration and ownership
 

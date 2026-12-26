@@ -20,7 +20,7 @@
 - ADR-048: the user reported supervisor acceptance on 30 November 2026 of five main entries plus two alternatives at each of three decisions. Count **11 prepared** against Form B's 10-15 MSEL entries. Selecting one at each decision produced **8 delivered**, of which **5** required a team response. This replaces the earlier ten-main-entry staging. It is not approval of the exercise content.
 - Cross-check against the signed project brief: the twelve objectives and fourteen outputs agree. Its emphasis on validating plans in a fictitious SME and integrating AI within the web workflow matters: show the actual document-based case and distinguish browser tests from scripted service calls. The change form describes the transition away from a standalone report evaluator; it does not remove the evaluation or AAR outputs.
 - The platform includes both technical and operational discussion exercises. The user owns the technical contribution; the other worker owns operational exercises. Form B's exclusion of operation-based testing does not exclude that operational workstream.
-- The prototype continues to use synthetic inputs. This is within Form B's synthetic-or-redacted testing scope and does not authorise live organisation uploads or external processing.
+- The prototype continues to use fictional inputs. This is within Form B's allowance for "synthetic" (fictional) or redacted test data and does not authorise live organisation uploads or external processing.
 
 ## From Form B to the SME's evidence
 
@@ -38,7 +38,7 @@ The cell references above use [CSA v20260929](cyber-trust.md#authority-and-scope
 
 ## Objective coverage
 
-Use the [requirements register](PROJECT.md#requirements) for the full wording. **Defined** means a specification exists; **tested** means bounded checks, **rehearsed** means observed in a synthetic run, and **open** means the stated evidence is not in hand. Neither passing tests nor simulated reviews count as human acceptance.
+Use the [requirements register](PROJECT.md#requirements) for the full wording. **Defined** means a specification exists; **tested** means limited checks, **rehearsed** means observed in a run with fictional data, and **open** means the stated evidence is not in hand. Neither passing tests nor simulated reviews count as human acceptance.
 
 | Objective | Evidence and remaining boundary |
 | --- | --- |
@@ -61,8 +61,8 @@ Numbers follow the output table, **not** the objective IDs. Each row names a fil
 
 | Output | Inspect | Acceptance boundary |
 | --- | --- | --- |
-| D01 Requirements, scope, data handling | [Specification](PROJECT.md#requirements), [architecture](architecture.md), [operator](handover/operator-guide.md) | Synthetic local trial; separate authority for any provider use. |
-| D02 Synthetic SME reference pack | [Inputs, guided example and reference answers](handover/README.md#example-inputs) | Keep the BCP comparison and answer key out of the two-PDF run. |
+| D01 Requirements, scope, data handling | [Specification](PROJECT.md#requirements), [architecture](architecture.md), [operator](handover/operator-guide.md) | Local trial with fictional data; separate authority for any provider use. |
+| D02 Fictional SME reference pack ("synthetic" in Form B) | [Inputs, guided example and reference answers](handover/README.md#example-inputs) | Keep the BCP comparison and answer key out of the two-PDF run. |
 | D03 Profile schema and source model | [Profile](../src/contracts/profile.ts), [intake](../src/contracts/intake.ts) | Inspect accepted facts separately from assumptions, conflict and unknowns. |
 | D04 Ingestion and extraction | [Parsers](../src/server/intake-parsers.ts), [accuracy audit](evaluation/classhub-extraction-audit.md) | Earlier audit is not a precision estimate for the new run. |
 | D05 Reconciliation and confirmation | [Review service](../src/server/intake-service.ts), [tests](../tests/reconciliation.test.ts) | Check the supporting asset, not only the service label. |
@@ -74,7 +74,7 @@ Numbers follow the output table, **not** the objective IDs. Each row names a fil
 | D11 Exercise record, AAR and actions | [Worked draft](evaluation/classhub-aar-7.md), [proposal review](evaluation/classhub-review-2026-12-17.md#report-decisions), [action record](evaluation/aar-template.md) | Review recommendations recorded. Adoption, ownership and dates are separate decisions for the organisation. |
 | D12 Validation and testing report | [Review and retests](evaluation/validation-report.md#delegated-review-and-retests), [human return](evaluation/human-review-return.md) | The AI critique is distinct from supervisor feedback, user observation and independent agreement. |
 | D13 Guide and handover | [Operator and maintainer pack](handover/README.md), [SME guide](user-guide.md) | Record recipient setup result and limitations. Do not transfer runtime data. |
-| D14 Demonstration, report, presentation | [Script](handover/demonstration.md), [offline slides](handover/classhub.html), [draft](handover/report-draft.md) | Synthetic rehearsal only. Complete and submit the assessed versions after review. |
+| D14 Demonstration, report, presentation | [Script](handover/demonstration.md), [offline slides](handover/classhub.html), [draft](handover/report-draft.md) | Rehearsal with fictional data only. Complete and submit the assessed versions after review. |
 
 ## Scope checks
 

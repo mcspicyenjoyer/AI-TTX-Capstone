@@ -1,6 +1,6 @@
 # ClassHub: after-action report for review
 
-**14 December 2026 | Synthetic tabletop | Draft, unapproved | For the exercise team and authorised reviewers.** Keep this report out of both judgement passes. This is a reading copy of the rehearsal evidence with analyst comments, not a replacement for the saved AI draft.
+**14 December 2026 | Fictional tabletop exercise | Draft, unapproved | For the exercise team and authorised reviewers.** Keep this report out of both judgement passes. This is a reading copy of the rehearsal evidence with analyst comments, not a replacement for the saved AI draft.
 
 ## What needs a decision?
 

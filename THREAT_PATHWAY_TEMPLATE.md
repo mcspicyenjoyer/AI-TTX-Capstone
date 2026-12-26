@@ -4,7 +4,7 @@ Copy this file to `docs/organisation/<org-id>/threat-pathway.md`, one file per s
 
 Ground rules:
 
-- Synthetic data only. Describe attacker behaviour at narrative level (technique names, not commands, exploit code or real CVE detail).
+- Fictional data only. Describe attacker behaviour at narrative level (technique names, not commands, exploit code or real CVE detail).
 - A diagram connection is not a business dependency, a trust relationship or a reachable path.
 - Tag every claim the pathway relies on: **C** confirmed (cite profile ID or source locator), **A** exercise assumption (labelled; reviewer approves), **U** unknown. A pathway hop cannot rest on **U**: confirm it, approve it as **A**, or drop it. An unknown control can still be a deliberate discussion gap.
 

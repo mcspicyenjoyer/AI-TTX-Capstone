@@ -10,9 +10,9 @@
 
 **New evidence:** [Iteration 7](#iteration-7-integrated-rehearsal) used a fresh intake and six live subscription requests. It completed after a separate offline correction, not a first-pass generation success. The tables in sections 1-9 concern the original 9 December case.
 
-**Iteration 8, evidence handover:** [Assessment map](../form-b-alignment.md), [review sequence and post-blind export](../handover/README.md#human-evidence) and [synthetic demonstration](../handover/demonstration.md). The export allows a reviewer to compare all 33 prepared messages to the intended questions, follow-up conditions, response revisions and closing observations. It adds no participant data or human judgements. The [separate generation retest](#iteration-8-generation-retest) below used one new subscription request.
+**Iteration 8, evidence handover:** [Assessment map](../form-b-alignment.md), [review sequence and post-blind export](../handover/README.md#human-evidence) and [demonstration with fictional data](../handover/demonstration.md). The export allows a reviewer to compare all 33 prepared messages to the intended questions, follow-up conditions, response revisions and closing observations. It adds no participant data or human judgements. The [separate generation retest](#iteration-8-generation-retest) below used one new subscription request.
 
-**Decision:** the prototype can demonstrate a controlled exercise on this synthetic case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
+**Decision:** the prototype can demonstrate a controlled exercise on this fictional case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
 
 **Evaluator material.** This report discloses the answer key. Give the reviewer one decision at a time. Record all three first judgements and then each judgement with context **before** sharing this report, the rehearsal, the source audits or their links. Do not upload this material as company input. [Research protocol](evaluation-methodology.md) · [Evidence synthesis](exercise-methods-evidence.md) · [Outstanding human observations](human-review-return.md)
 
@@ -41,7 +41,7 @@ The [revised presentation](../handover/classhub.html) was checked offline at ten
 
 ## Exercise evidence and independent review
 
-**17 December 2026 | FB-04, FB-05, FB-07 to FB-11.** These are retrospective checks on the two closed synthetic records, not a third run. Sections 1-9 retain the original case and its denominators.
+**17 December 2026 | FB-04, FB-05, FB-07 to FB-11.** These are retrospective checks on the two closed records of fictional cases, not a third run. Sections 1-9 retain the original case and its denominators.
 
 | Question | What was checked | Finding and limit |
 | --- | --- | --- |
@@ -229,7 +229,7 @@ node evaluation/merlion-inputs.mjs
 node --import tsx evaluation/classhub-decision-reference-v2.mjs
 ```
 
-The following commands additionally require the exact closed, synthetic archive, including the separate extraction verification folder. Substitute local absolute paths. Do not use a running database, recreate the exercise or send the archive to a reviewer. The [archive reader](../../evaluation/classhub-archive.mjs) checks file hashes and sidecars before opening read-only. The extraction audit uses the build from the project check.
+The following commands additionally require the exact closed archive of fictional data, including the separate extraction verification folder. Substitute local absolute paths. Do not use a running database, recreate the exercise or send the archive to a reviewer. The [archive reader](../../evaluation/classhub-archive.mjs) checks file hashes and sidecars before opening read-only. The extraction audit uses the build from the project check.
 
 ```powershell
 node evaluation/classhub-extraction-audit.mjs "<archive>"
@@ -279,7 +279,7 @@ The ambiguous quote was **not a third unsupported conclusion**. Its longer regis
 
 **Correction control.** On detached copies the longer row, two status changes and applicable pending plan details cleared the checks. The source validator accepted the revised citations. Accepted claims stayed at 15 and zero respectively in iteration 5. Replaying today with the additional authority check returns manual item 4 to pending as a proposal (14 accepted on the copy, 15 in the archive). The [browser test](../../tests/browser/extraction.spec.ts) uses a smaller fixture: source lookup, an evidence edit, a proposed duty and an optional procedure survive review without being accepted. Explicit decisions on all retained candidates and confirmation are still required. The application does not approve an entire extract at once.
 
-**Limit.** These checks look for particular English phrases, document structure and cited roles. They can miss a paraphrase, an unrelated second citation, a different service on the same page or a decision split across pages. A quiet review is not a completeness guarantee. The historical 6/13 and 10/13 are unchanged. Before claiming improvement, agree an unseen reference with a human reviewer, run the revised extractor on the authorised synthetic inputs, and record decision coverage, misleading links, unnecessary prompts and correction time separately.
+**Limit.** These checks look for particular English phrases, document structure and cited roles. They can miss a paraphrase, an unrelated second citation, a different service on the same page or a decision split across pages. A quiet review is not a completeness guarantee. The historical 6/13 and 10/13 are unchanged. Before claiming improvement, agree an unseen reference with a human reviewer, run the revised extractor on the authorised fictional inputs, and record decision coverage, misleading links, unnecessary prompts and correction time separately.
 
 ## Iteration 6A retests
 
@@ -315,7 +315,7 @@ The ambiguous quote was **not a third unsupported conclusion**. Its longer regis
 
 ## Iteration 7 integrated rehearsal
 
-**14 December 2026 | FB-03 to FB-11 | Completed with an intervention.** The integration question was whether a fresh synthetic ClassHub case could preserve a justified alternative, stop on a real disagreement and carry the final decision into a useful AAR. This was a service-level rehearsal with scripted participant accounts and simulated facilitator reviews, not an independent exercise. The starting application revision was `6467cf1`. The [operator runner](../../evaluation/classhub-trial.mjs) and [contrast script](../../evaluation/classhub-seven.mjs) were adapted for the trial. A provider constraint was added **after** the failed generation request.
+**14 December 2026 | FB-03 to FB-11 | Completed with an intervention.** The integration question was whether a fresh fictional ClassHub case could preserve a justified alternative, stop on a real disagreement and carry the final decision into a useful AAR. This was a service-level rehearsal with scripted participant accounts and simulated facilitator reviews, not an independent exercise. The starting application revision was `6467cf1`. The [operator runner](../../evaluation/classhub-trial.mjs) and [contrast script](../../evaluation/classhub-seven.mjs) were adapted for the trial. A provider constraint was added **after** the failed generation request.
 
 **Boundary.** The same two [versioned PDFs](classhub-rehearsal-2026-12-09.md#source-boundary) entered a new local intake. No historical package, responses or answer key went to the model. The operator used a source reference for reconciliation. Six signed-in subscription requests: extraction, package, three initial decision assessments and AAR. No image, paid fallback, second generation call or repeated scoring after clarification. The application checked worker isolation before each live stage. This does not test no-document intake in live play.
 
@@ -361,7 +361,7 @@ Package SHA-256: `b8e95bdf1d8211c24ef4f7b8bf238dc4addec6ba13e189ee14f013fc547eb5
 
 **14 December 2026 | FB-07/11 | One fresh proposal reached review without intervention.** This was a new generation job, not a replay of play, an additional round of the earlier exercise or a substitute for its rejected output.
 
-**Question and criteria.** On the same confirmed synthetic ClassHub profile, can the revised provider schema produce a first proposal that passes the normal server checks? Count an unmodified proposal saved for review. Inspect question and criterion coverage separately. Do not count an edited answer, a retry, an approved exercise or a facilitator rating.
+**Question and criteria.** On the same confirmed fictional ClassHub profile, can the revised provider schema produce a first proposal that passes the normal server checks? Count an unmodified proposal saved for review. Inspect question and criterion coverage separately. Do not count an edited answer, a retry, an approved exercise or a facilitator rating.
 
 **Control.** The [runner](../../evaluation/classhub-trial.mjs) opened the exact closed iteration 7 archive read-only, checked the failed and frozen targets matched and replayed the confirmed profile in a fresh isolated fixture. Profile SHA-256 `12b7d8ad4bf3808db4ba9be7e88aee528bac5f7799ce7f1b9e4b5197652cc03a`. The replayed confirmation is a fixture, not a new human review. Same family, instructions `internal-support-2-scope-1`, provider schema `family-notes-1`. Only profile-based generation went to the subscription after the isolation check. No prior responses, answer key, previous package, image, paid API, retry or other live stage.
 

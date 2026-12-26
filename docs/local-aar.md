@@ -1,6 +1,13 @@
-# Local after-action draft
+# Local after-action draft: evaluation only
 
-Use this optional setup for a **synthetic technical exercise** on one computer. The app can ask a local Qwen model for an after-action report (AAR) draft. It does not use that server for intake, exercise writing, interpretation, images or whole-record reports. It does not read an Explorer database or automatically import benchmark runs.
+**This test is complete.** In the Orchid trials, the web app used Qwen for one task: drafting an after-action report (AAR) from five final responses and their reviews. A separate test harness handled intake, exercise writing and response interpretation. The native worker remains off by default. It is not a replacement for ChatGPT, a fallback for the Docker app or part of the SME handover.
+
+## What the trials established
+
+- **Direct comparison.** On [11 matched ClassHub tasks](evaluation/model-study.md#matched-results), GPT produced 11 first drafts eligible for review. The 4B, 9B and 35B models produced five, four and five. No local model passed the extraction or exercise planning checks unaided. All three passed all 11 with a [different method](evaluation/model-study.md#what-changed-in-the-local-workflow) that gave the software and organiser more of the work. Passing these checks does not establish accuracy.
+- **Editing.** In the [scripted Orchid exercises](evaluation/orchid-app.md#exercise-design), the simulated organiser revised 31 of 33 entries, including changes to speakers and audiences. This is not a count of factual errors.
+- **Judgement.** With longer facilitator notes, [none of 15 labels changed](evaluation/orchid-app.md#consistency), but nine questions changed wording. When a team action changed instead, only 10 of 15 tests changed the intended label and no other. Repeatability is not evidence of sound judgement.
+- **Setup.** The test used a separate llama.cpp process on a Windows desktop with 32 GiB RAM and a Radeon RX 6600 XT. It did not establish performance on an SME laptop. The commands below record the test conditions, not installation requirements for the platform.
 
 ## Before starting
 

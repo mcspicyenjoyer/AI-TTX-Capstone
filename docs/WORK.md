@@ -1,12 +1,16 @@
 # Work and handover
 
-**25 December 2026 | Technical prototype.** Use the [Form B map](form-b-alignment.md) for assessed scope and the [handover index](handover/README.md) for delivery. The [14 December ClassHub run](evaluation/validation-report.md#iteration-7-integrated-rehearsal) is the demonstration case. It is scripted, not a human trial. The [15 December retest](evaluation/classhub-alignment-10.md) and the later Orchid comparisons answer different questions.
+**26 December 2026 | Technical prototype.** Use the [Form B map](form-b-alignment.md) for assessed scope and the [handover index](handover/README.md) for delivery. The [14 December ClassHub run](evaluation/validation-report.md#iteration-7-integrated-rehearsal) is the demonstration case. It is scripted, not a human trial. The [15 December retest](evaluation/classhub-alignment-10.md) and the later Orchid comparisons answer different questions.
 
 ## Next milestones
 
 1. Candidate: collect the three isolated iteration 7 decisions first. Then coordinate the six review subjects and intended-user tasks in the [human return](evaluation/human-review-return.md). Keep private returns outside the repository.
-2. With permission, analyse coded results and disagreements, revise affected outputs and retest. Review AAR proposals without assigning commitments for others. Do not infer labour savings.
-3. Candidate: rehearse the [demonstration](handover/demonstration.md), confirm the recipient can use the [handover](handover/operator-guide.md), and finish the report and presentation in the school's required format. Record missing evidence honestly.
+2. Candidate, January 2027: prepare the ClassHub exercise for the February pilot.
+   - **Fix the reconnection question.** The 14 December exercise asked Operations who can approve reconnecting ClassHub. The [plan, p. 6](organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf#page=6) does not ask for approval. It says to check with the Centre Manager first. New exercises already ask who needs to be involved before reconnecting. Create the pilot exercise again with that wording. Check that IT receives both the rule and the question at update 5. Do not change the saved 14 December exercise.
+   - **Include the Data Protection Officer (DPO).** The plan names the DPO on p. 4 and calls for the full incident team when ClassHub is unavailable (p. 5). No role or question covered this. Proposed: the facilitator speaks for the DPO, and the leadership role is asked who should check whether personal data is affected. Do not suggest that a breach has happened. The candidate still has to confirm this choice.
+   - Run the corrected exercise once from start to finish before the pilot.
+3. With permission, analyse coded results and disagreements, revise affected outputs and retest. Review AAR proposals without assigning commitments for others. Do not infer labour savings.
+4. Candidate: rehearse the [demonstration](handover/demonstration.md), confirm the recipient can use the [handover](handover/operator-guide.md), and finish the report and presentation in the school's required format. Record missing evidence honestly.
 
 ## Current verification
 
@@ -16,17 +20,16 @@
 | Did the ClassHub exercise run end to end? | Two PDFs, a confirmed profile, 11 reviewed entries, eight releases, five shared response rounds, three information-only follow-ups and a [draft report](evaluation/classhub-aar-7.md). | A rejected proposal required an offline correction. A [later generation-only request](evaluation/validation-report.md#iteration-8-generation-retest) reached review but was not played. |
 | Do the recommendations follow the discussion? | [Interpretation and branch checks](evaluation/validation-report.md#iteration-6b-retests) and the [decision review](evaluation/classhub-review-2026-12-17.md#decisions-before-disclosure). | Scripted agreement is not a blind judgement. A facilitator must decide which approved follow-up to send. |
 | What did the December review establish? | [17 December AI assessment](evaluation/classhub-review-2026-12-17.md) and [retests](evaluation/validation-report.md#delegated-review-and-retests). The reviewer had prior context and also implemented corrections. | Suitable for supervised demonstration. Revise before reuse. No independent comparison, facilitator sign-off, measured savings or certification result. |
-| Can the local model draft a report? | [Orchid application test](evaluation/orchid-app.md) of the optional final-response path. | Only this draft scope is implemented locally. Other local AI tasks were separate experiments. |
 
 The [validation report](evaluation/validation-report.md) describes each trial, failure, correction and retest. Results below belong to the dates shown. Use [verification commands](../README.md#verification) for a fresh software check.
 
 ## Latest milestones
 
-**25 December 2026: Report and handover figures.** The [12-screen storyboard](diagrams/current-storyboard.md) preserves the earlier Figma link. [Figure 3](../AI_TTX_Architecture.html) separates the subscription path from the native, report-only Qwen path. The figures are illustrations. The software checks passed separately: 380 automated tests and 53 browser cases with no live provider. The [earlier log](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/WORK.md) retains the detailed trials.
+**25–26 December 2026: Report and handover figures.** The [12-screen storyboard](diagrams/current-storyboard.md) shows the facilitator choosing the report evidence or writing manually. [Figure 3](../AI_TTX_Architecture.html) shows the local exercise and optional hosted processing of fictional material. The figures illustrate the workflow, not a live trial. The [earlier log](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/WORK.md) retains the detailed trials.
 
-**24–25 December 2026: Final responses in the app (FB-10/11, ADR-060).** [Local Qwen setup](local-aar.md) is optional and limited to after-action drafts. The [Orchid rerun](evaluation/orchid-app.md) used all 17 questions, three fresh packages and four matched playthroughs of each. Intake, writing and interpretation still used the separate local harness. In the browser, all 30 longer facilitator fields survived saving and all three local drafts matched the service runs.
+**24–25 December 2026: Final responses in the app (FB-10/11, ADR-060).** The [local Qwen test](local-aar.md) is complete. Only the report draft used the local model inside the app. The [Orchid rerun](evaluation/orchid-app.md) used all 17 questions, three fresh packages and four matched playthroughs of each. Intake, writing and interpretation used a separate test harness. In the browser, all 30 longer facilitator fields survived saving and all three local drafts matched the service runs.
 
-The app attached 300 of 300 fields exactly. No labels changed in any of the three length comparisons, against five changes for a longer pair and three for longer notes with the earlier adapter. Nine of 15 questions changed wording with longer notes. When a team action changed instead, 14 of 15 intended labels changed, but four of 60 unrelated labels moved too. [Check the receipts](../evaluation/orchid-app-audit.mjs). These scripted drafts remain unapproved, outside the independent review.
+The app attached 300 of 300 fields exactly. Longer facilitator notes changed none of 15 labels but changed nine questions. When one team action changed, 14 of 15 intended labels changed, but only 10 of 15 tests changed that label alone. [Check the receipts](../evaluation/orchid-app-audit.mjs). These scripted drafts remain unapproved, outside the independent review.
 
 A [separate browser test](../tests/browser/outcomes.spec.ts) reproduced the loss of the final character when a paste exceeded 3,000. The form now warns the writer and cancels the paste without replacing the existing draft. All 380 automated tests and 53 browser cases passed. The tests detected all 17 deliberate changes to reporting and review safeguards.
 
@@ -38,7 +41,7 @@ In three longer copies, each full report omitted the final decision condition de
 
 The full-text reader found 41 of 45 reference details and suggested answers on five of 33 open fields. Keep Q4 and, for Performer, Q14 for confirmation. Requiring the dilemma in main messages improved inclusion from 6/12 to 9/12 on repeated inputs and 2/4 to 4/4 on new situations. Four separate editorial copies passed 32 static path checks. The [offline audit](../evaluation/irp-benchmark-audit.mjs) checks the redacted results. No new provider, participant delivery, independent rating or report approval. Keep these examples separate from the December decision reviews.
 
-**22–23 December 2026: local and hosted inference, Form E2.** The [capstone comparison](evaluation/model-study.md) separates eleven matched tasks from a twelfth report and from the [earlier CPU pilot](evaluation/model-benchmark.md). GPT passed all eleven first attempts. The 4B, 9B and 35B configurations passed five, four and five. No local configuration passed extraction or planning directly. Twelve synthetic subscription requests, no paid API or fallback.
+**22–23 December 2026: local and hosted inference, Form E2.** The [capstone comparison](evaluation/model-study.md) separates eleven matched tasks from a twelfth report and from the [earlier CPU pilot](evaluation/model-benchmark.md). GPT passed all eleven first attempts. The 4B, 9B and 35B configurations passed five, four and five. No local configuration passed extraction or planning directly. Twelve subscription requests with fictional data, no paid API or fallback.
 
 The [supervised trials](evaluation/model-study.md#supervised-delivery) used isolated stores, a scripted team and a simulated operator. Five exercises and two subsequent 35B checks each reached an unapproved draft. The last used one full-record request and cited three of the five rounds. No production provider was added. Keep these results out of both [independent decision reviews](handover/README.md#human-evidence). Human report assessment, sign-off and comparison with a manual exercise remain outstanding.
 
@@ -54,7 +57,7 @@ The [requirements](PROJECT.md#requirements), [decisions](DECISIONS.md) and [arch
 
 Re-scoped to five main updates with reviewed alternatives. Three decision points each offer two follow-ups. The user reported supervisor acceptance of this count on 30 November ([ADR-048](DECISIONS.md#adr-048---five-main-injects-the-10-15-count-comes-from-approved-follow-ups)). Ten main rounds, coaching retries and the withdrawn Step 0 are not current gates.
 
-### TASK-004 - Synthetic organisation foundation
+### TASK-004 - Fictional organisation foundation
 
 [Merlion Education](evaluation/merlion-minimum-inputs-2026-12-09.md) is the assessed case. Import only its network PDF and incident response plan v1.2 for that demonstration. The [SME01 register and role cards](organisation/example-sme-01/README.md) remain a supplier-led compatibility case. Neither pack establishes organisational readiness.
 

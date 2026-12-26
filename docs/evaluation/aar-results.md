@@ -1,6 +1,6 @@
 # Snapshot-bound AAR trial
 
-28 October 2026. A valid AI draft is saved for facilitator review, not accepted. This is one synthetic five-position AI-player trial, not a benchmark of human performance, organisational recovery or AAR usefulness. Structure and evidence policy: [ADR-034](../DECISIONS.md#adr-034---bounded-interpretation-and-record-only-aar-at-five).
+28 October 2026. A valid AI draft is saved for facilitator review, not accepted. This is one five-position AI-player trial with fictional data, not a benchmark of human performance, organisational recovery or AAR usefulness. Structure and evidence policy: [ADR-034](../DECISIONS.md#adr-034---bounded-interpretation-and-record-only-aar-at-five).
 
 ## Fixed source and result
 
@@ -27,7 +27,7 @@ The new pin is `codex-cli 0.165.0-alpha.1.2`, SHA-256 `5c1b55966bf9f757dcbf00065
 
 Total: **2/3 model calls used**, one remaining, **73,188 input / 4,693 output tokens** reported. No unknown usage on the two started model attempts; the separate pre-claim record retains null usage rather than invented counts. No automatic retry or paid fallback. The first invalid output and its usage are retained privately, not removed from the denominator.
 
-All 17 quotations in the rejected output were valid substrings; that did not make its attribution valid. Prompt version 2 states the existing category-to-record restrictions explicitly. It does not relax the validator, alter the snapshot or feed in new facts. A synthetic regression checks that a valid Step 0 quotation still fails the unknown-origin category and succeeds with appropriate facilitator-observation attribution. The second output passes all existing validation, including 21/21 literal quotations. This is structural validity, not a measured semantic accuracy score.
+All 17 quotations in the rejected output were valid substrings; that did not make its attribution valid. Prompt version 2 states the existing category-to-record restrictions explicitly. It does not relax the validator, alter the snapshot or feed in new facts. A regression test with fictional data checks that a valid Step 0 quotation still fails the unknown-origin category and succeeds with appropriate facilitator-observation attribution. The second output passes all existing validation, including 21/21 literal quotations. This is structural validity, not a measured semantic accuracy score.
 
 ## Verification and review limits
 

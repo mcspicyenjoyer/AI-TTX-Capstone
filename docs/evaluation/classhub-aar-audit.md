@@ -77,7 +77,7 @@ The [replay](../../evaluation/classhub-aar-audit.mjs) detected just the intended
 
 ## Reproduction
 
-With the project dependencies installed, run the [read-only audit](../../evaluation/classhub-aar-audit.mjs) from the repository root. Supply the absolute path to the **closed**, authorised synthetic archive containing the original snapshot, AAR export and rehearsal database. The data are not in Git. The script requires the specific archived versions, rejects journal sidecars and uses no external model. A later review or a different archive is not interchangeable with this draft.
+With the project dependencies installed, run the [read-only audit](../../evaluation/classhub-aar-audit.mjs) from the repository root. Supply the absolute path to the **closed**, authorised archive of fictional data containing the original snapshot, AAR export and rehearsal database. The data are not in Git. The script requires the specific archived versions, rejects journal sidecars and uses no external model. A later review or a different archive is not interchangeable with this draft.
 
 ```powershell
 node --import tsx evaluation/classhub-aar-audit.mjs "<absolute path to the closed archive>"

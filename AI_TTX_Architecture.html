@@ -57,7 +57,7 @@
     .note p { margin-top: 6px; }
     .viewport { padding: 10px 2px; }
     .toolbar { gap: 6px; }
-    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
     .tabs button { font-size: 13px; padding: 6px 3px; line-height: 1.3; }
     .tools { margin-left: auto; }
     .key { gap: 6px 15px; padding: 6px 10px; }
@@ -93,7 +93,6 @@
       <button data-mode="all" aria-pressed="true">Overview</button>
       <button data-mode="manual" aria-pressed="false">AI off</button>
       <button data-mode="hosted" aria-pressed="false">Hosted AI</button>
-      <button data-mode="local" aria-pressed="false">Local AI</button>
     </div>
     <div class="tools" role="group" aria-label="Diagram controls">
       <button class="icon" id="out" aria-label="Zoom out" title="Zoom out"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zoom-out" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="8" x2="14" y1="11" y2="11"></line></svg></button>
@@ -108,12 +107,12 @@
       <!-- The unmodified SVG is also the report figure. Sizes match the 6.2 inch column. -->
       <svg id="architecture" xmlns="http://www.w3.org/2000/svg" width="157.48mm" height="82.218mm" viewBox="0 0 1200 626.5" role="group" aria-labelledby="diagram-title diagram-desc" font-family="Arial, sans-serif" font-size="22" fill="#192f40">
         <title id="diagram-title">TTX Platform: technical exercise architecture</title>
-        <desc id="diagram-desc">Separate facilitator and participant sessions use one local application. The server checks each release and stores exercise records in SQLite. Dashed paths are optional alternatives: a Windows worker contacts hosted ChatGPT, or a native app requests a final-response report draft from local Qwen. Neither can send an exercise update.</desc>
+        <desc id="diagram-desc">The facilitator and participants use separate browser sessions. A local server checks each release and stores exercise records in SQLite. The dashed connections show the optional AI helper and hosted ChatGPT. Requested task data leaves the computer. The prototype uses fictional data only. The facilitator controls release and reviews the report.</desc>
         <rect width="100%" height="100%" fill="white"/>
         <g font-size="25" font-weight="bold" fill="#294d63">
           <text id="browser-heading" x="8" y="36">React web app</text>
-          <text id="app-heading" x="356" y="36">Local application</text>
-          <text id="ai-heading" x="846" y="36">Optional AI (one mode)</text>
+          <text id="app-heading" x="356" y="36">Local app in Docker</text>
+          <text id="ai-heading" x="846" y="36">Optional AI support</text>
         </g>
         <g id="links" fill="#20465e" stroke="#20465e" stroke-width="3">
           <g data-link="facilitator server">
@@ -131,9 +130,6 @@
           <g data-link="worker hosted">
             <path stroke-dasharray="9 6" d="M867 209V257"/><path stroke="none" d="M867 201l7 13h-14z M867 265l7-13h-14z"/>
             <text x="889" y="240" font-size="21" font-weight="bold" fill="#963e22" stroke="none">Task data leaves this PC</text>
-          </g>
-          <g data-link="server local">
-            <path fill="none" stroke-dasharray="9 6" d="M790 365H813V525H837"/><path stroke="none" d="M781 365l13-7v14z M845 525l-13-7v14z"/>
           </g>
         </g>
         <g id="facilitator" transform="translate(8 65)">
@@ -174,23 +170,24 @@
         </g>
         <g id="worker" transform="translate(846 65)">
           <rect width="346" height="135" rx="6" fill="#ffffff" stroke="#536f82" stroke-width="2" stroke-dasharray="9 5"/>
-          <text x="18" y="39" font-size="25" font-weight="bold">Windows host worker</text>
-          <text x="18" y="78">Connects the Docker app to</text>
-          <text x="18" y="107">the operator's subscription.</text>
+          <text x="18" y="39" font-size="25" font-weight="bold">AI helper on Windows</text>
+          <text x="18" y="78">Sends one task at a time</text>
+          <text x="18" y="107">and returns the result.</text>
         </g>
         <g id="hosted" transform="translate(846 266)">
-          <rect width="346" height="129" rx="6" fill="#fff5ed" stroke="#a96341" stroke-width="2" stroke-dasharray="9 5"/>
+          <rect width="346" height="194" rx="6" fill="#fff5ed" stroke="#a96341" stroke-width="2" stroke-dasharray="9 5"/>
           <text x="18" y="38" font-size="25" font-weight="bold">Hosted ChatGPT</text>
-          <text x="18" y="76">Suggests content, analysis</text>
-          <text x="18" y="105">and report drafts.</text>
+          <text x="18" y="76">Suggests facts from sources.</text>
+          <text x="18" y="105">Drafts exercise updates.</text>
+          <text x="18" y="134">Interprets team replies.</text>
+          <text x="18" y="163">Drafts after-action reports.</text>
         </g>
-        <g id="local" transform="translate(846 433)">
-          <rect width="346" height="185" rx="6" fill="#e8f5ef" stroke="#3d7666" stroke-width="2" stroke-dasharray="9 5"/>
-          <text x="18" y="39" font-size="25" font-weight="bold">Local Qwen via llama.cpp</text>
-          <text x="18" y="70" font-size="21" font-weight="bold" fill="#185d4a">Native app only, on this PC</text>
-          <text x="18" y="107">Drafts a report from the</text>
-          <text x="18" y="136">objectives, five final replies</text>
-          <text x="18" y="165">and the facilitator's reviews.</text>
+        <g id="data-rule" transform="translate(846 478)">
+          <path d="M2 0V140" stroke="#3d7666" stroke-width="4"/>
+          <text x="18" y="29" font-size="24" font-weight="bold" fill="#185d4a">Fictional data only</text>
+          <text x="18" y="63">Keep real plans, diagrams</text>
+          <text x="18" y="92">and extracts out of prompts,</text>
+          <text x="18" y="121">even after redaction.</text>
         </g>
       </svg>
     </div>
@@ -208,7 +205,7 @@
     <div class="source"><pre id="mermaid"></pre><button id="copy"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>Copy source</button></div>
   </details>
   <footer>
-    <span>25 December 2026</span>
+    <span>26 December 2026</span>
     <a href="docs/architecture.md">Implementation notes</a>
     <a href="https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=24-632">Figure 3 in Figma</a>
     <a href="docs/diagrams/current-storyboard.md">Screen storyboard</a>
@@ -222,37 +219,35 @@
   const report = new XMLSerializer().serializeToString(original);
   const modes = {
     all: [byId('label').textContent, byId('detail').textContent],
-    manual: ['AI off', 'The team can run a prepared exercise, record decisions and write a report manually. Generating a new package requires the subscription path.'],
-    hosted: ['ChatGPT subscription', 'A Windows worker passes a requested task through the Docker bridge. Extracted sources, selected exercise text or report evidence may leave this computer. Review the destination before requesting a draft.'],
-    local: ['Local report draft', 'The native app sends objectives, five final responses and the five closing reviews to a local Qwen server. It does not send the full record or switch to ChatGPT if a draft fails.']
+    manual: ['AI off', 'The team can run a prepared exercise, record decisions and write a report manually. Creating a new package needs AI turned on.'],
+    hosted: ['Hosted AI', 'An authorised request sends task data to ChatGPT. This can include text from every source in the draft, team replies or a saved exercise record. Removing names can still leave network dependencies and recovery procedures visible. Use fictional material only.']
   };
   const nodes = {
     facilitator: 'The facilitator checks the briefing, approves a specific version and audience, then sends it separately. Choosing one of two reviewed follow-ups does not release it.',
-    team: 'Separate sessions protect role messages. An assigned team member can revise the shared response, but cannot read the private assessment or future updates.',
+    team: 'Separate sessions protect role messages. A team member can revise the shared response, but cannot read the private assessment or future updates.',
     server: 'The server validates the session and request. A release transaction rechecks state, the package, the exact approval and the current recipients before saving the delivery and receipt together.',
     store: 'The app keeps cited passages rather than uploaded originals. A new record can include later debrief notes without changing earlier copies. One app owns the data directory.',
-    worker: 'The operator runs a worker outside Docker. It claims a task and returns its result through a bridge in the container. The operator’s sign-in stays on the host.',
-    hosted: 'Subscription tasks cover source suggestions, package content, optional story images, response analysis and report drafts. Results still need application checks and human review.',
-    local: 'A worker in the native app calls a separate llama.cpp process on loopback. Only the final-response report task is available. If it will not fit, the facilitator can continue manually.'
+    worker: 'The operator runs the AI helper outside Docker. It takes one task and returns the result to the app. The operator’s sign-in stays on the host.',
+    hosted: 'ChatGPT suggests profile details, drafts exercise material, analyses team responses and drafts reports. The app checks the output. The facilitator decides which follow-up to send and whether to accept, edit or reject the report.'
   };
   const edges = [...graph.querySelectorAll('[data-link]')];
   const buttons = [...document.querySelectorAll('[data-mode]')];
   const title = id => byId(id).querySelector('text').textContent;
   const ids = Object.keys(nodes);
   const links = edge => edge.dataset.link.split(' ');
-  const modeFor = id => id === 'worker' || id === 'hosted' ? 'hosted' : id === 'local' ? 'local' : null;
+  const usesHosting = id => id === 'worker' || id === 'hosted';
   let mode = 'all';
   let chosen;
   let zoom = 1;
 
   function highlight(nextMode, id) {
-    const path = modeFor(id);
-    mode = nextMode === 'all' ? nextMode : path || nextMode;
+    mode = nextMode;
+    if (id && mode !== 'all' && id !== 'server') mode = usesHosting(id) ? 'hosted' : 'manual';
     chosen = id;
     const active = new Set();
     for (const edge of edges) {
       const pair = links(edge);
-      const inMode = mode === 'all' || pair.every(node => !modeFor(node) || modeFor(node) === mode);
+      const inMode = mode === 'all' || pair.some(usesHosting) === (mode === 'hosted');
       const on = inMode && (!id || pair.includes(id));
       edge.classList.toggle('muted', !on);
       if (on) pair.forEach(key => active.add(key));
@@ -296,9 +291,9 @@
     graph.setAttribute('width', phone ? '620' : original.getAttribute('width'));
     graph.setAttribute('height', phone ? '1680' : original.getAttribute('height'));
     const moves = {
-      'browser-heading': [0, 0], 'app-heading': [-147, 365], 'ai-heading': [-682, 1043],
+      'browser-heading': [0, 0], 'app-heading': [-164, 365], 'ai-heading': [-650, 1043],
       facilitator: [0, 0], team: [322, -293], server: [-258, 370], store: [-258, 374],
-      worker: [-709, 1050], hosted: [-709, 1050], local: [-709, 1050]
+      worker: [-709, 1050], hosted: [-709, 1050], 'data-rule': [-709, 1050]
     };
     for (const [id, [dx, dy]] of Object.entries(moves)) {
       const source = original.querySelector('#' + id).getAttribute('transform') || '';
@@ -308,8 +303,7 @@
       'facilitator server': ['M149 335V426', 'M149 326l7 13h-14z M149 434l7-13h-14z'],
       'team server': ['M471 335V426', 'M471 326l7 13h-14z M471 434l7-13h-14z'],
       'server store': ['M310 805V843', 'M310 796l7 13h-14z M310 851l7-13h-14z'],
-      'server worker': ['M532 620H555V1182H492', 'M523 620l13-7v14z M484 1182l13-7v14z'],
-      'server local': ['M532 523H596V1575H492', 'M523 523l13-7v14z M484 1575l13-7v14z']
+      'server worker': ['M532 620H555V1182H492', 'M523 620l13-7v14z M484 1182l13-7v14z']
     };
     const originals = original.querySelectorAll('[data-link]');
     edges.forEach((edge, i) => {
@@ -379,10 +373,11 @@
     ...ids.map(id => '  ' + id + '["' + title(id) + '"]'),
     ...edges.map(edge => {
       const [a, b] = links(edge);
-      const connector = modeFor(b) ? ' <-.-> ' : ' <--> ';
+      const connector = b === 'hosted' ? ' <-.->|Fictional task data leaves this PC| ' :
+        usesHosting(b) ? ' <-.-> ' : ' <--> ';
       return '  ' + a + connector + b;
     }),
-    '  %% Dashed alternatives: subscription via the host worker, OR native local AAR only.'
+    '  %% The facilitator controls release. A prepared exercise can run without AI.'
   ].join('\n');
   byId('mermaid').textContent = mermaid;
   byId('copy').onclick = async () => {

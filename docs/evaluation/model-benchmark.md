@@ -68,7 +68,7 @@ A schema pass alone is insufficient. In the supplier case Qwen4 agreed with both
 
 **Question.** Does the local configuration produce an admissible assessment when it must quote the actual response and support each decision condition? This is a new offline experiment with the capstone's real validation code, not a new exercise or a fresh hosted comparison.
 
-**Records.** AI-TTX-Capstone `c1889d7`. Rechecked the [14 December demonstration](validation-report.md#iteration-7-integrated-rehearsal) and [15 December retest](classhub-alignment-10.md) with [the archive audit](../../evaluation/classhub-integrated-audit.mjs). The [archive reader](../../evaluation/classhub-archive.mjs) requires the pinned, closed, read-only synthetic records. The retest reused the extraction, not the confirmed profile. Neither sample represents independent organisations. Neither answers the [human review](human-review-return.md) questions.
+**Records.** AI-TTX-Capstone `c1889d7`. Rechecked the [14 December demonstration](validation-report.md#iteration-7-integrated-rehearsal) and [15 December retest](classhub-alignment-10.md) with [the archive audit](../../evaluation/classhub-integrated-audit.mjs). The [archive reader](../../evaluation/classhub-archive.mjs) requires the pinned, closed, read-only records of fictional cases. The retest reused the extraction, not the confirmed profile. Neither sample represents independent organisations. Neither answers the [human review](human-review-return.md) questions.
 
 **Method.**
 
@@ -131,6 +131,6 @@ All three tokenisers returned identical counts on these 11 strings. The full AAR
 
 The two studies evaluate different output contracts. Do not pool their denominators. The identity of the model, quantisation, runtime, wrappers, date and available hardware vary together. The tests do not isolate parameter count, measure cloud hardware, test a laptop or GPU, or compare electricity, subscription costs, human corrections or total organiser effort. The 7 GiB CPU-only sensitivity check in the Explorer source is separate from both main tables.
 
-An SME must decide whether the data and destination are authorised. The existing prototype uses synthetic inputs. An offline model is not permission to process real records. No local failure should send content to a hosted provider automatically. The practical baseline is a reviewed pack with facilitator-controlled, manual continuation.
+An SME must decide whether the data and destination are authorised. The existing prototype uses fictional inputs. An offline model is not permission to process real records. No local failure should send content to a hosted provider automatically. The practical baseline is a reviewed pack with facilitator-controlled, manual continuation.
 
 For the next study, specify acceptable waiting time and evidence requirements before collecting observations. Use unseen cases, independent reviewers and the intended device. Record corrections, abstentions, rejections and time to a usable result. Keep facilitator approval, recipient isolation and report review identical across conditions.

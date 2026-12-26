@@ -55,7 +55,7 @@ No owner or due date was assigned. A responsible SME would decide what to adopt,
 
 `npm run check` passed (368 tests, no skips; existing Vite size warning). Across the targeted Playwright runs, 26 distinct tests covered generation, branching, interpretation, the exercise record and AAR review. These ran on disposable browser fixtures, not on the live subscription run. The older iteration 7 and 8 archive checks still pass with their original wording.
 
-The [audit](../../evaluation/classhub-integrated-audit.mjs) opens only the hash-pinned closed synthetic archive. It checks the original receipt and reviewed changes, compiled package, delivery, branch provenance and current quotations. Removing the NAS condition from the main route on a copy left the general package checks green and both alternatives intact, but failed the role/time check. A second copy replaced the final decision with a real but superseded quotation. It passed literal citation validation but failed review. Neither control modified the stored case.
+The [audit](../../evaluation/classhub-integrated-audit.mjs) opens only the hash-pinned closed archive of fictional data. It checks the original receipt and reviewed changes, compiled package, delivery, branch provenance and current quotations. Removing the NAS condition from the main route on a copy left the general package checks green and both alternatives intact, but failed the role/time check. A second copy replaced the final decision with a real but superseded quotation. It passed literal citation validation but failed review. Neither control modified the stored case.
 
 ```powershell
 node --import tsx evaluation/classhub-integrated-audit.mjs "<closed iteration 10 directory>" --corrected

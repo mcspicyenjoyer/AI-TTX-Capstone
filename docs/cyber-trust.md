@@ -20,7 +20,7 @@ Rechecked 17 December 2026. Read the clause and the applicable pillar before loc
 
 The public workbook is newer than the v202504 copy used by CTM-TTX-Explorer. The incident-response row numbers agree, but the newer workbook **derives** two answers from Cyber Essentials. Do not copy the older manual-entry procedure or Explorer's product scope.
 
-**Scope here:** classical cybersecurity, technical discussion exercise. For the [ClassHub demonstration](evaluation/validation-report.md#iteration-7-integrated-rehearsal), the source pack remains the network PDF and incident response plan (IRP) v1.2. Neither the CSA workbook nor Merlion's preparation spreadsheet is a third input. The capstone reads neither workbook as a questionnaire. The ordinary app contracts require synthetic inputs; never reclassify a real SME submission to fit them.
+**Scope here:** classical cybersecurity, technical discussion exercise. For the [ClassHub demonstration](evaluation/validation-report.md#iteration-7-integrated-rehearsal), the source pack remains the network PDF and incident response plan (IRP) v1.2. Neither the CSA workbook nor Merlion's preparation spreadsheet is a third input. The capstone reads neither workbook as a questionnaire. The ordinary app contracts require fictional inputs; never reclassify a real SME submission to fit them.
 
 ### Reading the framework
 

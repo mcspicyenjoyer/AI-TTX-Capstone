@@ -2,7 +2,7 @@
 
 **Author/reviewer index. Do not distribute this index as a player handout.**
 
-Source-folder update, 6 November 2026: the existing network diagram and continuity documents are now collected here alongside the company brief, register and role cards. This is the authored foundation for the synthetic reference pack under [TASK-006](../../WORK.md#task-006---document-intake-and-profile-reconciliation), not a claim of independent reference-pack acceptance. Selected sources have already been used for intake and the [five-position rehearsal](../../evaluation/full-demo-rehearsal-2026-11-05.md). Current implementation and remaining Form B work belong in [WORK](../../WORK.md); the original authoring notes below are not current runtime status.
+Source-folder update, 6 November 2026: the existing network diagram and continuity documents are now collected here alongside the company brief, register and role cards. This is the authored foundation for the fictional reference pack under [TASK-006](../../WORK.md#task-006---document-intake-and-profile-reconciliation), not a claim of independent reference-pack acceptance. Selected sources have already been used for intake and the [five-position rehearsal](../../evaluation/full-demo-rehearsal-2026-11-05.md). Current implementation and remaining Form B work belong in [WORK](../../WORK.md); the original authoring notes below are not current runtime status.
 
 ## Find the files
 
@@ -19,9 +19,9 @@ These are the four source inputs used for the rehearsal, not instructions to upl
 
 ## Keeping and retrieving the pack
 
-This folder is the repository home for these selected synthetic reference documents. Keep the folder together so its relative links and `role-cards` references continue to work. Open this index from the top-level README; Git history retains committed editions even after later edits. For an older edition, use `git log -- docs/organisation/example-sme-01` and inspect the relevant commit without resetting the current worktree. Access from another machine requires an authorised push or a separate backup; a local commit alone is not an off-device backup.
+This folder is the repository home for these selected fictional reference documents. Keep the folder together so its relative links and `role-cards` references continue to work. Open this index from the top-level README; Git history retains committed editions even after later edits. For an older edition, use `git log -- docs/organisation/example-sme-01` and inspect the relevant commit without resetting the current worktree. Access from another machine requires an authorised push or a separate backup; a local commit alone is not an off-device backup.
 
-On 6 November the diagram was copied from the Desktop and the BCP/review from planning worktree `2777`; all three copies match the original bytes, and the originals were left untouched. Only these selected synthetic reference files were brought in, not runtime uploads, databases, credentials or the worktree's other edits. The BCP remains `bcp-draft-0.1`. The preserved 8 October review refers to that planning worktree's `org-draft-0.4`; this folder's baseline register, brief and cards remain their existing editions, not a newly reconciled revision. Read its remaining-work statements as historical authoring notes, not current software status.
+On 6 November the diagram was copied from the Desktop and the BCP/review from planning worktree `2777`; all three copies match the original bytes, and the originals were left untouched. Only these selected fictional reference files were brought in, not runtime uploads, databases, credentials or the worktree's other edits. The BCP remains `bcp-draft-0.1`. The preserved 8 October review refers to that planning worktree's `org-draft-0.4`; this folder's baseline register, brief and cards remain their existing editions, not a newly reconciled revision. Read its remaining-work statements as historical authoring notes, not current software status.
 
 ## Source editions
 
@@ -73,7 +73,7 @@ Server backups and cloud/SaaS retention are now explicitly different. No indepen
 
 CSA's [IT-team toolkit](https://www.csa.gov.sg/our-programmes/support-for-enterprises/sg-cyber-safe-programme/cybersecurity-resources-for-organisations/toolkits-for-it-teams/) and [March 2022 appendix](https://isomer-user-content.by.gov.sg/36/744568da-0801-4cb5-a2b2-f54615ceed10/Cybersecurity-Toolkit-for-IT-Team-Appendices.pdf) provide structural inspiration for inventories and later BIA/planning. Company content is original fiction, not a reproduced CSA organisation or certification claim. Current Singapore reporting/submission references are in author notes, not inferred from historical template language.
 
-The [research note](../../research/technical-ttx-inputs-and-synthetic-pack.md) records other public resources and their limits. No real organisation records, contacts, identifiers or credentials are included.
+The [research note](../../research/technical-ttx-inputs-and-fictional-pack.md) records other public resources and their limits. No real organisation records, contacts, identifiers or credentials are included.
 
 ## Next decision and maintenance
 
@@ -81,7 +81,7 @@ The baseline's OPEN-11 notes predate the reviewed five-position package. Follow 
 
 The naming revision uses the user's reported batch no-match result for all ten replacements. Individual query details were not supplied; this is not independent registry verification, registration or guaranteed uniqueness. The screening record preserves the previous labels.
 
-Change the master register first, reconcile every affected shared/role document, and update the revision/date. Keep the frozen calendar unless project dates are deliberately changed. Do not silently repair deliberate gaps or change the [software fixture](../../../src/server/fixture.ts). See [PROJECT](../../PROJECT.md#organisation-foundation) for scope and [WORK](../../WORK.md#task-004---synthetic-organisation-foundation) for execution evidence.
+Change the master register first, reconcile every affected shared/role document, and update the revision/date. Keep the frozen calendar unless project dates are deliberately changed. Do not silently repair deliberate gaps or change the [software fixture](../../../src/server/fixture.ts). See [PROJECT](../../PROJECT.md#organisation-foundation) for scope and [WORK](../../WORK.md#task-004---fictional-organisation-foundation) for execution evidence.
 
 ## Change record
 

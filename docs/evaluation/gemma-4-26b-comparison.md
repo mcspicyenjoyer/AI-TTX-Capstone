@@ -1,6 +1,6 @@
 # Writing for a ClassHub tabletop: Gemma 4 and Qwen
 
-**24 December 2026, Singapore. Evaluator copy.** This note discloses synthetic outcomes. Keep it with the [model study](model-study.md) and [E4B check](gemma-4-quick-test.md), away from independent reviewers until both reviews are returned.
+**24 December 2026, Singapore. Evaluator copy.** This note discloses outcomes from fictional exercises. Keep it with the [model study](model-study.md) and [E4B check](gemma-4-quick-test.md), away from independent reviewers until both reviews are returned.
 
 **I would start with Qwen4 35B-A3B for realistic messages and Gemma 4 26B-A4B for document review and disputed decisions.** Gemma kept both sides of the disagreement, separated technical checks from authority and left the next move to the facilitator. That is a different skill from writing a convincing exercise. If only one model is practical, use Qwen 35B for a writing-led demonstration and check the source links manually. This is an editorial judgement on one case, not an independent rating.
 

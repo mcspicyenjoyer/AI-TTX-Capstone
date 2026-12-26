@@ -4,7 +4,7 @@ Status: corrections verified by the user and corpus **frozen** at the unchanged 
 
 ## Revised Review Gate
 
-See [only the changed cases and new fingerprints](interpretation-label-changes.md). These fifteen short assistant-authored synthetic answers now incorporate the user's corrections; they are not copies of the trial responses or an independently authored blind benchmark.
+See [only the changed cases and new fingerprints](interpretation-label-changes.md). These fifteen short assistant-authored fictional answers now incorporate the user's corrections; they are not copies of the trial responses or an independently authored blind benchmark.
 
 The frozen split is ten development and five held-out cases, one held-out case per position. Case IDs are stable: the H/B suffix is not the split. Membership comes from the manifest and the development/holdout files. The five held-out cases are visible for human review, but must not inform prompt tuning. The user resolved the corpus review gate; freeze the prompt/schema/validators before the held-out model pass and report errors rather than retuning against them. Mechanical JSON/quote checks are not semantic model evaluation.
 

@@ -4,7 +4,7 @@
 
 [Source review and applicability](exercise-methods-evidence.md) · [Validation and testing report](validation-report.md) · [Human evidence forms](human-review-return.md)
 
-This protocol has two uses. It defines the retrospective analysis of one synthetic, scripted rehearsal and a prospective evaluation that still requires people. The case and outcomes were known when the retrospective checks were designed. The human study below is a proposal to agree and freeze before collection, not a preregistered experiment or a claim of ethics approval.
+This protocol has two uses. It defines the retrospective analysis of one scripted rehearsal with fictional data and a prospective evaluation that still requires people. The case and outcomes were known when the retrospective checks were designed. The human study below is a proposal to agree and freeze before collection, not a preregistered experiment or a claim of ethics approval.
 
 ## 1. What is being evaluated?
 
@@ -28,7 +28,7 @@ The guidance does not specify a project pass mark, sample size or weighting. The
 
 ## 2. Fix the comparison before observing results
 
-1. **Define the case.** Record the intended decision, affected service, functions, plan edition, exclusions, acceptable alternatives and information the team may use. Use synthetic material here. A missing upload is not a missing plan. If an authorised SME later checks a plan privately, label that check separately from reported practice. Mark assumptions and conflicts. Do not upload real data to the prototype.
+1. **Define the case.** Record the intended decision, affected service, functions, plan edition, exclusions, acceptable alternatives and information the team may use. Use fictional material here. A missing upload is not a missing plan. If an authorised SME later checks a plan privately, label that check separately from reported practice. Mark assumptions and conflicts. Do not upload real data to the prototype.
 2. **Freeze the reference separately.** A reviewer first reads the permitted sources without seeing the generated claims. Define one row per decision-changing fact, with source locator, subject, relationship, value, units, authority, conditions and certainty. Keep intentional unknowns, contradictions, invalid inferences and equivalent wordings. Distinguish a document requirement from evidence it was met. Lock this table, the chosen cases, prompts, versions and correction rules. Do not give the key to the generator.
 3. **Separate stages.** Preserve the raw return, validation decision, reviewer edits, confirmed profile, generated proposal, reviewed package, releases, first responses, interpretations, choices and final snapshot. Keep rejected outputs and manual substitutions. Bind each result to an input revision/hash and source. A retry is another attempt, never a replacement for a failure.
 4. **Specify the unit.** One case is a service and an exercise storyline. Decisions, actions, roles and messages are nested observations, not independent companies. An expected action repeated at two updates counts twice in the opportunity audit. Multiple quotes supporting one claim count once for coverage, but each occurrence counts in the locator check. All eight branch routes of one package are a finite control test, not eight trials with people.

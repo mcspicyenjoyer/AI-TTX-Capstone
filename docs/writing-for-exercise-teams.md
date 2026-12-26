@@ -13,6 +13,16 @@ Start with what happened and who is affected. Add the system name only when it h
 | RTO: 4h                                    | The plan aims to restore access within four hours.                                |
 | Request a disposition                      | Ask the facilitator whether the team can continue or needs to clarify its answer. |
 
+Use the same word for the same thing in documents, figures and screens:
+
+| Use | Not |
+| --- | --- |
+| fictional | synthetic, except when quoting Form B or a data field name |
+| a rehearsal with fictional data | a fictional rehearsal, because the test did take place |
+| AI helper | worker, host worker |
+| saved record | snapshot |
+| sample or test data | fixture |
+
 Use real button names when giving instructions. Keep identifiers such as `TE-FS01` intact if the reader needs to match a device or record. Keep commands, source passages and quotations exact; explain unfamiliar terms beside them, not inside them.
 
 ## Write for each role

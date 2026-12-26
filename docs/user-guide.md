@@ -2,11 +2,13 @@
 
 A tabletop exercise (TTX) is a discussion about an incident. The facilitator shares an update, the team decides what it would do and one person records why. A decision to wait for evidence can be as useful as a decision to act.
 
-**Taking part?** Read [Participant instructions](#participant-instructions). **Running the discussion?** Start with the five steps below. **Setting up the app?** See the [operator guide](handover/operator-guide.md). **Presenting the synthetic example?** The [ClassHub demonstration](handover/demonstration.md) reveals what happened. Keep it separate until reviewers have recorded both their first decisions and their judgements with context.
+**Taking part?** Read [Participant instructions](#participant-instructions). **Running the discussion?** Start with the five steps below. **Setting up the app?** See the [operator guide](handover/operator-guide.md). **Presenting the fictional example?** The [ClassHub demonstration](handover/demonstration.md) reveals what happened. Keep it separate until reviewers have recorded both their first decisions and their judgements with context.
 
 ## Before you begin
 
-Use only the approved example documents, not company network diagrams, confidential plans, personal details or access codes. Choose one scenario per exercise: suspected ransomware, a fake payment request, or unusual supplier access and a claim about copied data. Each needs a suitable confirmed profile. There are five main updates and three participant roles. There is no industry picker or playable operational exercise.
+**Use only fictional material.** Keep real network diagrams, incident plans, personal details and access codes out of the exercise. Even after redaction, a plan can reveal who can restore a service or which systems it depends on. The app reads files locally, but asking ChatGPT for suggestions can send text from every source in the draft, including written answers.
+
+Choose one scenario per exercise: suspected ransomware, a fake payment request, or unusual supplier access and a claim about copied data. Each needs a suitable confirmed profile. There are five main updates and three participant roles. There is no industry picker or playable operational exercise.
 
 Before choosing a scenario, ask **"What do you want the team to achieve in this exercise?"** For example: agree who can reopen bookings and what they need to check. This aim guides planning, not scoring. Ask about a Cyber Trust tier only if it matters to the SME. There is no requirement to declare one. See the [tier and evidence guide](research/cyber-trust-exercise-roles.md#choosing-an-exercise-goal-before-play).
 
@@ -14,7 +16,7 @@ For a Cyber Trust exercise, use the [clause and Excel map](cyber-trust.md#incide
 
 The **operator** starts the app, sets up the chosen organisation and supplies access codes. The **facilitator** checks the material, controls each release and reviews decisions. **Participants** represent their assigned functions: in ClassHub these are leadership, service operations and internal IT. The earlier SME01 example uses engineering operations instead of service operations. Nobody makes real calls or payments, sends notices, or changes a system during play.
 
-**If the SME keeps its documents private:** neither a diagram nor a plan is required. The SME can use the [short facilitator conversation](evaluation/classhub-assessment-2026-12-13.md#when-documents-stay-with-the-sme) and compare the discussion with its plan privately. Demonstrate this in the app with fictional answers only. Answers are stored, not anonymous or ephemeral. Do not paste real information into a synthetic example.
+**If the SME keeps its documents private:** neither a diagram nor a plan is required. The SME can use the [short facilitator conversation](evaluation/classhub-assessment-2026-12-13.md#when-documents-stay-with-the-sme) and compare the discussion with its plan privately. Demonstrate this in the app with fictional answers only. The app saves the answers. They are not anonymous or temporary. Do not paste real information into a fictional example.
 
 ## 1. Check the organisation
 
@@ -26,7 +28,7 @@ The **operator** starts the app, sets up the chosen organisation and supplies ac
 6. Save the review. In **Review**, check **Changes to plan statements** when shown. Compare **Suggested** and **Revised** with **Source passages**. Did a condition, decision maker or required check change? **Edit statement** corrects the wording. **Restore for review** returns the suggestion for a fresh decision. It does not undo a name change in **People and resources**. Renaming a role linked to a suggested plan duty requires a reason even if the wording is unchanged. Save corrections before selecting reasons. Confirmation records the reasons in the review, not in the source plan.
 7. Read the remaining questions. Decide each outstanding item before confirming. If essential evidence is missing, narrow the exercise or keep it on hold rather than inventing an answer.
 
-Optional AI suggestions send **all** imported sources in the draft to the subscription provider. You can review without AI. For a written account, record who supplied it. The checks cover particular wording, not every omission or disagreement. Always compare the decisions that matter with the original plan when available.
+Optional AI suggestions send **all** imported sources in the draft to ChatGPT. You can review without AI. For a written account, record who supplied it. The checks cover particular wording, not every omission or disagreement. Always compare the decisions that matter with the original plan when available.
 
 **Exercise planning notes.** A general coordination exercise needs no recovery target. If the aim mentions recovery timing, priority or exclusions, check the relevant prompts in **Review**. A reviewed target for the service need not be entered again. Supply only the fictional detail needed for that decision, or choose **Unknown**, **Keep private** or **Detail omitted**. The last three choices save the selection without any typed answer for that question. Do not put withheld information in the aim, sources or other answers.
 
@@ -36,7 +38,7 @@ The facilitator sees the notes in **Prepare the exercise**. If using generation,
 
 <a id="step-3-ask-the-operator-to-select-the-confirmed-profile"></a>
 
-**Operator handoff:** If several profiles are available, use the organisation selector in **Organisation profile** to review one and its activity. Selecting or confirming a profile does not change which one the app uses to prepare exercises. Give the operator the exact confirmed version. Ask them to protect saved work, configure that version and restart the app and required workers. Sign in again and check the organisation and version under **Prepare the exercise**. If they do not match, stop.
+**Operator handoff:** If several profiles are available, use the organisation selector in **Organisation profile** to review one and its activity. Selecting or confirming a profile does not change which one the app uses to prepare exercises. Give the operator the exact confirmed version. Ask them to protect saved work, configure that version and restart the app and any AI helpers you need. Sign in again and check the organisation and version under **Prepare the exercise**. If they do not match, stop.
 
 ## 2. Prepare the exercise
 
@@ -91,7 +93,7 @@ Select **Save a copy of the exercise record**. Choose this fixed copy when prepa
 In **After-action review**, open **New report draft**. **Write report yourself** always works without AI. For **Draft report with AI**, check the destination, permission and remaining attempts first.
 
 - **Final responses** sends the objectives, five final team replies and the facilitator's closing review of each. The app keeps the original wording. A proposed step starts under **Strengths**; a decision left open starts under **Areas for improvement**. This is a starting point, not a score. In **Edit draft**, use the arrow beside a team decision to move it without retyping the evidence. Remove any action link to that decision before moving it to strengths.
-- **Full exercise record** includes the wider record, such as the debrief and the reasons for choosing follow-ups. The model selects quotations, so check for missing conditions. This option is available only with the subscription. The [local option](local-aar.md) never switches to it.
+- **Full exercise record** sends the wider record to ChatGPT, including any debrief and the reasons for choosing follow-ups. The model selects quotations, so check for missing conditions.
 
 Use the full record or write the report yourself if a response is missing, a later update needed another answer, or the debrief changes the conclusion. A longer note can fit and still be misunderstood. Check the last sentence of the original, not just the suggested question.
 
@@ -122,7 +124,7 @@ Open **Original update** to check the exact message your role received and when 
 
 | What you see                               | What to do                                                                                                                                                                                                        |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The address will not open                  | Ask the operator for the correct instance. A loopback address such as `127.0.0.1` works only on the computer running the app.                                                                                     |
+| The address will not open                  | Ask the operator for the correct instance. An address such as `127.0.0.1` works only on the computer running the app.                                                                                     |
 | The wrong organisation or exercise appears | Stop. Check the instance, sign-in and selected version with the operator before making changes.                                                                                                                   |
 | You cannot send or close an update         | Check the current approval, recipients, saved team response and facilitator review. Close the previous update before moving on.                                                                                   |
 | Your change may not have been saved        | Use the offered retry for the same request. If you already reloaded, inspect the saved record before trying again. Do not submit a second answer or AI job just because the reply was lost.                       |
@@ -131,6 +133,6 @@ Open **Original update** to check the exact message your role received and when 
 
 ## Operator handoff and current limits
 
-Check the address, chosen data, backup and access codes before inviting anyone. A fresh setup does not contain the saved demonstration. A restart ends sign-in sessions; interrupted active runs resume only after facilitator review. Do not share facilitator codes. Start only the workers needed for authorised AI tasks and check for queued requests. One connected worker does not show that the others are ready.
+Check the address, chosen data, backup and access codes before inviting anyone. A fresh setup does not contain the saved demonstration. A restart ends sign-in sessions; interrupted active runs resume only after facilitator review. Do not share facilitator codes. Start only the AI helpers needed for authorised tasks and check for waiting requests. One connected helper does not show that the others are ready.
 
-Use the technical reference for [setup](../README.md#setup), [confirmed profile selection](../README.md#five-inject-generation), [image generation](../README.md#story-image-generation) and [moving saved data](../README.md#moving-laptops). Main updates run in a fixed order; after each decision the facilitator chooses one of two reviewed follow-ups. A completed demonstration does not establish that an independent business can run it without help, meet a recovery target or qualify for certification.
+Use the technical reference for [setup](../README.md#setup), [confirmed profile selection](../README.md#create-an-exercise), [image generation](../README.md#story-image-generation) and [moving saved data](../README.md#moving-laptops). Main updates run in a fixed order; after each decision the facilitator chooses one of two reviewed follow-ups. A completed demonstration does not establish that an independent business can run it without help, meet a recovery target or qualify for certification.

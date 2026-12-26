@@ -37,8 +37,8 @@ Open [localhost:3000](http://localhost:3000). Read access codes privately. If th
 | --- | --- |
 | `facilitator` | Confirm the profile, check the briefing, start, approve exact recipients and send. Review, close and complete explicitly. |
 | `participant` | View the briefing and releases for this role. Submit or revise the team's shared response. |
-| `observer` | Assigned team member in this fixture. Can revise the shared response but receives no update body. |
-| `operational` | [Separate development fixture](docs/operational-handoff.md). No technical exercise access or playable operational scenario. |
+| `observer` | Team member in this sample exercise. Can revise the shared response but receives no update body. |
+| `operational` | [Separate development sample](docs/operational-handoff.md). No technical exercise access or playable operational scenario. |
 
 Start a new fictional case in **Organisation sources** with the exercise aim. Try **Guided answers** for internally supported shared files without uploads or AI. For the assessed case use the [network PDF and incident response plan v1.2](docs/user-guide.md#1-check-the-organisation). Keep the originals: the app saves cited passages, not uploaded files. [SME01](docs/organisation/example-sme-01/README.md) is the separate supplier-led compatibility case.
 
@@ -54,17 +54,20 @@ One app owns its data directory. Back it up before upgrading. A restart ends ses
 
 ## Optional AI
 
-Use only synthetic cases in this prototype. An operator configures **one** mode at startup. A facilitator explicitly requests each task. No automatic provider switch, retry or paid fallback is available.
+**Use fictional material only.** Do not upload real plans, diagrams or extracts, even after redaction. A diagram with the names removed can still reveal which services depend on the same system. For private plans, use a fictional case and [compare the discussion with the plan privately](docs/user-guide.md#before-you-begin).
+
+The operator starts the exercise with AI off or configures the hosted service for an authorised trial. The facilitator requests each task. The app never switches to another AI service or retries by itself.
 
 | `TTX_AI_ENABLED` | Where it runs | Available tasks |
 | --- | --- | --- |
 | `false` (default) | Docker or native Node | Manual source review, prepared exercise, decisions, records and manual reporting on eligible runs. |
-| `codex-subscription` | Docker app and separate Windows host workers | Source suggestions, package generation, story images, interpretation and both report scopes. Task data leaves the computer. |
-| `local-aar` | [Native Node and local Qwen](docs/local-aar.md), not Docker | Draft from five final responses and matching reviews only. No local package generation or interpretation in the app. |
+| `codex-subscription` | Docker app and an **AI helper** on the Windows computer | Source suggestions, package generation, story images, interpretation and both report scopes. Task data leaves the computer. |
 
 ### ChatGPT subscription extraction
 
-Only for a separately authorised trial. Use Node 24.19.x, Docker Desktop, the Codex app and your own managed sign-in. Check the project name, volume, free port and container before starting. The example below names a separate Compose project. A new project has **no** saved demonstration data.
+The **AI helper** is a separate program (`subscription-worker.ts`). It sends one task at a time to ChatGPT and returns the result to the app.
+
+Use it only for a separately authorised trial. Use Node 24.19.x, Docker Desktop, the Codex app and your own managed sign-in. Check the project name, volume, free port and container before starting. The example below names a separate Compose project. A new project has **no** saved demonstration data.
 
 ```powershell
 npm ci
@@ -75,7 +78,7 @@ docker compose -p ttx-trial up --build -d --wait
 docker compose -p ttx-trial ps
 ```
 
-Start only the required worker. In a PowerShell window from the repository, use the verified container name and a different external directory for each mode:
+Start only the AI helper you need. In a PowerShell window from the repository, use the verified container name and a different external directory for each mode:
 
 ```powershell
 $mode = 'extraction'
@@ -84,21 +87,21 @@ node --import tsx scripts/check-codex-isolation.ts auto "$root\audit"
 node --import tsx src/server/subscription-worker.ts auto "$root\runtime" ttx-trial-app-1 $mode
 ```
 
-For another task, change `$mode` to `packages`, `images`, `interpretations` or `aars`. Append `once` after `$mode` for one request. The worker checks the selected CLI at startup and before each job. Do not copy credentials into Docker. Stop the worker with Ctrl+C and restart it after an app restart. Check interrupted jobs before requesting another. To disable subscription work, stop the workers, set the mode to `false` and recreate the same app with its original volume.
+For another task, change `$mode` to `packages`, `images`, `interpretations` or `aars`. Append `once` after `$mode` for one request. The helper checks the Codex program at startup and before each job. Do not copy credentials into Docker. Stop the helper with Ctrl+C and restart it after an app restart. Check interrupted jobs before requesting another. To turn AI off, stop the helpers, set the mode to `false` and recreate the same app with its original volume.
 
 **Suggest items with AI** sends all imported sources in the draft as extracted text. Review the suggestions against the originals before accepting them. See [source limits](docs/architecture.md#bounded-source-intake).
 
-### Five-inject generation
+### Create an exercise
 
 1. **Operator:** confirm the service, dependent system, three roles and scenario prerequisites. For ClassHub, a confirmed internal role supports the system and elapsed minutes suffice. Supplier-led routes need two linked suppliers and a dated reference with a time zone.
-2. **Bind the version:** before restarting the app, place the approved `package-target.json` in the app's external data directory (`/data` in Docker). The [target schema](src/contracts/generation.ts) requires `profileId`, `profileRevisionId`, `profileHash`, `reviewRevision` and the original `reviewHash` from the same database. Do not substitute a fixture or a target from another exercise.
+2. **Bind the version:** before restarting the app, place the approved `package-target.json` in the app's external data directory (`/data` in Docker). The [target schema](src/contracts/generation.ts) requires `profileId`, `profileRevisionId`, `profileHash`, `reviewRevision` and the original `reviewHash` from the same database. Do not use a sample file or a target from another exercise.
 3. **Check access:** use `show-access` in the verified container for `player-business`, `player-engineering` and `player-it`. Keep their codes private.
 
-**Facilitator:** with the `packages` worker running, open **Prepare the exercise** and verify the selected version and scenario fit. Check the business impact, briefings and role messages. Ensure each assessed action has a question and a criterion on the same update. Review the five main updates and all six follow-up alternatives before **Approve and lock package**. See [package review](docs/user-guide.md#2-prepare-the-exercise).
+**Facilitator:** with the `packages` helper running, open **Prepare the exercise** and verify the selected version and scenario fit. Check the business impact, briefings and role messages. Ensure each assessed action has a question and a criterion on the same update. Review the five main updates and all six follow-up alternatives before **Approve and lock package**. See [package review](docs/user-guide.md#2-prepare-the-exercise).
 
 ### Story image generation
 
-With the `images` worker, save the story message, request an image and compare it with the text before attaching it. An image is an optional illustration, not evidence that a command ran. Attachment, acceptance, package lock and recipient-specific release remain separate. The [image rules](docs/architecture.md#reviewed-story-images) cover limits and version checks.
+With the `images` helper, save the story message, request an image and compare it with the text before attaching it. An image is an optional illustration, not evidence that a command ran. Attachment, acceptance, package lock and recipient-specific release remain separate. The [image rules](docs/architecture.md#reviewed-story-images) cover limits and version checks.
 
 ### Response interpretation
 
@@ -108,24 +111,24 @@ Use `interpretations` or review manually. Check the team's wording against what 
 
 On a completed generated exercise, record the debrief and **Save a copy of the exercise record**. Later notes require a new copy. **By objective** and **Timeline** show the same fixed record. The exercise clock is fictional; **Recorded** is the app timestamp.
 
-### Snapshot-bound AAR
+### After-action report
 
-In **Exercises > Exercise record > After-action review**, select the verified snapshot and check the destination before choosing **Draft report with AI**. The request is bound to that exact ID/hash; later interpretation reviews or captures cannot alter it.
+In **Exercises > Exercise record > After-action review**, select the saved record and check the destination before choosing **Draft report with AI**. The report uses that exact saved copy. Later reviews or new copies cannot change it.
 
-**Final responses** uses five closed team responses and their facilitator reviews. The app supplies the complete source fields; the model suggests which decisions remain open and a question for each recorded issue. The [native local Qwen option](docs/local-aar.md) supports this scope only. It is off by default, not a Docker service and not a provider for intake, writing or interpretation. No job switches between providers.
+**Final responses** uses five closed team responses and their facilitator reviews. The app supplies the complete source fields; the model suggests which decisions remain open and a question for each recorded issue.
 
-With the subscription enabled, the facilitator can instead select **Full exercise record** to include debriefs, released updates, decisions and other recorded context. The model then selects excerpts. The subscription worker supports both scopes in AAR-only mode:
+With the subscription enabled, the facilitator can instead select **Full exercise record** to include debriefs, released updates, decisions and other recorded context. The model then selects excerpts. To run the AI helper for reports only:
 
 ```powershell
 $root = Join-Path $env:LOCALAPPDATA 'AI-TTX\ttx-trial\aars'
 node --import tsx src/server/subscription-worker.ts auto "$root\runtime" ttx-trial-app-1 aars once
 ```
 
-Each database allows three started AI attempts for reports, including failures and timeouts. **Write report yourself** does not need a worker. Check citations, qualifications, proposed actions and unassigned owners before making a review decision. Print the reviewed version, not a draft. [Report walkthrough](docs/user-guide.md#5-debrief-and-review-the-report).
+Each database allows three started AI attempts for reports, including failures and timeouts. **Write report yourself** does not need the AI helper. Check citations, qualifications, proposed actions and unassigned owners before making a review decision. Print the reviewed version, not a draft. [Report walkthrough](docs/user-guide.md#5-debrief-and-review-the-report).
 
 ## Verification
 
-With the [project Node version](package.json), dependencies and Playwright Chromium installed, run `npm run check` then `npm run test:browser`. The tests use disposable fixtures, not live AI or saved exercises. Docker alternative:
+With the [project Node version](package.json), dependencies and Playwright Chromium installed, run `npm run check` then `npm run test:browser`. The tests use temporary fictional data, not live AI or saved exercises. Docker alternative:
 
 ```sh
 docker build --target verify -t ai-ttx-verify:local .
@@ -137,7 +140,7 @@ The browser-test image downloads Chromium and OS dependencies at build time. The
 
 ### Moving laptops
 
-Git carries code, not the exercise database or sign-in codes. Transfer those privately only with permission. Stop workers and confirm the source and destination projects. The example uses `ttx-trial`; substitute the correct project throughout.
+Git carries code, not the exercise database or sign-in codes. Transfer those privately only with permission. Stop the AI helpers and confirm the source and destination projects. The example uses `ttx-trial`; substitute the correct project throughout.
 
 On the source laptop, export to an approved private location outside the repository:
 

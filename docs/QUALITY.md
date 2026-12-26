@@ -5,7 +5,7 @@
 ## Form B acceptance sequence
 
 1. **Define the case.** State the purpose, organisation, roles, evidence and constraints. Check the applicable guidance version and [Cyber Trust mapping](cyber-trust.md). Keep the SME's self-assessment separate from review of the software.
-2. **Check the product.** Run the [verification commands](../README.md#verification) in a clean checkout. Use synthetic fixtures, temporary stores and simulated providers. Verify changes to the actual workflow in the browser. Show which tests passed and which were not run.
+2. **Check the product.** Run the [verification commands](../README.md#verification) in a clean checkout. Use fictional test data, temporary stores and simulated providers. Verify changes to the actual workflow in the browser. Show which tests passed and which were not run.
 3. **Check the outputs.** Use the [methodology](evaluation/evaluation-methodology.md) for reference labels, denominators, controls and effort. Use the [output rubric](evaluation/merlion-review-worksheet.md#output-rubric) and [human return](evaluation/human-review-return.md) before disclosing prior results. Measure comparison with a manual exercise rather than inferring a saving.
 4. **Check handover.** Reproduce the [operator check](handover/operator-guide.md#check-delivery), then walk through the reviewed exercise, evidence, unresolved decisions and reporting limits. A clean install is not a restored run. [Reproduction notes](evaluation/validation-report.md#10-reproduction) identify checks needing a private archive.
 
@@ -16,7 +16,7 @@ For the exercise itself, use the [facilitator guide](evaluation/tabletop-evaluat
 | Area / requirements | Required evidence and failure cases |
 | --- | --- |
 | Input specification and schema / REQ-008/021 | One agreed diagram format and supported text-based continuity formats have explicit bounds. Typed systems, connections, services, dependencies, roles, third parties, RTO/RPO and priorities preserve source links and uncertainty. Reject unsupported/malformed inputs; never execute supplied content. |
-| Extraction and provenance / REQ-008/012 | Known-answer synthetic diagram and BCP/BIA/DRP cases measure entity/relationship accuracy and locator correctness. Test omissions, conflicting names/values, incomplete sources and instruction-like text. A pre-seeded profile is not extraction evidence. |
+| Extraction and provenance / REQ-008/012 | Known-answer fictional diagram and BCP/BIA/DRP cases measure entity/relationship accuracy and locator correctness. Test omissions, conflicting names/values, incomplete sources and instruction-like text. A pre-seeded profile is not extraction evidence. |
 | Reconciliation and confirmation / REQ-001/002/022 | Reviewer can confirm, correct, reject and add information with provenance; conflicts and assumptions remain visible. No generation from an unconfirmed or stale revision. Changing inputs/profile invalidates affected drafts; missing upload is not confirmed absence of a capability. |
 | Optional documents and guided completion / REQ-008/016/017 | Diagram-only, partial/conflicting-continuity and complete-input cases retain defined, attributed completion routes. A run may omit continuity uploads, but ingestion capability must be tested. Guided-only/manual routes do not satisfy diagram-ingestion acceptance. |
 | Threat pathway / REQ-023 | A reviewed controlled pattern links plausible entry points and affected systems/dependencies to named services, impact and recovery choices. Distinguish connectivity from exploitable reachability; unsupported edges/claims require rejection or labelled, reviewed exercise assumptions. |
@@ -28,7 +28,7 @@ For the exercise itself, use the [facilitator guide](evaluation/tabletop-evaluat
 | Durable record and AAR / REQ-004/006/010 | AAR findings refer to recorded injects, decisions, observations, branch changes and debrief evidence from a fixed snapshot. Test outage/restart, missing evidence and disputed interpretations; do not invent delivery, execution, recovery or action closure. Human review assigns improvement ownership. |
 | Usefulness and complete handover / REQ-012/025 | Record reviewer usefulness, preparation/review effort and correction burden against a documented manual baseline. Report errors and limitations. Supply all mapped technical outputs, test results, guide and school-safe input-to-review demonstration; no unmeasured saving or operational-workstream completion claim. |
 
-The required synthetic reference pack needs the agreed diagram, selected continuity input, guided answers and independently reviewed expected facts. The existing company register/cards provide authoring truth but are not parsed input evidence or a generated exercise. Use changed-input cases within the one representative SME/incident scope, not unbounded new scenarios. Keep human-reviewed quality evaluation distinct from deterministic schema/control tests; neither replaces the other.
+The required fictional reference pack needs the agreed diagram, selected continuity input, guided answers and independently reviewed expected facts. The existing company register/cards provide authoring truth but are not parsed input evidence or a generated exercise. Use changed-input cases within the one representative SME/incident scope, not unbounded new scenarios. Keep human-reviewed quality evaluation distinct from deterministic schema/control tests; neither replaces the other.
 
 ### Organisation content review
 
@@ -45,7 +45,7 @@ For [stakeholder evidence](evaluation/merlion-review-worksheet.md#cyber-trust-ev
 | [Decision passages](../tests/decision-passages.test.ts) | Vary aim, instruction, status and citation. Remove or dispute direct support for the affected system. An unrelated support role or directory listing must not satisfy the decision. Check the underlying diagram before accepting a connection. |
 | [Plan changes](../tests/browser/extraction.spec.ts) | Compare with the first suggestion after edits, reorder, re-extraction and a linked role rename. Require a reason, test restoring to pending and reopen the confirmed review. A stale or unmatched decision cannot support confirmation. The source must not change. |
 
-The [two-PDF replay](evaluation/validation-report.md#iteration-9-profile-confirmation) used a closed archive. A fresh synthetic case can exercise the same controls without claiming to reproduce that run. Verify the guided shared-files path separately from the assessed diagram demonstration.
+The [two-PDF replay](evaluation/validation-report.md#iteration-9-profile-confirmation) used a closed archive. A fresh fictional case can exercise the same controls without claiming to reproduce that run. Verify the guided shared-files path separately from the assessed diagram demonstration.
 
 ### Five-position generation checkpoint
 
@@ -76,7 +76,7 @@ The one-update engineering fixture exercises the core controls. Apply them to ev
 | Close and complete | REQ-004/006 | Require exact current reviewed disposition or explicit unanswered gap; reject stale/Hold/Clarification closure and unfinished completion. Full revision evidence persists separately from the activity summary. |
 | Pause/restart | REQ-006 | Paused/completed runs reject new releases and outcome writes; restart preserves evidence and requires facilitator resume. Local drafts are not automatically submitted or promised across reload. |
 | Browser workflow | REQ-001–006 | Confirm → approve/release → participant views/responds → retrieve record; inspect loading, empty, validation and error states. |
-| Data configuration | REQ-011 | Invalid data directory fails clearly; no secrets in browser/logs; synthetic fixtures only. |
+| Data configuration | REQ-011 | Invalid data directory fails clearly; no secrets in browser/logs; fictional test data only. |
 
 ### Starting and recovering
 
@@ -123,7 +123,7 @@ Report per-action agreement and four-label confusion matrices separately for dev
 **After-action report.** [Service checks](../tests/aar.test.ts), [prompt versions](../tests/aar-prompt.test.ts) and [browser review](../tests/browser/aar.spec.ts) cover fixed record ID/hash, original fields, sources, objective pairing and approval. Test changed order, shortened conditions, a superseded reply, a disputed link and unsupported completion or recovery. Keep the [original draft and diagnostic copies](evaluation/classhub-aar-audit.md#iteration-6a) separate.
 
 - **Final responses:** bind all five closed replies and matching facilitator reviews. Preserve the complete original fields. Keep the debrief separate. Challenge excessive input, a missing response, altered final wording and an unsuitable record. A model question is not a finding.
-- **Local Qwen:** [worker tests](../tests/local-aar.test.ts) cover the native, final-response-only path. Require a bound destination, reject an incompatible server or overlong input, and test failure without truncation, automatic retry or switching to the hosted model. The [Orchid study](evaluation/orchid-app.md) is scripted evidence.
+- **Evaluation only:** [worker tests](../tests/local-aar.test.ts) cover the disabled-by-default [Orchid report experiment](local-aar.md). They check the destination and reject an incompatible server or overlong input without truncation, automatic retry or switching to the hosted model. They do not establish deployment readiness.
 - **Full record:** the subscription path can include the debrief and choose excerpts. Verify every citation, attribution and gap origin. If the record cannot establish where a gap arose, keep its origin unknown.
 - **Manual continuation:** a started AI attempt counts even on failure or timeout. After three per database, or with AI disabled, manual writing remains available. An unavailable model must not block a prepared exercise or its review.
 - **Human decision:** [action checks](../tests/aar-action-checks.test.ts) must flag a direct claim that approval happened while permitting a question about whether it happened. Check the [original review and retests](evaluation/validation-report.md#delegated-review-and-retests). Keep acceptance blocked for unresolved checks; allow editing or rejection. AI must not assign owners. Only a reviewer can record a confirmed person and valid due date. Print the saved review, not unsaved edits. Passing a wording check is not human acceptance.
