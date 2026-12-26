@@ -4,10 +4,10 @@
 import assert from 'node:assert/strict';
 import { log } from 'node:console';
 import { isDeepStrictEqual } from 'node:util';
-import {
-  interpretationPromptVersionFor,
-  interpretProviderOutput,
-} from '../src/server/interpretation-content.js';
+import { interpretProviderOutput } from '../src/server/interpretation-content.js';
+
+// These archived probes compare version 2 with version 5, not the live default.
+const probeVersion = 'response-interpretation-5';
 
 const check = (key, quote, status = 'supported') => ({
   key,
@@ -34,9 +34,7 @@ const archivedChecks = [
 ];
 
 function probe(input, output, expected) {
-  const version = interpretationPromptVersionFor(input);
-  assert.equal(version, 'response-interpretation-5');
-  const { proposal } = interpretProviderOutput(output, input, version);
+  const { proposal } = interpretProviderOutput(output, input, probeVersion);
   const id = proposal.recommendedFollowUpId;
   if (expected === null) assert(id === null);
   else assert(input.followUps.some((item) => item.option === expected && item.id === id));
@@ -77,7 +75,7 @@ export function checkBranchAdvice(jobs) {
       interpretProviderOutput(
         { ...output, recommendedFollowUpId: opposite.id },
         input,
-        interpretationPromptVersionFor(input),
+        probeVersion,
       ),
     );
     return result;

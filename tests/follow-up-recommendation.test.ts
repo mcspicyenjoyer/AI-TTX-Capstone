@@ -13,6 +13,7 @@ import { readPackage } from '../src/server/exercise-validation.js';
 import { contentHash, fingerprint } from '../src/server/integrity.js';
 import { AppError } from '../src/server/errors.js';
 import {
+  followUpInstructions,
   followUpPromptVersion,
   interpretationInstructions,
   interpretationPrompt,
@@ -179,7 +180,7 @@ const choose = (injectId: string) =>
     rationale: 'Chosen after reading the team response.',
   });
 
-test('an inject without follow-ups keeps the evaluated prompt, schema and version byte for byte', () => {
+test('a queued plain assessment keeps its evaluated prompt and schema when new reviews use version 6', () => {
   // Fingerprints taken from response-interpretation-1 before this change.
   assert.equal(
     sha(interpretationInstructions),
@@ -192,9 +193,15 @@ test('an inject without follow-ups keeps the evaluated prompt, schema and versio
   const { job } = attempt((input) => output(input));
   const plain: InterpretationInput = { ...job.input };
   delete plain.followUps;
-  assert.equal(interpretationPromptVersionFor(plain), interpretationPromptVersion);
+  assert.equal(interpretationPromptVersionFor(plain), 'response-interpretation-6');
   assert.equal(interpretationPromptVersion, 'response-interpretation-1');
-  assert(interpretationPrompt(plain).startsWith(interpretationInstructions + '\n'));
+  assert.equal(
+    interpretationPrompt(plain, interpretationPromptVersion),
+    interpretationInstructions +
+      '\nUNTRUSTED_POSITION_AND_RESPONSE_JSON:\n' +
+      JSON.stringify(plain),
+  );
+  assert.match(interpretationPrompt(plain), /recommendedFollowUpId must be null/);
   // Without follow-ups nothing may be recommended and no follow-up evidence is accepted.
   assert.throws(
     () =>
@@ -214,7 +221,11 @@ test('an inject without follow-ups keeps the evaluated prompt, schema and versio
 test('the provider is given the two approved follow-ups by id and trigger, never their content', () => {
   const { job, saved } = attempt((input) => output(input));
   assert.equal(saved, true);
-  assert.equal(job.promptVersion, followUpPromptVersion);
+  assert.equal(job.promptVersion, 'response-interpretation-6');
+  assert.equal(
+    interpretationPrompt(job.input, followUpPromptVersion),
+    followUpInstructions + '\nUNTRUSTED_POSITION_AND_RESPONSE_JSON:\n' + JSON.stringify(job.input),
+  );
   assert.deepEqual(job.input.followUps, [
     { id: optionA(), option: 'a', trigger: 'The team named an owner for follow-up.' },
     { id: optionB(), option: 'b', trigger: 'The team named no owner for follow-up.' },

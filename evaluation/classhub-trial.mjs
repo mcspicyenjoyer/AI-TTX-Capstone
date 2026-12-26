@@ -32,6 +32,7 @@ import { ExerciseService } from '../src/server/exercise-service.js';
 import { OutcomeService } from '../src/server/outcome-service.js';
 import { RecordReportService } from '../src/server/record-report-service.js';
 import { InterpretationService } from '../src/server/interpretation-service.js';
+import { InterpretationConditionsSchema } from '../src/contracts/interpretation.js';
 import {
   interpretationPrompt,
   interpretationProviderSchema,
@@ -1014,9 +1015,10 @@ async function play() {
         responseId: answer.id,
       });
       const job = interpretations.claim();
-      if (integrated) assert.equal(job.promptVersion, 'response-interpretation-5');
+      const schema = interpretationProviderSchema(job.input, job.promptVersion);
+      if (integrated) assert.equal(schema, InterpretationConditionsSchema);
       const result = await structured(
-        interpretationProviderSchema(job.input, job.promptVersion),
+        schema,
         'Interpret discussion evidence, not executed actions. No tools. Return only the requested JSON.',
         interpretationPrompt(job.input, job.promptVersion),
       );
