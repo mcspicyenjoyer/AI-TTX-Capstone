@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, RotateCcw, Save, X } from 'lucide-react';
 import {
   artefactKinds,
-  familyContent,
+  draftContent,
   playerRoles,
   type GeneratedFollowUp,
   type PackageDraftView,
@@ -40,8 +40,7 @@ export function FollowUpReview({
   onDirty: (dirty: boolean) => void;
 }) {
   const followUps = view.draft.plan?.followUps ?? [];
-  const family =
-    familyContent[view.draft.plan?.scenario.family ?? 'suspected-ransomware-file-unavailability'];
+  const family = draftContent(view.draft);
   const indexes = followUps.flatMap((item, index) => (item.parent === parent ? [index] : []));
   const [open, setOpen] = useState<number | null>(null);
   const [edit, setEdit] = useState<GeneratedFollowUp | null>(null);

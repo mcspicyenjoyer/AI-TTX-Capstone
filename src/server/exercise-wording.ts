@@ -255,6 +255,26 @@ export const internalAssessmentActions = {
   ],
 } satisfies typeof plainActions;
 
+// Pin the previous questions to existing drafts, including those still in review.
+export const internalReviewActions = {
+  ...internalAssessmentActions,
+  'obtain-isolation-authority': [
+    'Which connections, if any, should we restrict? Who decides, who would act and when? What if the decision maker is unavailable?',
+    internalAssessmentActions['obtain-isolation-authority'][1],
+    internalAssessmentActions['obtain-isolation-authority'][2],
+  ],
+  'check-personal-data': [
+    'Who would you ask to check whether personal data is affected, and when?',
+    'Identify who would assess the possible impact on personal data and when to involve them.',
+    'Names the responsible person or function and when to involve them, using the information supplied. An outage alone does not establish a breach or a duty to notify.',
+  ],
+  'obtain-restoration-authority': [
+    internalAssessmentActions['obtain-restoration-authority'][0],
+    internalAssessmentActions['obtain-restoration-authority'][1],
+    'Separates approval to restore data and checks before reconnection from approval for normal use. Accept a hold pending checks and a decision. A proposed restart is not a completed one.',
+  ],
+} satisfies typeof plainActions;
+
 export const plainNotes = {
   'simulation-only':
     'Discuss what you would do. Do not contact anyone outside the exercise or change a real system.',

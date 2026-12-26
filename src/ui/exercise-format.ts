@@ -65,7 +65,8 @@ export function coverageText(problem: string): string {
 const actionLabels: Record<string, string> = {
   'establish-scope': 'Find out what is affected',
   'preserve-evidence': 'Keep records of what happened',
-  'obtain-isolation-authority': 'Get permission to disconnect equipment',
+  'obtain-isolation-authority': 'Identify who may restrict connections',
+  'check-personal-data': 'Check who assesses possible effects on personal data',
   'verify-contact-route': 'Check how to reach the right person',
   'select-minimum-working-set': 'Choose the files and tools needed to keep working',
   'check-dependencies': 'Check which people, systems and services are needed',

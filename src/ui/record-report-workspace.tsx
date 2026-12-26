@@ -400,8 +400,8 @@ export function RecordReportWorkspace({
         </button>
         <button
           className="icon-button"
-          title="Refresh snapshots"
-          aria-label="Refresh snapshots"
+          title="Refresh saved records"
+          aria-label="Refresh saved records"
           disabled={busy || !!pending}
           onClick={() => void load(view?.report.id)}
         >

@@ -245,6 +245,7 @@ export class GenerationService {
           profile,
           draft.target,
           !!draft.branchWordingVersion,
+          draft.branchWordingVersion,
         );
         if (plan.scenario.family !== (draft.familyId ?? 'suspected-ransomware-file-unavailability'))
           throw new Error('The proposal is for another scenario than the one requested.');

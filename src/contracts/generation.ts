@@ -343,6 +343,24 @@ export const familyContent = {
 >;
 export type ThreatFamilyId = (typeof threatFamilyIds)[number];
 export const ransomwareFamilyId: ThreatFamilyId = 'suspected-ransomware-file-unavailability';
+// The new internal exercise can ask who assesses possible exposure without
+// assuming that an outage is a breach. Keep the older review choices intact.
+export function contentForWording(
+  family: ThreatFamilyId,
+  version: PackageDraft['branchWordingVersion'],
+) {
+  const content = familyContent[family];
+  return family === ransomwareFamilyId && version === 'decision-evidence-4'
+    ? { ...content, actions: [...legacyActionKinds, 'check-personal-data'] as const }
+    : content;
+}
+export function draftContent(draft?: PackageDraft) {
+  const plan = draft?.plan;
+  return contentForWording(
+    plan?.scenario.family ?? ransomwareFamilyId,
+    plan?.facilitatorSupplierIds.length === 0 ? draft?.branchWordingVersion : undefined,
+  );
+}
 export const artefactKinds = [
   'email',
   'chat-message',
@@ -558,7 +576,12 @@ export const PackageDraftSchema = Type.Object(
     // Absent on older drafts: their exact approved wording must not change on upgrade.
     wordingVersion: Type.Optional(Type.Literal('plain-1')),
     branchWordingVersion: Type.Optional(
-      choice(['decision-evidence-1', 'decision-evidence-2', 'decision-evidence-3'] as const),
+      choice([
+        'decision-evidence-1',
+        'decision-evidence-2',
+        'decision-evidence-3',
+        'decision-evidence-4',
+      ] as const),
     ),
     // The library family requested (ADR-054). Absent on drafts made before it: ransomware.
     familyId: Type.Optional(choice(threatFamilyIds)),

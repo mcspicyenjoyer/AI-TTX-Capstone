@@ -5,7 +5,7 @@ import {
   PackageDraftViewSchema,
   artefactKinds,
   ctmResponseGroups,
-  familyContent,
+  draftContent,
   isPlanSource,
   updateTitles,
   playerRoles,
@@ -211,8 +211,7 @@ export function PackageWorkspace({
   const checks = editable && boundProfile ? reconnectionChecks(view.draft, boundProfile) : [];
   const inject = view?.preview?.injects[positionIndex];
   // The edited plan's own family decides the choices offered in the editors.
-  const family =
-    familyContent[view?.draft.plan?.scenario.family ?? 'suspected-ransomware-file-unavailability'];
+  const family = draftContent(view?.draft);
   const claims = context?.profile?.environment?.claims ?? [];
   const plans = context?.profile?.sources.filter(isPlanSource) ?? [];
   const entities = context?.profile?.environment?.entities ?? [];
@@ -836,7 +835,7 @@ export function PackageWorkspace({
                     onClick={() => setPositionIndex(index)}
                   >
                     {index + 1}.{' '}
-                    {view.draft.plan?.positions[index]
+                    {view.draft.wordingVersion === undefined && view.draft.plan?.positions[index]
                       ? updateTitles[view.draft.plan.positions[index]!.event]
                       : item.title}
                     <span>{label(view.draft.reviews[index] ?? '')}</span>

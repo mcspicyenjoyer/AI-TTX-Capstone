@@ -79,7 +79,12 @@ export function reconnectionChecks(draft: PackageDraft, profile: Profile) {
     missing: 'evidence' | 'question';
   }[] = [];
   const { plan, preparation } = draft;
-  if (!plan || draft.branchWordingVersion !== 'decision-evidence-3') return findings;
+  if (
+    !plan ||
+    (draft.branchWordingVersion !== 'decision-evidence-3' &&
+      draft.branchWordingVersion !== 'decision-evidence-4')
+  )
+    return findings;
   const sources = profile.sources.filter(
     (s) => s.kind === 'irp' && (!preparation || preparation.exercisedPlanSourceId === s.id),
   );
@@ -104,9 +109,13 @@ export function reconnectionChecks(draft: PackageDraft, profile: Profile) {
       const asked = update.messages.filter((m) =>
         m.questions.includes('validate-engineering-integrity'),
       );
-      if (!asked.length) continue;
       const item = { position: update.position, roleId: owner.roleId, claimId: claim.id };
       const finalDecision = update.decision === 'authorised-restoration';
+      if (!asked.length) {
+        if (finalDecision && draft.branchWordingVersion === 'decision-evidence-4')
+          findings.push({ ...item, missing: 'question' });
+        continue;
+      }
       const ownerAsked = asked.some((m) => m.roleId === owner.roleId);
       const informedRespondent = asked.some((m) => informed.has(m.roleId));
       if (finalDecision && !ownerAsked && (informed.has(owner.roleId) || informedRespondent))
