@@ -23,7 +23,7 @@ Use the same word for the same thing in documents, figures and screens:
 | saved record | snapshot |
 | sample or test data | fixture |
 
-Use real button names when giving instructions. Keep identifiers such as `TE-FS01` intact if the reader needs to match a device or record. Keep commands, source passages and quotations exact; explain unfamiliar terms beside them, not inside them.
+Use real button names when giving instructions. Keep identifiers such as `TE-FS01` intact if the reader needs to match a device or record. Keep commands, source passages and quotations exact; explain unfamiliar terms beside them, not inside them. A wording pass must not rename saved fields or rewrite AI prompts, saved exercises, Merlion or Teralqen source documents, or Form B quotations.
 
 ## Write for each role
 

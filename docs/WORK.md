@@ -5,10 +5,7 @@
 ## Next milestones
 
 1. Candidate: collect the three isolated iteration 7 decisions first. Then coordinate the six review subjects and intended-user tasks in the [human return](evaluation/human-review-return.md). Keep private returns outside the repository.
-2. Candidate, January 2027: prepare the ClassHub exercise for the February pilot.
-   - **Fix the reconnection question.** The 14 December exercise asked Operations who can approve reconnecting ClassHub. The [plan, p. 6](organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf#page=6) does not ask for approval. It says to check with the Centre Manager first. New exercises already ask who needs to be involved before reconnecting. Create the pilot exercise again with that wording. Check that IT receives both the rule and the question at update 5. Do not change the saved 14 December exercise.
-   - **Include the Data Protection Officer (DPO).** The plan names the DPO on p. 4 and calls for the full incident team when ClassHub is unavailable (p. 5). No role or question covered this. Proposed: the facilitator speaks for the DPO, and the leadership role is asked who should check whether personal data is affected. Do not suggest that a breach has happened. The candidate still has to confirm this choice.
-   - Run the corrected exercise once from start to finish before the pilot.
+2. Candidate, January 2027: review the [AI-assisted February pilot](handover/february-pilot.md) with the facilitator. Check the opening briefings and all 11 entries before locking. The facilitator speaks for the Data Protection Officer (DPO) only if consulted. Keep the authored backup separate and the 14 December exercise unchanged for reviewers.
 3. With permission, analyse coded results and disagreements, revise affected outputs and retest. Review AAR proposals without assigning commitments for others. Do not infer labour savings.
 4. Candidate: rehearse the [demonstration](handover/demonstration.md), confirm the recipient can use the [handover](handover/operator-guide.md), and finish the report and presentation in the school's required format. Record missing evidence honestly.
 
@@ -16,7 +13,7 @@
 
 | Question | Evidence | Limit |
 | --- | --- | --- |
-| Can an operator demonstrate the system? | [Fresh installation checks](evaluation/validation-report.md#iteration-8-handover-checks), [operator procedure](handover/operator-guide.md) and [offline walkthrough](handover/classhub.html). | A fresh install starts with a one-update fixture. Source code does not include the operator's closed exercise archive. |
+| Can an operator demonstrate the system? | [Fresh installation checks](evaluation/validation-report.md#iteration-8-handover-checks), [operator procedure](handover/operator-guide.md) and [offline walkthrough](handover/classhub.html). | A fresh install starts with one sample update. Source code does not include the operator's closed exercise archive. |
 | Did the ClassHub exercise run end to end? | Two PDFs, a confirmed profile, 11 reviewed entries, eight releases, five shared response rounds, three information-only follow-ups and a [draft report](evaluation/classhub-aar-7.md). | A rejected proposal required an offline correction. A [later generation-only request](evaluation/validation-report.md#iteration-8-generation-retest) reached review but was not played. |
 | Do the recommendations follow the discussion? | [Interpretation and branch checks](evaluation/validation-report.md#iteration-6b-retests) and the [decision review](evaluation/classhub-review-2026-12-17.md#decisions-before-disclosure). | Scripted agreement is not a blind judgement. A facilitator must decide which approved follow-up to send. |
 | What did the December review establish? | [17 December AI assessment](evaluation/classhub-review-2026-12-17.md) and [retests](evaluation/validation-report.md#delegated-review-and-retests). The reviewer had prior context and also implemented corrections. | Suitable for supervised demonstration. Revise before reuse. No independent comparison, facilitator sign-off, measured savings or certification result. |
@@ -24,6 +21,10 @@
 The [validation report](evaluation/validation-report.md) describes each trial, failure, correction and retest. Results below belong to the dates shown. Use [verification commands](../README.md#verification) for a fresh software check.
 
 ## Latest milestones
+
+**26 December 2026: February pilot.** One [live package request](handover/february-pilot.md#ai-writing-trial) using the two fictional Merlion sources and a confirmed profile passed validation on the first attempt. The AI placed the DPO duty in Leadership's opening briefing and the reconnection rule in IT's. Updates 1 and 5 ask the relevant roles without printing the answers. The earlier reconnection mismatch was a question design error, not a team failure.
+
+Update 2 asks which connections, if any, to restrict. The only copy edit to the AI draft shortened the front desk message in 2A to “Can we keep using the front desk computer?” Separate browser rehearsals of this version and the authored backup each completed with five scripted responses, three acknowledgements and 24 matching deliveries. Both unplayed drafts await facilitator review. No independent participant evaluation.
 
 **25–26 December 2026: Report and handover figures.** The [12-screen storyboard](diagrams/current-storyboard.md) shows the facilitator choosing the report evidence or writing manually. [Figure 3](../AI_TTX_Architecture.html) shows the local exercise and optional hosted processing of fictional material. The figures illustrate the workflow, not a live trial. The [earlier log](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/WORK.md) retains the detailed trials.
 
@@ -63,7 +64,7 @@ Re-scoped to five main updates with reviewed alternatives. Three decision points
 
 ### TASK-005 - Operational development skeleton
 
-The separate operational login and server-backed development fixture are available. It has no technical review access or playable operational scenario. The [operational handoff](operational-handoff.md) identifies the owner and shared contract. See the [earlier verification record](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/WORK.md#task-005---operational-development-skeleton).
+The separate operational login loads test data from the server. It has no technical review access or playable operational scenario. The [operational handoff](operational-handoff.md) identifies the owner and shared contract. See the [earlier verification record](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/WORK.md#task-005---operational-development-skeleton).
 
 ### TASK-006 - Document intake and profile reconciliation
 
@@ -88,5 +89,5 @@ These records explain earlier decisions. They are not instructions to restore or
 - [9 December ClassHub study](evaluation/classhub-rehearsal-2026-12-09.md), [input comparison](evaluation/merlion-minimum-inputs-2026-12-09.md) and [assessment corrections](evaluation/classhub-assessment-2026-12-13.md).
 - 1 December: [branch playtest](evaluation/branching-playtest-2026-12-01.md), [correction retest](evaluation/branch-fix-retest-2026-12-01.md), [payment trial](evaluation/teralqen-subscription-payment-2026-12-01.md) and [earlier Merlion plan](evaluation/merlion-profile-comparison-2026-12-01.md).
 - November: [Form B checkpoint](evaluation/form-b-completion-audit-2026-11-02.md), [progress report](evaluation/progress-report-2026-11-10.md) and [recommendation trial](evaluation/follow-up-recommendation-trial-2026-11-14.md). The 15-16 November report [review](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/evaluation/progress-report-review-2026-11-15.md), [visual supplement](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/evaluation/progress-report-visuals-2026-11-16.md) and [comparison](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/evaluation/progress-report-comparison-2026-11-16.md) concerned external Word drafts. Later Docker captures did not extend the reporting period.
-- The 10 November record describes removal of the 3031, 3020 and 3030 demo runtimes, not deletion of their retained data or a current health check. Check the exact volume or private archive, profile binding and workers before using the [old rehearsal route](evaluation/full-demo-rehearsal-2026-11-05.md#suggested-demo-route).
+- The 10 November record describes removal of the 3031, 3020 and 3030 demo runtimes, not deletion of their retained data or a current health check. Check the exact volume or private archive, profile binding and AI helpers before using the [old rehearsal route](evaluation/full-demo-rehearsal-2026-11-05.md#suggested-demo-route).
 - [Detailed dated log through 17 December](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/WORK.md) and [earliest planning log](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/history/WORK-2026-10-05.md). With full Git history, use `git show c1889d7:docs/WORK.md` or `git show c1889d7:docs/history/WORK-2026-10-05.md`. No private exercise archive is in Git.

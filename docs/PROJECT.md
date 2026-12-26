@@ -12,7 +12,7 @@ Use the locally supplied `references/GPT_ICT4011_Form_B_AI_Assisted_TTX.docx` (i
 | [Response rounds](DECISIONS.md#adr-050---follow-ups-are-for-information-unless-they-bring-a-new-action) | A facilitator chooses one alternative at each decision. The three delivered follow-ups normally need acknowledgement, not a new team response. Only a new action to assess warrants another response. |
 | [Threat families](DECISIONS.md#adr-054---threat-families-from-csas-singapore-cyber-landscape) | Ransomware, a fake payment request and suspected data exposure through supplier access are reviewed examples, not a frequency ranking. Check [scenario fit](research/threat-family-review.md) separately. A support contract alone does not establish supplier access or exposure. |
 | [Starting arrangements](#starting-arrangements-and-briefing) | The separate contact-route gate belonged to another project. It was withdrawn on 17 November (ADR-053, REQ-020). Do not reinstate it. Keep the briefing and facilitator acknowledgement. |
-| [Other work](#ownership-and-exercise-scope) | Support the separate operational development fixture. Do not mix tracks. A general readiness engine, two-attempt coaching and a tracker for closing improvement actions are outside the baseline. |
+| [Other work](#ownership-and-exercise-scope) | Support the separate operational test example. Do not mix tracks. A general readiness engine, two-attempt coaching and a tracker for closing improvement actions are outside the baseline. |
 
 The prototype uses fictional material. Prior permission for a dated trial does not authorise another provider request, real data, deployment or paid fallback. The [decision register](DECISIONS.md) and [earlier scope record](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/blob/c1889d758d354ebf72064e44d20e25753c268861/docs/PROJECT.md) retain those trial conditions.
 
@@ -54,13 +54,13 @@ Use the [Cyber Trust map](cyber-trust.md) alongside Form B. Record the relevant 
 
 ## Ownership and exercise scope
 
-The candidate owns the technical exercise across frontend, backend, integration and verification. The other worker owns operational content, rules and evaluation. Their [development handoff](operational-handoff.md) covers a runnable boundary, shared contracts, a fictional example and tests, not a playable operational scenario. Coordinate [shared changes](architecture.md#exercise-based-implementation-ownership) before extending either track.
+The candidate owns the technical exercise across frontend, backend, integration and verification. The other contributor owns operational content, rules and evaluation. The [development handoff](operational-handoff.md) covers a runnable boundary, shared contracts, a fictional example and tests, not a playable operational scenario. Coordinate [shared changes](architecture.md#exercise-based-implementation-ownership) before extending either track.
 
 ## Target MVP and first slice
 
-The target is an organisation-specific discussion exercise, from a confirmed profile through a reviewed package, facilitated play, a cited after-action report (AAR), evaluation and handover. A prepared fixture is useful for tests but cannot replace profile-grounded generation or response interpretation and branch recommendation (FB-06/07/09).
+The target is an organisation-specific discussion exercise, from a confirmed profile through a reviewed package, facilitated play, a cited after-action report (AAR), evaluation and handover. The [February pilot preparation](handover/february-pilot.md#ai-writing-trial) tested AI writing from a confirmed profile (FB-07). Scripted play tested delivery, not AI interpretation, follow-up recommendations or participant judgement.
 
-The one-update engineering fixture checks confirmation, approval, release, participant response and durable activity after restart. It is the [installation check](handover/operator-guide.md#check-delivery), not the target exercise.
+The one-update sample checks confirmation, approval, release, participant response and saved activity after restart. It is the [installation check](handover/operator-guide.md#check-delivery), not the target exercise.
 
 ### Technical response policy
 

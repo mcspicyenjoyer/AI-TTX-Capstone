@@ -8,6 +8,7 @@
 | --- | --- |
 | Present the case without accounts or network access | [ClassHub presentation](classhub.html) in a local browser and [speaker script](demonstration.md). The presentation is self-contained. |
 | Run the prototype | [Operator guide](operator-guide.md) for a clean start and delivery check. Then [SME walkthrough](../user-guide.md) for the full workflow. |
+| Prepare the February ClassHub pilot | [Open the AI-assisted draft or the offline backup](february-pilot.md). Neither replaces the 14 December case for independent review. |
 | Assess the submission | [12 objectives, 14 outputs, scope and exclusions](../form-b-alignment.md), [report draft](report-draft.md), [validation report](../evaluation/validation-report.md#iteration-7-integrated-rehearsal). |
 | Prepare the final report figures | [Figure 3: system architecture](../../AI_TTX_Architecture.html) and [editable Figma views](../diagrams/current-storyboard.md). The dashed path shows when fictional task data leaves the computer. These illustrations are not a record of the 14 December demonstration. |
 | Collect evidence from people | Follow [human evidence](#human-evidence) below, in order. Do not start by sending this folder. |
