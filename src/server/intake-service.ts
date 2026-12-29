@@ -11,19 +11,30 @@ import {
   type IntakeCommand,
   type CreateIntake,
   type AnswerIntake,
+  type InterviewIntake,
   type UploadSource,
   type ReviewIntake,
   type ConfirmIntake,
 } from '../contracts/intake.js';
+import type { PackageTarget } from '../contracts/generation.js';
 import type { Actor, Profile, ProfileView } from '../contracts/profile.js';
 import { Store } from './storage.js';
+import { ProfileService } from './profile-service.js';
 import { AppError } from './errors.js';
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import { scalarContradictions, validateProposal } from './organisation-validation.js';
 import { parseInWorker } from './intake-parser.js';
-import { aimQuestions, sharedFilesGuide } from '../contracts/intake-guidance.js';
+import { aimQuestions, sharedFilesGuide, type GuidedLine } from '../contracts/intake-guidance.js';
+import { interviewGuide } from '../contracts/interview.js';
 import { claimChecks } from '../contracts/reconciliation.js';
+import { aiInstructions } from './ai-settings.js';
+import { aiPreview, type AiApproval } from './ai-review.js';
+import {
+  extractionPacket,
+  extractionPrompt,
+  extractionProviderSchema,
+} from './extraction-prompt.js';
 
 function evidenceQuestions(draft: Intake): string[] {
   if (draft.confirmedProfile) return [];
@@ -103,6 +114,63 @@ const evidence = (source: IntakeSource, unit: IntakeSource['units'][number]) => 
 const idFor = (sourceId: string, unitId: string) =>
   `entity-${createHash('sha256').update(`${sourceId}:${unitId}`).digest('hex').slice(0, 24)}`;
 
+function appendReportedSource(draft: Intake, lines: GuidedLine[], title: string) {
+  if (draft.sources.length >= 10) invalid('A draft can contain up to ten sources.');
+  const source: IntakeSource = {
+    id: 'source-' + randomUUID(),
+    kind: 'setup',
+    title,
+    version: 'review-' + (draft.revision + 1),
+    format: 'guided',
+    synthetic: true,
+    contentHash: createHash('sha256')
+      .update(lines.map((line) => line.text).join('\n'))
+      .digest('hex'),
+    units: lines.map(({ text, question }, index) => ({
+      id: 'answer-' + (index + 1),
+      kind: 'text',
+      locator: question
+        ? 'Interview Q' + question + ', statement ' + (index + 1)
+        : 'Reviewed answer ' + (index + 1),
+      text,
+    })),
+    warnings: [
+      'These answers describe the fictional exercise. They are not a reviewed plan or a test of capability.',
+    ],
+  };
+  draft.sources.push(source);
+  // Only the statements shown and explicitly accepted by the author are
+  // added. Existing document and extraction candidates are never approved here.
+  const added = new Map<string, string>();
+  lines.forEach((line, index) => {
+    const refs = evidence(source, source.units[index]!);
+    const ids = line.items.map((item) => {
+      if (item.id) return item.id;
+      const key = item.kind + ':' + item.name;
+      const previous = added.get(key);
+      if (previous) return previous;
+      const id = 'entity-' + randomUUID();
+      added.set(key, id);
+      draft.entities.push({ ...item, id, evidence: refs, review: 'accepted' });
+      return id;
+    });
+    if (line.predicate || line.description)
+      draft.claims.push({
+        id: 'claim-' + randomUUID(),
+        subjectId: ids[0]!,
+        predicate: line.predicate ?? 'description',
+        objectId: ids[1] ?? null,
+        value: line.description ?? null,
+        status: 'fact',
+        explanation:
+          'Reported by the exercise author for this fictional case. No plan passage verified.',
+        evidence: refs,
+        review: 'accepted',
+      });
+  });
+  return source.id;
+}
+
 export class IntakeService {
   private busy = false;
   constructor(
@@ -118,6 +186,34 @@ export class IntakeService {
   list(actor: Actor) {
     this.reviewer(actor);
     return this.store.intakes.list(actor.id);
+  }
+  packageTarget(actor: Actor, id: string): PackageTarget {
+    this.reviewer(actor, id);
+    const draft = this.store.intakes.get(id)?.draft;
+    if (!draft?.confirmedProfile)
+      throw new AppError(409, 'NOT_CONFIRMED', 'Confirm the profile before exporting it.');
+    const { profileId, revisionId } = draft.confirmedProfile;
+    const profile = new ProfileService(this.store).get(actor, profileId, revisionId);
+    // Confirmation adds one immutable revision. Pin the review the facilitator accepted.
+    const review = this.store.intakes.get(id, draft.revision - 1);
+    if (
+      !review ||
+      profileId !== id ||
+      !this.store.isCurrent(profileId, revisionId) ||
+      profile.confirmation?.contentHash !== profile.contentHash
+    )
+      throw new AppError(
+        409,
+        'STALE_REVISION',
+        'The confirmed profile or source review has changed.',
+      );
+    return {
+      profileId,
+      profileRevisionId: revisionId,
+      profileHash: profile.contentHash,
+      reviewRevision: review.draft.revision,
+      reviewHash: review.contentHash,
+    };
   }
   get(actor: Actor, id: string, revision?: number): IntakeView {
     this.reviewer(actor, id);
@@ -397,58 +493,41 @@ export class IntakeService {
           fields.some(({ key }) => !input.answers[key]?.trim())
         )
           invalid('Answer only the outstanding questions and check the statements.');
-        const source: IntakeSource = {
-          id: 'source-' + randomUUID(),
-          kind: 'setup',
-          title: 'Reported practice: shared files',
-          version: 'review-' + (draft.revision + 1),
-          format: 'guided',
-          synthetic: true,
-          contentHash: createHash('sha256')
-            .update(lines.map((line) => line.text).join('\n'))
-            .digest('hex'),
-          units: lines.map(({ text }, index) => ({
-            id: 'answer-' + (index + 1),
-            kind: 'text',
-            locator: 'Reviewed answer ' + (index + 1),
-            text,
-          })),
-          warnings: [
-            'These answers describe the fictional exercise. They are not a reviewed plan or a test of capability.',
-          ],
-        };
-        draft.sources.push(source);
-        // Only the statements shown and explicitly accepted by the author are
-        // added. Existing document and extraction candidates are never approved here.
-        const added = new Map<string, string>();
-        lines.forEach((line, index) => {
-          const refs = evidence(source, source.units[index]!);
-          const ids = line.items.map((item) => {
-            if (item.id) return item.id;
-            const key = item.kind + ':' + item.name;
-            const previous = added.get(key);
-            if (previous) return previous;
-            const id = 'entity-' + randomUUID();
-            added.set(key, id);
-            draft.entities.push({ ...item, id, evidence: refs, review: 'accepted' });
-            return id;
-          });
-          if (line.predicate)
-            draft.claims.push({
-              id: 'claim-' + randomUUID(),
-              subjectId: ids[0]!,
-              predicate: line.predicate,
-              objectId: ids[1]!,
-              value: null,
-              status: 'fact',
-              explanation:
-                'Reported by the exercise author for this fictional case. No plan passage verified.',
-              evidence: refs,
-              review: 'accepted',
-            });
-        });
+        appendReportedSource(draft, lines, 'Reported practice: shared files');
       },
       'Facilitator checked and accepted the displayed answers for the fictional exercise. No plan was verified by this step.',
+    );
+  }
+  interview(actor: Actor, id: string, input: InterviewIntake): IntakeView {
+    const apply = input.reviewedAnswers;
+    return this.commit(
+      actor,
+      id,
+      input,
+      apply ? 'interview-reviewed' : 'interview-saved',
+      fingerprint({ action: 'interview', id, input }),
+      (draft) => {
+        if (!draft.exerciseAim || !input.synthetic)
+          invalid('Check the exercise aim and fictional organisation first.');
+        if (draft.interviewSourceId)
+          invalid('The interview has been added. Review its items and statements instead.');
+        const { lines, invalid: issue, problem } = interviewGuide(draft, input.interview);
+        if (issue) invalid(issue);
+        draft.interview = input.interview;
+        if (apply) {
+          if (problem) invalid(problem);
+          draft.interviewSourceId = appendReportedSource(
+            draft,
+            lines,
+            input.interview.format === 'account'
+              ? 'Written account: organiser interview'
+              : 'Reported practice: organiser interview',
+          );
+        }
+      },
+      apply
+        ? 'The facilitator checked the selected interview statements. No plan was verified.'
+        : 'The facilitator saved interview notes. No source or profile statement was added.',
     );
   }
   review(actor: Actor, id: string, input: ReviewIntake): IntakeView {
@@ -473,7 +552,24 @@ export class IntakeService {
       input.rationale,
     );
   }
-  async extract(actor: Actor, id: string, input: IntakeCommand): Promise<IntakeView> {
+  previewExtraction(actor: Actor, id: string, input: IntakeCommand) {
+    const { draft } = this.current(actor, id, input);
+    if (!this.subscriptionEnabled) invalid('Subscription suggestions are off.');
+    if (!draft.sources.length) invalid('Import a source first.');
+    return aiPreview(actor, { id, input }, () => ({
+      operation: 'extraction',
+      instruction: aiInstructions.extraction,
+      prompt: extractionPrompt(draft.sources),
+      data: extractionPacket(draft.sources),
+      schema: extractionProviderSchema,
+    }));
+  }
+  async extract(
+    actor: Actor,
+    id: string,
+    input: IntakeCommand,
+    approve?: AiApproval,
+  ): Promise<IntakeView> {
     this.reviewer(actor, id);
     const requestHash = fingerprint({ action: 'proposal-added', id, input });
     if (this.subscriptionEnabled) {
@@ -502,6 +598,7 @@ export class IntakeService {
             'JOB_LIMIT',
             'Ten extraction requests per draft is the local prototype limit.',
           );
+        approve?.(this.previewExtraction(actor, id, input));
         this.store.extractions.create(
           `extraction-${randomUUID()}`,
           actor.id,
@@ -515,7 +612,7 @@ export class IntakeService {
     const prior = this.replay(actor, requestHash, input.commandId);
     if (prior) return prior;
     const { draft } = this.current(actor, id, input);
-    if (!this.provider)
+    if (!this.provider || approve)
       throw new AppError(
         503,
         'AI_UNAVAILABLE',

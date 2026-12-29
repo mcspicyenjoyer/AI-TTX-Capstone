@@ -1,7 +1,7 @@
 import type { AarOutput } from '../src/contracts/aar.js';
 import type { RecordReportView } from '../src/contracts/record-report.js';
 
-export function responseSuggestions() {
+export function originalResponseSuggestions() {
   return {
     decisions: {
       round1: 'proposal',
@@ -16,6 +16,19 @@ export function responseSuggestions() {
       round3: 'Who can obtain the test evidence?',
       round4: 'Which test records are still needed?',
       round5: 'What result would be needed before returning to use?',
+    },
+  };
+}
+
+export function responseSuggestions() {
+  return {
+    ...originalResponseSuggestions(),
+    support: {
+      round1: 'none',
+      round2: 'none',
+      round3: 'none',
+      round4: 'none',
+      round5: 'none',
     },
   };
 }

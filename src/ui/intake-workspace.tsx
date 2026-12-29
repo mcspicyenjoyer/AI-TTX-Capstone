@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowRight,
   Check,
   CheckCircle2,
   Download,
@@ -25,23 +26,87 @@ import {
   IntakeListSchema,
   IntakeViewSchema,
   type GuidedAnswers,
+  type Interview,
   type Intake,
   type IntakeView,
   type PlanReview,
   type UploadSource,
 } from '../contracts/intake.js';
+import { PackageTargetSchema } from '../contracts/generation.js';
 import { aimQuestions } from '../contracts/intake-guidance.js';
 import { claimChecks } from '../contracts/reconciliation.js';
 import { decisionPassages } from '../contracts/decision-passages.js';
 import { IntakeChecks, statementText } from './intake-checks.js';
 import { PlanChanges } from './plan-changes.js';
 import { ApiError, request } from './api.js';
+import { useAiReview } from './ai-review.js';
 import { AimQuestions, ExerciseNotes } from './exercise-notes.js';
 import { IntakeAnswers } from './intake-answers.js';
+import { IntakeInterview } from './intake-interview.js';
+import { SourceEvidence, quoteFor } from './source-evidence.js';
 import { documentTypeLabel, optionLabel, sourceTitle } from './exercise-format.js';
 
 type Guard = 'dirty' | 'pending' | null;
-type Command = { path: string; body: unknown; confirmation?: boolean };
+type Command = { path: string; body: unknown; confirmation?: boolean; reviewHash?: string };
+const sourceModes = {
+  plan: 'Incident response plan',
+  interview: '17 guiding questions',
+  file: 'Other documents',
+  answers: 'Guided answers',
+  guided: 'Written account',
+} as const;
+type SourceMode = keyof typeof sourceModes;
+
+const exerciseAims = [
+  'Practise the incident response plan',
+  'Agree who to contact first',
+  'Decide who can approve isolation',
+  'Keep essential work running',
+  'Agree recovery priorities',
+  'Verify backups before restarting',
+  'Verify changes to payment details',
+];
+
+function ExerciseAim() {
+  const [aim, setAim] = useState(exerciseAims[0]!);
+  return (
+    <>
+      <label>
+        What do you want the team to achieve in this exercise?
+        <select name="aim" value={aim} onChange={(event) => setAim(event.target.value)}>
+          {exerciseAims.map((option) => (
+            <option key={option}>{option}</option>
+          ))}
+          <option value="other">Other</option>
+        </select>
+      </label>
+      {aim === 'other' && (
+        <label>
+          Your exercise aim
+          <textarea
+            name="customAim"
+            required
+            maxLength={300}
+            rows={2}
+            placeholder="For example, agree who can reopen bookings and what they need to check."
+            onChange={(event) =>
+              event.target.setCustomValidity(
+                event.target.value.trim() ? '' : 'Enter your exercise aim.',
+              )
+            }
+          />
+        </label>
+      )}
+    </>
+  );
+}
+
+function initialMode(draft: Intake): SourceMode | null {
+  if (draft.confirmedProfile || draft.interviewSourceId) return null;
+  if (draft.exerciseAim && draft.interview) return 'interview';
+  if (draft.sources.some((s) => s.kind === 'irp')) return null;
+  return 'plan';
+}
 const labels = { pending: 'Pending', accepted: 'Accepted', rejected: 'Rejected' };
 const entityKinds = [
   'unclassified',
@@ -111,6 +176,7 @@ export function IntakeWorkspace({
   const [list, setList] = useState<
     { id: string; organisationName: string; revision: number; confirmed: boolean }[]
   >([]);
+  const ai = useAiReview(onSessionExpired);
   const [view, setView] = useState<IntakeView | null>(null);
   const [edit, setEdit] = useState<Intake | null>(null);
   const [tab, setTab] = useState<'sources' | 'entities' | 'checks' | 'claims' | 'review'>(
@@ -121,9 +187,16 @@ export function IntakeWorkspace({
   const checkCount = checks.length + passages.length;
   const [sourceId, setSourceId] = useState('');
   const [unitId, setUnitId] = useState('');
+  const [pickedQuote, setPickedQuote] = useState('');
+  const [linkedEvidence, setLinkedEvidence] = useState<Evidence | null>(null);
+  const [evidenceVisit, visitEvidence] = useState(0);
+  const [expandedItem, setExpandedItem] = useState('');
+  const planNext = useRef<HTMLDivElement>(null);
+  const questionsStart = useRef<HTMLDivElement>(null);
   const [reviewDirty, setDirty] = useState(false);
   const [answers, setAnswers] = useState<GuidedAnswers>({});
-  const answering = !!Object.keys(answers).length;
+  const [interview, setInterview] = useState<Interview | null>(null);
+  const answering = !!interview || !!Object.keys(answers).length;
   const [notes, setNotes] = useState<ExerciseNote[]>([]);
   const [planReview, setPlanReview] = useState<PlanReview>([]);
   const dirty = reviewDirty || answering || notes.length > 0 || planReview.length > 0;
@@ -135,8 +208,9 @@ export function IntakeWorkspace({
   const [notice, setNotice] = useState('');
   const [rationale, setRationale] = useState('');
   const [acknowledged, setAcknowledged] = useState(false);
-  const [mode, setMode] = useState<'file' | 'guided' | 'answers' | null>(null);
-  const [sourceKind, setSourceKind] = useState<UploadSource['kind']>('irp');
+  const [mode, setMode] = useState<SourceMode | null>(null);
+  const [otherKind, setOtherKind] = useState<UploadSource['kind']>('network');
+  const sourceKind = mode === 'plan' ? 'irp' : mode === 'file' ? otherKind : 'setup';
   const sourceForm = useRef<HTMLFormElement>(null);
   const evidencePane = useRef<HTMLElement>(null);
   const [published, setPublished] = useState<ProfileView | null>(null);
@@ -193,12 +267,16 @@ export function IntakeWorkspace({
   }
   function accept(next: IntakeView) {
     if (view?.draft.id !== next.draft.id) {
+      setLinkedEvidence(null);
+      setPickedQuote('');
+      setExpandedItem('');
       setTab('sources');
-      setMode(null);
-      setSourceKind('irp');
+      setMode(initialMode(next.draft));
+      setOtherKind('network');
       setPublished(null);
     }
     setAnswers({});
+    setInterview(null);
     setNotes([]);
     setPlanReview([]);
     setView(next);
@@ -250,22 +328,41 @@ export function IntakeWorkspace({
         setPublished(result.profile);
         setNotice('Profile confirmed.');
       } else {
-        const result = await request(IntakeViewSchema, command.path, command.body);
+        const result = await request(
+          IntakeViewSchema,
+          command.path,
+          command.body,
+          command.reviewHash,
+        );
         if (!alive.current) return;
         accept(result);
         // A retry may be the first confirmed success. Keep the selection until then.
         const imported = command.path.endsWith('/sources') && result.draft.sources.at(-1);
-        if (command.path.endsWith('/answers')) {
+        if (command.path.endsWith('/interview') && !result.draft.interviewSourceId) {
+          setNotice('Interview saved in the facilitator draft. No statements added.');
+        } else if (command.path.endsWith('/answers') || command.path.endsWith('/interview')) {
           const source = result.draft.sources.at(-1)!;
           setSourceId(source.id);
           setUnitId(source.units[0]!.id);
-          setTab('review');
+          const account =
+            command.path.endsWith('/interview') && result.draft.interview?.format === 'account';
+          setTab(account ? 'sources' : 'review');
           setMode(null);
-          setNotice('Answers accepted. Profile confirmation is separate.');
+          setNotice(
+            account
+              ? 'Written account added. Review its people, resources and statements before confirmation.'
+              : 'Answers accepted. Profile confirmation is separate.',
+          );
         } else if (imported) {
           sourceForm.current?.reset();
+          setLinkedEvidence(null);
+          setPickedQuote('');
           setSourceId(imported.id);
           setUnitId(imported.units[0]?.id ?? '');
+          if (imported.kind === 'irp') {
+            setMode(initialMode(result.draft));
+            requestAnimationFrame(() => planNext.current?.focus());
+          }
           setNotice(`Imported ${sourceTitle(imported.title)}.`);
         } else {
           setNotice(
@@ -288,6 +385,7 @@ export function IntakeWorkspace({
           setView(null);
           setEdit(null);
           setAnswers({});
+          setInterview(null);
           setNotes([]);
           setPlanReview([]);
           setDirty(false);
@@ -330,10 +428,24 @@ export function IntakeWorkspace({
   }
   const source = edit?.sources.find((item) => item.id === sourceId);
   const unit = source?.units.find((item) => item.id === unitId);
+  const quote = useMemo(() => {
+    if (!unit) return '';
+    if (linkedEvidence?.sourceId === sourceId && linkedEvidence.locator === unit.locator)
+      return linkedEvidence.excerpt;
+    return pickedQuote && unit.text.includes(pickedQuote) ? pickedQuote : quoteFor(unit.text);
+  }, [unit, sourceId, linkedEvidence, pickedQuote]);
   const selectedEvidence = (): Evidence[] =>
-    source && unit
-      ? [{ sourceId: source.id, locator: unit.locator, excerpt: unit.text.slice(0, 1000) }]
-      : [];
+    source && unit && quote ? [{ sourceId: source.id, locator: unit.locator, excerpt: quote }] : [];
+  const alreadyLinked = (refs: Evidence[]) =>
+    refs.some(
+      (e) =>
+        e.sourceId === source?.id &&
+        e.locator === unit?.locator &&
+        e.excerpt.trim() === quote.trim(),
+    );
+  const hasPlan = edit?.sources.some((s) => s.kind === 'irp');
+  const planItems = edit?.entities.filter((e) => e.review === 'pending').length ?? 0;
+  const missingName = edit?.entities.findIndex((e) => !e.name.trim()) ?? -1;
   const unavailable = busy || reading || !!pending || stale || !!edit?.confirmedProfile;
   const locked = unavailable || notes.length > 0;
   const pendingDecisions = edit
@@ -358,12 +470,24 @@ export function IntakeWorkspace({
     const reference = references[0];
     if (!reference || !edit) return;
     const target = edit.sources.find((item) => item.id === reference.sourceId);
+    setLinkedEvidence(reference);
+    visitEvidence((value) => value + 1);
     setSourceId(reference.sourceId);
     setUnitId(target?.units.find((item) => item.locator === reference.locator)?.id ?? '');
     requestAnimationFrame(() => {
-      evidencePane.current?.querySelector('pre')?.scrollIntoView({ block: 'nearest' });
+      const reader = evidencePane.current?.querySelector('pre');
+      reader?.focus({ preventScroll: true });
+      reader?.scrollIntoView({ block: 'nearest' });
     });
   };
+  function goToQuestions() {
+    setMode('interview');
+    requestAnimationFrame(() => {
+      const start = questionsStart.current;
+      start?.focus({ preventScroll: true });
+      start?.scrollIntoView({ block: 'start' });
+    });
+  }
   function openStatement(id: string) {
     setTab('claims');
     requestAnimationFrame(() => {
@@ -381,20 +505,16 @@ export function IntakeWorkspace({
       setError('No source passage is selected.');
       return previous;
     }
-    return previous.some(
-      (item) => item.sourceId === selected.sourceId && item.locator === selected.locator,
-    )
-      ? previous
-      : [...previous, selected];
+    return alreadyLinked(previous) ? previous : [...previous, selected];
   }
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked || dirty || (mode !== 'file' && mode !== 'guided')) return;
+    if (locked || dirty || (mode !== 'plan' && mode !== 'file' && mode !== 'guided')) return;
     const form = new FormData(event.currentTarget);
     let format: UploadSource['format'] = 'guided';
     let content = String(form.get('guided') ?? '');
     const nextCommand = command('sources');
-    if (mode === 'file') {
+    if (mode !== 'guided') {
       const file = form.get('file');
       if (!(file instanceof File) || !file.size || file.size > 4 * 1024 * 1024) {
         setError('Choose a supported file no larger than 4 MiB.');
@@ -430,7 +550,7 @@ export function IntakeWorkspace({
       ...(nextCommand.body as Record<string, unknown>),
       title: String(form.get('title')),
       version: String(form.get('version')),
-      kind: mode === 'guided' ? 'setup' : sourceKind,
+      kind: sourceKind,
       format,
       content,
       synthetic: true,
@@ -451,31 +571,38 @@ export function IntakeWorkspace({
       </button>
     );
   }
-  async function download() {
-    if (!edit?.confirmedProfile) return;
+  async function download(kind: 'profile' | 'operator') {
+    if (!edit?.confirmedProfile || busy) return;
+    setBusy(true);
+    setError('');
     try {
       const ref = edit.confirmedProfile;
       const snapshot =
-        published ??
-        (await request(
-          ProfileViewSchema,
-          `/api/profiles/${ref.profileId}/revisions/${ref.revisionId}`,
-        ));
+        kind === 'operator'
+          ? await request(PackageTargetSchema, `/api/intakes/${edit.id}/package-target`)
+          : (published ??
+            (await request(
+              ProfileViewSchema,
+              `/api/profiles/${ref.profileId}/revisions/${ref.revisionId}`,
+            )));
       if (!alive.current) return;
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }),
       );
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `${ref.profileId}.json`;
+      anchor.download = kind === 'operator' ? 'package-target.json' : `${ref.profileId}.json`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (cause) {
       fail(cause);
+    } finally {
+      if (alive.current) setBusy(false);
     }
   }
   return (
     <section className="intake-workspace">
+      {ai.dialog}
       <div className="page-heading">
         <div>
           <p className="eyebrow">PREPARATION</p>
@@ -538,6 +665,7 @@ export function IntakeWorkspace({
       <details className="intake-create" open={!view}>
         <summary>New source review draft</summary>
         <form
+          key={view?.draft.id ?? 'first'}
           className="intake-create-form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -548,22 +676,13 @@ export function IntakeWorkspace({
               body: {
                 commandId: crypto.randomUUID(),
                 organisationName: String(form.get('name')),
-                exerciseAim: String(form.get('aim')).trim(),
+                exerciseAim: String(form.get('customAim') ?? form.get('aim')).trim(),
                 synthetic: true,
               },
             });
           }}
         >
-          <label>
-            What do you want the team to achieve in this exercise?
-            <textarea
-              name="aim"
-              required
-              maxLength={300}
-              rows={2}
-              placeholder="For example, agree who can reopen bookings and what they need to check."
-            />
-          </label>
+          <ExerciseAim />
           <label>
             Organisation name
             <input name="name" required maxLength={120} />
@@ -623,14 +742,74 @@ export function IntakeWorkspace({
                 <>
                   {!edit.confirmedProfile && (
                     <>
-                      <h3>How would you like to prepare?</h3>
-                      <p>
-                        A network diagram and incident response plan are both optional. Use
-                        fictional details only.
-                      </p>
-                      <div className="page-tabs" role="tablist" aria-label="Source mode">
-                        {(['answers', 'file', 'guided'] as const).map((choice) =>
-                          choice === 'answers' && !edit.exerciseAim ? null : (
+                      <h3>Plan and supporting information</h3>
+                      {hasPlan && (
+                        <div
+                          className="plan-next"
+                          tabIndex={-1}
+                          ref={planNext}
+                          aria-label="Next step after importing the plan"
+                          role="region"
+                        >
+                          <strong>
+                            <CheckCircle2 size={17} /> Plan imported
+                          </strong>
+                          <div className="run-actions">
+                            {edit.exerciseAim &&
+                              !edit.interviewSourceId &&
+                              mode !== 'interview' && (
+                                <button
+                                  type="button"
+                                  className="primary"
+                                  disabled={locked || dirty}
+                                  onClick={goToQuestions}
+                                >
+                                  {edit.interview || interview
+                                    ? 'Continue guiding questions'
+                                    : 'Answer guiding questions'}{' '}
+                                  <ArrowRight size={16} />
+                                </button>
+                              )}
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={answering}
+                              onClick={() =>
+                                setTab(
+                                  planItems
+                                    ? 'entities'
+                                    : checkCount
+                                      ? 'checks'
+                                      : pendingDecisions
+                                        ? 'claims'
+                                        : edit.claims.length
+                                          ? 'review'
+                                          : 'entities',
+                                )
+                              }
+                            >
+                              {planItems
+                                ? 'Review people and resources'
+                                : checkCount
+                                  ? 'Check source passages'
+                                  : pendingDecisions
+                                    ? 'Review statements'
+                                    : edit.claims.length
+                                      ? 'Review profile'
+                                      : 'Add people and resources'}
+                              <ArrowRight size={16} />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      <div
+                        className="page-tabs source-modes"
+                        role="tablist"
+                        aria-label="Source mode"
+                      >
+                        {(Object.keys(sourceModes) as SourceMode[]).map((choice) =>
+                          ((choice === 'answers' || choice === 'interview') && !edit.exerciseAim) ||
+                          (choice === 'interview' && edit.interviewSourceId) ? null : (
                             <button
                               key={choice}
                               type="button"
@@ -638,17 +817,9 @@ export function IntakeWorkspace({
                               aria-selected={mode === choice}
                               className={mode === choice ? 'active' : ''}
                               disabled={locked || (dirty && mode !== choice)}
-                              onClick={() => {
-                                if (choice === mode) return;
-                                setMode(choice);
-                                setSourceKind(choice === 'file' ? 'irp' : 'setup');
-                              }}
+                              onClick={() => setMode(choice)}
                             >
-                              {choice === 'answers'
-                                ? 'Guided answers: shared files'
-                                : choice === 'file'
-                                  ? 'Document'
-                                  : 'Written account'}
+                              {sourceModes[choice]}
                             </button>
                           ),
                         )}
@@ -675,89 +846,114 @@ export function IntakeWorkspace({
                       }
                     />
                   )}
-                  {(mode === 'file' || mode === 'guided') && !edit.confirmedProfile && (
-                    <form
-                      key={edit.id + mode}
-                      ref={sourceForm}
-                      className="intake-form"
-                      onSubmit={(event) => void upload(event)}
-                    >
-                      <fieldset disabled={locked || dirty}>
-                        <legend>Add a source for this fictional organisation</legend>
-                        <label>
-                          Source title
-                          <input name="title" required maxLength={120} />
-                        </label>
-                        <div className="intake-pair">
-                          <label>
-                            Version
-                            <input name="version" required maxLength={30} defaultValue="draft-1" />
-                          </label>
-                          <label>
-                            Document type
-                            <select
-                              name="kind"
-                              aria-label="Document type"
-                              disabled={mode === 'guided'}
-                              value={sourceKind}
-                              onChange={(event) =>
-                                setSourceKind(event.target.value as UploadSource['kind'])
-                              }
-                            >
-                              {(['network', 'irp', 'bcp', 'bia', 'drp', 'setup'] as const).map(
-                                (kind) => (
-                                  <option key={kind} value={kind}>
-                                    {documentTypeLabel(kind)}
-                                  </option>
-                                ),
-                              )}
-                            </select>
-                          </label>
-                        </div>
-                        <label className="acknowledgement">
-                          <input type="checkbox" key={mode} required />
-                          This source contains exercise material only, not real company or personal
-                          information.
-                        </label>
-                        {mode === 'file' ? (
-                          <label>
-                            Source file
-                            <span className="muted" id="source-formats">
-                              {sourceKind === 'network'
-                                ? 'PDF with selectable text or editable draw.io diagram'
-                                : 'PDF, Word (.docx), Markdown or plain text'}{' '}
-                              (up to 4 MiB)
+                  {(mode === 'plan' || mode === 'file' || mode === 'guided') &&
+                    !edit.confirmedProfile && (
+                      <form
+                        key={edit.id + mode}
+                        ref={sourceForm}
+                        className="intake-form"
+                        onSubmit={(event) => void upload(event)}
+                      >
+                        <fieldset disabled={locked || dirty}>
+                          <legend>
+                            {mode === 'plan'
+                              ? 'Current incident response plan (optional)'
+                              : mode === 'file'
+                                ? 'Supporting document (optional)'
+                                : 'Reported practice'}
+                          </legend>
+                          {mode === 'plan' && edit.exerciseAim && (
+                            <span className="muted">
+                              <button
+                                type="button"
+                                className="check-citation"
+                                onClick={goToQuestions}
+                              >
+                                Continue without an upload <ArrowRight size={14} />
+                              </button>
                             </span>
-                            <input
-                              name="file"
-                              type="file"
-                              aria-label="Source file"
-                              aria-describedby="source-formats"
-                              required
-                              accept={
-                                sourceKind === 'network'
-                                  ? '.drawio,.xml,.svg,.pdf'
-                                  : '.docx,.pdf,.md,.txt'
-                              }
-                            />
-                          </label>
-                        ) : (
-                          <label>
-                            What was reported, and by whom?
-                            <textarea name="guided" required maxLength={20000} rows={6} />
-                          </label>
-                        )}
-                        <button className="primary" type="submit">
-                          {busy ? (
-                            <LoaderCircle className="spinner" size={17} />
-                          ) : (
-                            <FileUp size={17} />
                           )}
-                          Import source
-                        </button>
-                      </fieldset>
-                    </form>
-                  )}
+                          <label>
+                            Source title
+                            <input name="title" required maxLength={120} />
+                          </label>
+                          <div className="intake-pair">
+                            <label>
+                              Version
+                              <input
+                                name="version"
+                                required
+                                maxLength={30}
+                                defaultValue="draft-1"
+                              />
+                            </label>
+                            {mode !== 'plan' && (
+                              <label>
+                                Document type
+                                <select
+                                  name="kind"
+                                  aria-label="Document type"
+                                  disabled={mode === 'guided'}
+                                  value={sourceKind}
+                                  onChange={(event) =>
+                                    setOtherKind(event.target.value as UploadSource['kind'])
+                                  }
+                                >
+                                  {(['network', 'bcp', 'bia', 'drp', 'setup'] as const).map(
+                                    (kind) => (
+                                      <option key={kind} value={kind}>
+                                        {documentTypeLabel(kind)}
+                                      </option>
+                                    ),
+                                  )}
+                                </select>
+                              </label>
+                            )}
+                          </div>
+                          <label className="acknowledgement">
+                            <input type="checkbox" key={mode} required />
+                            This source contains exercise material only, not real company or
+                            personal information.
+                          </label>
+                          {mode !== 'guided' ? (
+                            <label>
+                              Source file
+                              <span className="muted" id="source-formats">
+                                {sourceKind === 'network'
+                                  ? 'PDF with selectable text or editable draw.io diagram'
+                                  : 'PDF, Word (.docx), Markdown or plain text'}{' '}
+                                (up to 4 MiB)
+                              </span>
+                              <input
+                                name="file"
+                                type="file"
+                                aria-label="Source file"
+                                aria-describedby="source-formats"
+                                required
+                                accept={
+                                  sourceKind === 'network'
+                                    ? '.drawio,.xml,.svg,.pdf'
+                                    : '.docx,.pdf,.md,.txt'
+                                }
+                              />
+                            </label>
+                          ) : (
+                            <label>
+                              What was reported, and by whom?
+                              <textarea name="guided" required maxLength={20000} rows={6} />
+                            </label>
+                          )}
+                          <button className="primary" type="submit">
+                            {busy ? (
+                              <LoaderCircle className="spinner" size={17} />
+                            ) : (
+                              <FileUp size={17} />
+                            )}
+                            Import source
+                          </button>
+                        </fieldset>
+                      </form>
+                    )}
                   {edit.sources.map((item) => (
                     <div className="intake-source-row" key={item.id}>
                       <strong>{sourceTitle(item.title)}</strong>
@@ -793,12 +989,12 @@ export function IntakeWorkspace({
                             : 'AI is offline. You can still review the sources yourself.'
                         }
                         onClick={() => {
-                          if (
-                            window.confirm(
-                              `Send all ${edit.sources.length} sources to Codex using your ChatGPT subscription allowance? You must check each suggestion before it can be used.`,
-                            )
-                          )
-                            void send(command('extract'));
+                          const next = command('extract');
+                          ai.open(
+                            next.path,
+                            next.body,
+                            (reviewHash) => void send({ ...next, reviewHash }),
+                          );
                         }}
                       >
                         <Sparkles size={16} />
@@ -828,6 +1024,31 @@ export function IntakeWorkspace({
                       </details>
                     </div>
                   )}
+                  {((mode === 'interview' && !edit.confirmedProfile) ||
+                    (edit.interview && (edit.confirmedProfile || edit.interviewSourceId))) && (
+                    <div ref={questionsStart} className="interview-start" tabIndex={-1}>
+                      <IntakeInterview
+                        key={edit.id}
+                        draft={edit}
+                        focusEvidence={focusEvidence}
+                        changes={interview}
+                        locked={locked || reviewDirty || planReview.length > 0}
+                        change={(value) => {
+                          setNotice('');
+                          setInterview(value);
+                        }}
+                        save={(value, reviewedAnswers) =>
+                          void send(
+                            command('interview', {
+                              interview: value,
+                              reviewedAnswers,
+                              synthetic: true,
+                            }),
+                          )
+                        }
+                      />
+                    </div>
+                  )}
                 </>
               )}
               {tab === 'entities' && (
@@ -836,27 +1057,42 @@ export function IntakeWorkspace({
                     <button
                       className="secondary"
                       disabled={locked || !unit}
-                      onClick={() =>
-                        update((draft) => {
-                          draft.entities.push({
-                            id: `entity-${crypto.randomUUID()}`,
-                            kind: 'unclassified',
-                            name: unit!.text.split('\n')[0]!.slice(0, 160),
-                            evidence: selectedEvidence(),
-                            review: 'pending',
-                          });
-                        })
-                      }
+                      onClick={() => {
+                        const id = 'entity-' + crypto.randomUUID();
+                        if (
+                          update((draft) => {
+                            draft.entities.push({
+                              id,
+                              kind: 'unclassified',
+                              name: '',
+                              evidence: selectedEvidence(),
+                              review: 'pending',
+                            });
+                          })
+                        ) {
+                          setExpandedItem(id);
+                          requestAnimationFrame(() =>
+                            document.getElementById('name-' + id)?.focus(),
+                          );
+                        }
+                      }}
                     >
                       <Plus size={16} />
                       Add a person or resource
                     </button>
+                    {edit.entities.length > 0 && (
+                      <button type="button" className="secondary" onClick={() => setTab('claims')}>
+                        Review statements <ArrowRight size={16} />
+                      </button>
+                    )}
                   </div>
                   {edit.entities.map((entity, index) => (
                     <div className="intake-entity" key={entity.id}>
                       <label>
                         Item name
                         <input
+                          id={'name-' + entity.id}
+                          placeholder="Centre Manager or ClassHub"
                           aria-label={`Item name ${index + 1}`}
                           maxLength={160}
                           value={entity.name}
@@ -872,18 +1108,26 @@ export function IntakeWorkspace({
                         Type of item
                         <select
                           aria-label={`Item type ${index + 1}`}
+                          aria-describedby={
+                            entity.kind === 'unclassified' ? 'type-help-' + entity.id : undefined
+                          }
                           value={entity.kind}
                           disabled={locked}
                           onChange={(event) =>
                             update((draft) => {
                               draft.entities[index]!.kind = event.target
                                 .value as typeof entity.kind;
+                              if (
+                                event.target.value === 'unclassified' &&
+                                entity.review === 'accepted'
+                              )
+                                draft.entities[index]!.review = 'pending';
                             })
                           }
                         >
                           {entityKinds.map((kind) => (
                             <option key={kind} value={kind}>
-                              {optionLabel(kind)}
+                              {kind === 'unclassified' ? 'Choose type' : optionLabel(kind)}
                             </option>
                           ))}
                         </select>
@@ -902,26 +1146,135 @@ export function IntakeWorkspace({
                           }
                         >
                           {Object.entries(labels).map(([value, label]) => (
-                            <option key={value} value={value}>
+                            <option
+                              key={value}
+                              value={value}
+                              disabled={
+                                value === 'accepted' &&
+                                (entity.kind === 'unclassified' || !entity.name.trim())
+                              }
+                            >
                               {label}
                             </option>
                           ))}
                         </select>
                       </label>
-                      {evidenceButtons(entity.evidence)}
                       <button
-                        className="icon-button"
-                        title="Add selected evidence"
-                        aria-label={`Add evidence to item ${index + 1}`}
-                        disabled={locked || !unit || entity.evidence.length >= 10}
-                        onClick={() =>
-                          update((draft) => {
-                            draft.entities[index]!.evidence = addEvidence(entity.evidence);
-                          })
+                        type="button"
+                        className="secondary entity-passages"
+                        aria-controls={'evidence-' + entity.id}
+                        aria-expanded={expandedItem === entity.id}
+                        aria-label={`Linked evidence for item ${index + 1}`}
+                        title={
+                          expandedItem === entity.id
+                            ? 'Hide linked evidence'
+                            : 'View linked evidence'
                         }
+                        onClick={() => setExpandedItem(expandedItem === entity.id ? '' : entity.id)}
+                      >
+                        <FileSearch size={16} /> {entity.evidence.length}{' '}
+                        {entity.evidence.length === 1 ? 'quote' : 'quotes'}
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        title={
+                          alreadyLinked(entity.evidence)
+                            ? 'This passage is already linked'
+                            : 'Add selected evidence'
+                        }
+                        aria-label={`Add evidence to item ${index + 1}`}
+                        disabled={
+                          locked ||
+                          !unit ||
+                          entity.evidence.length >= 10 ||
+                          alreadyLinked(entity.evidence)
+                        }
+                        onClick={() => {
+                          if (
+                            update((draft) => {
+                              draft.entities[index]!.evidence = addEvidence(entity.evidence);
+                              draft.entities[index]!.review = 'pending';
+                            })
+                          )
+                            setExpandedItem(entity.id);
+                        }}
                       >
                         <Plus size={16} />
                       </button>
+                      {entity.kind === 'unclassified' &&
+                        entity.review !== 'rejected' &&
+                        !locked && (
+                          <p className="entity-hint" id={'type-help-' + entity.id}>
+                            Choose a type before accepting this item. For example, Centre Manager is
+                            a Role and ClassHub is a System.
+                          </p>
+                        )}
+                      <div
+                        hidden={expandedItem !== entity.id}
+                        id={'evidence-' + entity.id}
+                        className="entity-evidence"
+                      >
+                        {!entity.evidence.length && <p>No supporting quote linked.</p>}
+                        {entity.evidence.map((ref, n) => {
+                          const file = edit.sources.find((s) => s.id === ref.sourceId);
+                          return (
+                            <div key={n}>
+                              <div className="source-reader-header">
+                                <button
+                                  type="button"
+                                  className="check-citation"
+                                  onClick={() => focusEvidence([ref])}
+                                  title="View source evidence"
+                                >
+                                  {file ? sourceTitle(file.title) : ref.sourceId} / {ref.locator}
+                                </button>
+                                {!locked && entity.evidence.length > 1 && (
+                                  <button
+                                    type="button"
+                                    className="icon-button"
+                                    title="Remove linked evidence"
+                                    aria-label={`Remove evidence ${n + 1} from item ${index + 1}`}
+                                    onClick={() =>
+                                      update((draft) => {
+                                        draft.entities[index]!.evidence.splice(n, 1);
+                                        draft.entities[index]!.review = 'pending';
+                                      })
+                                    }
+                                  >
+                                    <X size={15} />
+                                  </button>
+                                )}
+                              </div>
+                              <blockquote>{ref.excerpt}</blockquote>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {!locked &&
+                        !view.draft.entities.some((saved) => saved.id === entity.id) &&
+                        !edit.claims.some(
+                          (c) => c.subjectId === entity.id || c.objectId === entity.id,
+                        ) && (
+                          <button
+                            type="button"
+                            className="check-citation cancel-new-item"
+                            aria-label={`Discard unsaved item ${index + 1}`}
+                            onClick={() => {
+                              const others = edit.entities.filter((item) => item.id !== entity.id);
+                              if (
+                                update((draft) => {
+                                  draft.entities = others;
+                                }) &&
+                                JSON.stringify({ ...edit, entities: others }) ===
+                                  JSON.stringify(view.draft)
+                              )
+                                setDirty(false);
+                            }}
+                          >
+                            <X size={14} /> Discard item
+                          </button>
+                        )}
                     </div>
                   ))}
                 </>
@@ -1114,7 +1467,9 @@ export function IntakeWorkspace({
                           </label>
                           <button
                             className="secondary"
-                            disabled={!unit || claim.evidence.length >= 10}
+                            disabled={
+                              !unit || claim.evidence.length >= 10 || alreadyLinked(claim.evidence)
+                            }
                             onClick={() =>
                               update((draft) => {
                                 draft.claims[index]!.evidence = addEvidence(claim.evidence);
@@ -1122,7 +1477,9 @@ export function IntakeWorkspace({
                             }
                           >
                             <Plus size={16} />
-                            Add selected evidence
+                            {alreadyLinked(claim.evidence)
+                              ? 'Passage already linked'
+                              : 'Add selected evidence'}
                           </button>
                         </fieldset>
                         <ul className="intake-evidence">
@@ -1297,12 +1654,31 @@ export function IntakeWorkspace({
                       </div>
                     </>
                   ) : (
-                    <div className="run-actions">
-                      <button className="secondary" onClick={() => void download()}>
-                        <Download size={16} />
-                        Export confirmed profile
-                      </button>
-                    </div>
+                    <>
+                      <p>
+                        The operator selects the profile for exercise preparation separately. The
+                        operator file identifies this version without including your plan or
+                        answers.
+                      </p>
+                      <div className="run-actions">
+                        <button
+                          className="primary"
+                          disabled={busy}
+                          onClick={() => void download('operator')}
+                        >
+                          <Download size={16} />
+                          Export operator file
+                        </button>
+                        <button
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() => void download('profile')}
+                        >
+                          <Download size={16} />
+                          Export confirmed profile
+                        </button>
+                      </div>
+                    </>
                   )}
                   <details className="intake-review-history">
                     <summary>Source review history</summary>
@@ -1347,7 +1723,15 @@ export function IntakeWorkspace({
                       onChange={(event) => setRationale(event.target.value)}
                     />
                   </label>
-                  <button className="primary" disabled={locked || !rationale.trim()}>
+                  {missingName >= 0 && (
+                    <p className="entity-hint" role="alert">
+                      People and resources: item {missingName + 1} needs a name.
+                    </p>
+                  )}
+                  <button
+                    className="primary"
+                    disabled={locked || !rationale.trim() || missingName >= 0}
+                  >
                     <Save size={16} />
                     Save review
                   </button>
@@ -1356,47 +1740,20 @@ export function IntakeWorkspace({
             </div>
             {edit.sources.length > 0 && (
               <aside className="intake-source-pane" ref={evidencePane} aria-label="Source evidence">
-                <h3>Source evidence</h3>
-                <label>
-                  Evidence source
-                  <select
-                    aria-label="Evidence source"
-                    value={sourceId}
-                    onChange={(event) => {
-                      const next = edit.sources.find((item) => item.id === event.target.value);
-                      setSourceId(event.target.value);
-                      setUnitId(next?.units[0]?.id ?? '');
-                    }}
-                  >
-                    <option value="">Choose source</option>
-                    {edit.sources.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {sourceTitle(item.title)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Passage
-                  <select
-                    aria-label="Evidence passage"
-                    value={unitId}
-                    onChange={(event) => setUnitId(event.target.value)}
-                  >
-                    <option value="">Choose passage</option>
-                    {source?.units.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.locator}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {unit && <pre aria-label={unit.locator}>{unit.text}</pre>}
-                {source?.warnings.map((warning) => (
-                  <p className="intake-warning" key={warning}>
-                    {warning}
-                  </p>
-                ))}
+                <SourceEvidence
+                  key={source?.id + ':' + evidenceVisit}
+                  sources={edit.sources}
+                  source={source}
+                  unit={unit}
+                  reference={linkedEvidence}
+                  quote={quote}
+                  select={(id, passage, text) => {
+                    setPickedQuote(text ?? '');
+                    setLinkedEvidence(null);
+                    setSourceId(id);
+                    setUnitId(passage);
+                  }}
+                />
               </aside>
             )}
           </div>

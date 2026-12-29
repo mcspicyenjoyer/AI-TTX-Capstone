@@ -73,6 +73,31 @@ const PlanReviewSchema = Type.Array(
   ),
   { minItems: 1, maxItems: 300 },
 );
+const answer = Type.Optional(text(160));
+const AnswersSchema = Type.Object(
+  { service: answer, system: answer, support: answer, business: answer, decision: answer },
+  strict,
+);
+// Only the facilitator's preparation draft holds the complete interview.
+export const InterviewSchema = Type.Object(
+  {
+    tier: Type.Union([Type.Literal('promoter'), Type.Literal('performer'), Type.Literal('unsure')]),
+    format: Type.Optional(Type.Union([Type.Literal('shared-files'), Type.Literal('account')])),
+    answers: AnswersSchema,
+    responses: Type.Array(
+      Type.Object(
+        {
+          question: Type.Integer({ minimum: 1, maximum: 16 }),
+          note: text(1200),
+          summary: Type.Optional(text(900)),
+        },
+        strict,
+      ),
+      { maxItems: 16 },
+    ),
+  },
+  strict,
+);
 export const IntakeSchema = Type.Object(
   {
     id: IdSchema,
@@ -83,6 +108,8 @@ export const IntakeSchema = Type.Object(
     synthetic: Type.Literal(true),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
+    interview: Type.Optional(InterviewSchema),
+    interviewSourceId: Type.Optional(IdSchema),
     sources: Type.Array(IntakeSourceSchema, { maxItems: 10 }),
     ...ProposalSchema.properties,
     planReview: Type.Optional(PlanReviewSchema),
@@ -155,9 +182,13 @@ export const UploadSourceSchema = Type.Object(
   },
   strict,
 );
-const answer = Type.Optional(text(160));
-const AnswersSchema = Type.Object(
-  { service: answer, system: answer, support: answer, business: answer, decision: answer },
+export const InterviewIntakeSchema = Type.Object(
+  {
+    ...command,
+    interview: InterviewSchema,
+    synthetic: Type.Literal(true),
+    reviewedAnswers: Type.Boolean(),
+  },
   strict,
 );
 export const AnswerIntakeSchema = Type.Object(
@@ -196,6 +227,8 @@ export type IntakeView = Static<typeof IntakeViewSchema>;
 export type Proposal = Static<typeof ProposalSchema>;
 export type UploadSource = Static<typeof UploadSourceSchema>;
 export type GuidedAnswers = Static<typeof AnswersSchema>;
+export type Interview = Static<typeof InterviewSchema>;
+export type InterviewIntake = Static<typeof InterviewIntakeSchema>;
 export type AnswerIntake = Static<typeof AnswerIntakeSchema>;
 export type ReviewIntake = Static<typeof ReviewIntakeSchema>;
 export type IntakeCommand = Static<typeof ExtractIntakeSchema>;

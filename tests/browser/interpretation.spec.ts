@@ -1,8 +1,14 @@
 import { join } from 'node:path';
-import { test, expect, login, fits } from './exercise-fixture.js';
+import { approveAi, test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { InterpretationService } from '../../src/server/interpretation-service.js';
-import { withFollowUps } from '../generation-fixture.js';
+import {
+  familiesProfile,
+  familiesTarget,
+  internalRubricFixture,
+  paymentPlan,
+  withFollowUps,
+} from '../generation-fixture.js';
 import { prepareInterpretationRun, fakeInterpretation } from '../interpretation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
@@ -116,6 +122,7 @@ test('facilitator reviews interpretations on a completed run without changing it
       .getByRole('region', { name: 'Assessment of the team response', exact: true })
       .first();
     await panel.getByRole('button', { name: 'Ask AI to assess the response', exact: true }).click();
+    await approveAi(page, /UNTRUSTED_POSITION_AND_RESPONSE_JSON/);
     await expect(
       panel.getByText('Waiting for the AI assessment to start.', { exact: true }),
     ).toBeVisible();
@@ -162,6 +169,8 @@ test('facilitator reviews interpretations on a completed run without changing it
     await panel.getByRole('button', { name: 'Reject assessment', exact: true }).click();
     await expect(panel.locator('.badge')).toHaveText('Rejected');
     await panel.getByRole('button', { name: 'Ask AI to assess the response', exact: true }).click();
+    await approveAi(page, /UNTRUSTED_POSITION_AND_RESPONSE_JSON/);
+    await expect(panel).toContainText('Waiting for the AI assessment to start.');
     const failed = service.claim()!;
     service.complete({
       id: failed.id,
@@ -246,6 +255,141 @@ test('facilitator reviews interpretations on a completed run without changing it
   }
 });
 
+test('contradictory checker credit leaves the facilitator an ungraded manual assessment', async ({
+  page,
+  exerciseServer,
+}, info) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const { profile, target, output } = internalRubricFixture();
+    const { runId, outcomes, actor } = prepareInterpretationRun(
+      store,
+      true,
+      undefined,
+      [],
+      output,
+      profile,
+      target,
+    );
+    const before = outcomes.review(actor, 'technical', runId);
+    const service = new InterpretationService(store, true);
+    await login(page, 'facilitator');
+    await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+    await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
+    const update = page.getByRole('region', { name: 'Update 3', exact: true });
+    await update.locator('summary').first().click();
+    const panel = update.getByRole('region', { name: 'Assessment of the team response' });
+    await panel.getByRole('button', { name: 'Ask AI to assess the response' }).click();
+    await approveAi(page, /If nobody is assigned yet, the checker is omitted/);
+    await expect(panel.getByText(/Waiting for the AI assessment/)).toBeVisible();
+    const job = service.claim()!;
+    expect(job.promptVersion).toBe('response-interpretation-16');
+    const { actions, summary, risks } = fakeInterpretation(job.input);
+    // Simulate a provider misreading the hold as a refusal while awarding partial credit.
+    const branchChecks = [
+      { key: 'service', status: 'omitted', evidence: null },
+      { key: 'records', status: 'omitted', evidence: null },
+      {
+        key: 'checker',
+        status: 'contrary',
+        evidence: { field: 'actions', quote: job.input.response.actions },
+      },
+    ];
+    expect(
+      service.complete({
+        id: job.id,
+        failed: false,
+        output: { actions, summary, risks, branchChecks },
+        inputTokens: 2,
+        outputTokens: 1,
+      }).saved,
+    ).toBe(false);
+    expect(service.claim()).toBeNull();
+    await page.getByRole('button', { name: 'Refresh assessments', exact: true }).click();
+    const reason = panel.getByText(/reported a refusal to verify/);
+    await expect(reason).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Accept assessment' })).toBeDisabled();
+    const grades = panel.getByRole('combobox', { name: /: coverage$/ });
+    await expect(grades).toHaveCount(actions.length);
+    for (const grade of await grades.all()) await expect(grade).toHaveValue('');
+    await page.setViewportSize({ width: 390, height: 900 });
+    await reason.scrollIntoViewIfNeeded();
+    await fits(page);
+    await page.screenshot({ path: info.outputPath('checker-review-mobile.png') });
+    await panel.getByRole('button', { name: 'Assess the response myself' }).click();
+    await expect(panel.locator('.badge')).toHaveText('Manual assessment');
+    expect(outcomes.review(actor, 'technical', runId)).toEqual(before);
+  } finally {
+    store.close();
+  }
+});
+
+test('the notification review shows whom to update, who owns it and who handles the bank separately', async ({
+  page,
+  exerciseServer,
+}, info) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const { actor, runId } = prepareInterpretationRun(
+      store,
+      true,
+      undefined,
+      [],
+      paymentPlan(),
+      familiesProfile,
+      familiesTarget,
+    );
+    const release = store.exercises.releases(runId).find((r) => r.injectId === 'position-5')!;
+    const answer = store.outcomes.responses(release.id).at(-1)!;
+    const service = new InterpretationService(store, true);
+    service.request(actor, runId, {
+      commandId: crypto.randomUUID(),
+      releaseId: release.id,
+      responseId: answer.id,
+      mode: 'ai',
+    });
+    const job = service.claim()!;
+    expect(job.promptVersion).toBe('response-interpretation-13');
+    const { actions, summary, risks } = fakeInterpretation(job.input);
+    // The fixture reply addresses a different decision and names no contact.
+    for (const item of actions) {
+      if (item.actionKey === 'record-owner-and-review-time') continue;
+      item.label = 'missing';
+      item.evidence = 'no supporting text';
+    }
+    const branchChecks = ['audience', 'coordinator', 'bank'].map((key) => ({
+      key,
+      status: 'omitted',
+      evidence: null,
+    }));
+    expect(
+      service.complete({
+        id: job.id,
+        failed: false,
+        output: { actions, summary, risks, branchChecks },
+        inputTokens: 1,
+        outputTokens: 1,
+      }).saved,
+    ).toBe(true);
+    await login(page, 'facilitator');
+    await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+    await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
+    await page.getByRole('heading', { name: 'Update 5', exact: true }).click();
+    const summaryLine = page.getByText(/The response does not say who needs an update/);
+    await expect(summaryLine).toBeVisible();
+    await expect(summaryLine).toContainText('who owns the proposed update');
+    await expect(summaryLine).toContainText('who will contact the bank if money may have moved');
+    await summaryLine.click();
+    await page.setViewportSize({ width: 390, height: 900 });
+    await summaryLine.scrollIntoViewIfNeeded();
+    await fits(page);
+    await summaryLine.locator('..').screenshot({ path: info.outputPath('notice-checks.png') });
+    await expect(page.getByRole('option', { name: /Update or bank decision open/ })).toHaveCount(1);
+  } finally {
+    store.close();
+  }
+});
+
 for (const status of ['supported', 'omitted', 'unclear'] as const) {
   test(
     'review a containment decision with authority ' + status,
@@ -277,6 +421,12 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
         });
         const job = service.claim()!;
         const { actions, summary, risks } = fakeInterpretation(job.input);
+        for (const action of actions) {
+          if (!['preserve-evidence', 'record-owner-and-review-time'].includes(action.actionKey))
+            continue;
+          action.label = 'missing';
+          action.evidence = 'no supporting text';
+        }
         const branchChecks = [
           { key: 'scope', status: 'supported', evidence: { field: 'actions', quote: scope } },
           {
@@ -306,6 +456,13 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
         await expect(choice).toHaveValue(
           status === 'unclear' ? '' : id(status === 'omitted' ? 'b' : 'a'),
         );
+        const openCheck = panel.getByRole('status').filter({ hasText: 'not approval to proceed' });
+        if (status === 'supported') {
+          await expect(openCheck).toContainText('Not covered');
+          await expect(openCheck).toContainText(
+            job.input.expectedActions.find((a) => a.key === 'preserve-evidence')!.text,
+          );
+        } else await expect(openCheck).toHaveCount(0);
         if (status === 'unclear') {
           await expect(warning).toBeVisible();
           await panel.getByText('Original AI checks').click();
@@ -338,7 +495,13 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
         await choice.scrollIntoViewIfNeeded();
         await fits(page);
         await page.screenshot({ path: testInfo.outputPath('supported-containment.png') });
+        await page.setViewportSize({ width: 375, height: 900 });
+        await openCheck.scrollIntoViewIfNeeded();
+        await fits(page);
+        await expect(openCheck.locator('p')).toHaveCount(2);
+        await openCheck.screenshot({ path: testInfo.outputPath('open-checks-mobile.png') });
         await choice.selectOption(id('b'));
+        await expect(openCheck).toHaveCount(0);
         await expect(quotes).toHaveCount(0);
         await panel
           .getByLabel('Reason for the assessment decision')

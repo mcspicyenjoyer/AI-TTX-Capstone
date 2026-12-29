@@ -1,10 +1,18 @@
 # Form B alignment
 
-**17 December 2026 | Technical proof of concept.** Use this map to check the assessed work against Form B. The [handover index](handover/README.md) identifies the files. Do not circulate this map or the presentation before independent reviewers have recorded both their first and contextual judgements.
+**27 December 2026 | Technical proof of concept.** Use this map to check the assessed work against Form B. The [handover index](handover/README.md) identifies the files. [Circular F2](handover/circular-f2.md) assesses the candidate across seven domains, not just the software. Do not circulate this map or the presentation before independent reviewers have recorded both their first and contextual judgements.
 
 **Which result should I present?** The [14 December demonstration](evaluation/validation-report.md#iteration-7-integrated-rehearsal) required an offline correction. The [15 December retest](evaluation/classhub-alignment-10.md) used a revised profile. A new proposal passed structural checks, but the reviewer still had to give one role an instruction earlier and ask another role the relevant question. The retest retained four previously omitted or shortened plan conditions in the draft report. Both cases were scripted; keep their findings separate.
 
 **What has been reviewed?** The [delegated AI assessment](evaluation/classhub-review-2026-12-17.md) covers the six review subjects and gives a decision on each draft proposal. It supports a supervised demonstration, not reuse without revision. Independent human judgement, observed usefulness, facilitator acceptance and final submission remain open. See the [review record](#review-record), [requirements](PROJECT.md), [quality checks](QUALITY.md) and [validation results](evaluation/validation-report.md).
+
+**Does it repeat?** In a [separate 27 December series](evaluation/classhub-repeat.md) for FB-09 to FB-11, three plays of one script matched the development key. False flags, selective citations and stale questions still required review. On the same three records the revised reports directly cited all five replies. A separate fictional case tested the evidence needed for partial coverage. The [facilitator worksheet](evaluation/aar-template.md) reconstructs the played route without relying on AI. These checks and the [desk assessment](evaluation/classhub-facilitator-review.md) are not independent ratings of the demonstration.
+
+**Does it transfer?** [Eight different scripts](evaluation/varied-teams.md) exercised the revised contact question, including two plays of a single exercise built from an interview. The results show both corrections and disagreements. No-file practice is not a substitute for assessing document handling, checking an actual plan, independent ratings or the [SME's AI risk decision](evaluation/guided-ai-risk.md).
+
+**Optional intake.** [Four further fictional organisations](evaluation/interview-app.md) used the in-app interview without uploads. A facilitator reviews each AI request before sending. These checks supplement, not replace, the two-document ClassHub evidence for FB-03 to FB-05. Reported practice is not an assessment of a written plan.
+
+**IRP first, not IRP required.** The [six completed retests](evaluation/irp-first-six.md) started with a fictional incident response plan and added selected answers from the organiser interview. A diagram and continuity, impact or recovery documents remain available for decisions that depend on them. These runs exercise plan familiarisation without replacing the assessed ClassHub pair, the format checks or the SME's assessment.
 
 ## Source and authorised interpretation
 

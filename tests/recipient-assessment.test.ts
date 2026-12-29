@@ -8,6 +8,7 @@ import {
 import { packagePlayers } from '../src/server/generation-service.js';
 import { InterpretationService } from '../src/server/interpretation-service.js';
 import { RecordReportService } from '../src/server/record-report-service.js';
+import { AarService } from '../src/server/aar-service.js';
 import { Store } from '../src/server/storage.js';
 import { withFollowUps } from './generation-fixture.js';
 import { fakeInterpretation, startInterpretationRun } from './interpretation-fixture.js';
@@ -183,7 +184,7 @@ test('the final record keeps audience exclusions separate from response gaps', (
     }
   }
   outcomes.complete(...args, { ...state(), rationale: 'Discussion complete.' });
-  const { report } = new RecordReportService(store).capture(args[0], args[2], randomUUID());
+  const { report, hash } = new RecordReportService(store).capture(args[0], args[2], randomUUID());
   const exclusions = report.records.flatMap((r) =>
     r.fields.filter((f) => f.label === 'notAssessed'),
   );
@@ -192,6 +193,14 @@ test('the final record keeps audience exclusions separate from response gaps', (
   assert.match(exclusions[0]!.value, /Not a team omission/);
   assert.ok(exclusions[0]!.value.includes(wording['establish-scope'][1]));
   assert.ok(!exclusions[0]!.value.includes(wording['preserve-evidence'][1]));
+  const text = new AarService(store).worksheet(args[0], args[2], {
+    snapshotId: report.id,
+    snapshotHash: hash,
+  });
+  assert.match(text, /establish-scope \/ Not assessed: no matching question/);
+  assert.match(text, /preserve-evidence \/ No reviewed label/);
+  assert.match(text, /Facilitator selection for the record test/);
+  assert.equal(text.match(/^Information only\./gm)?.length, 3);
 });
 
 for (const mode of ['information-only', 'required', 'unasked'] as const) {

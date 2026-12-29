@@ -4,12 +4,12 @@
 
 ## Open the pilot
 
-The two unplayed drafts on the preparation computer have separate accounts. Choose **one** before briefing. Use `ClassHub-February-2027-AI` first. If it cannot be used, substitute `ClassHub-February-2027-Backup` in both terminals and use that folder's codes. Record which version you ran. Do not switch mid-session, use the earlier unsuffixed draft or start the app on a December archive.
+Use **`ClassHub-February-2027-Contact`**. This is the AI-assisted exercise with the corrected question for Operations at update 2. The original `ClassHub-February-2027-AI` retains the old question for comparison. If the corrected draft cannot be used, substitute `ClassHub-February-2027-Backup` in both terminals before briefing. Use the chosen folder's own codes. Record which version you ran. Do not switch mid-session, use the unsuffixed draft or start the app on a December archive.
 
 Use the [Windows setup](operator-guide.md) with Node 24.19 or later in the 24.x series. Build the current checkout with `npm.cmd run build`. The AI has already written the primary draft. Run the session without another provider request:
 
 ```powershell
-$env:TTX_DATA_DIR = Join-Path $env:LOCALAPPDATA 'AI-TTX\ClassHub-February-2027-AI'
+$env:TTX_DATA_DIR = Join-Path $env:LOCALAPPDATA 'AI-TTX\ClassHub-February-2027-Contact'
 foreach ($file in 'ttx.sqlite','package-target.json','demo-access.json','package-player-access.json') {
   if (!(Test-Path -LiteralPath (Join-Path $env:TTX_DATA_DIR $file))) { throw "Missing $file. Check the pilot folder." }
 }
@@ -36,7 +36,15 @@ Check the [incident response plan](../organisation/example-sme-02/02-Merlion-Inc
 
 **Only if consulted**, reply as the DPO: “I would ask IT which records might be affected and what the logs show. The outage alone does not tell me whether personal data was affected or who must be notified.” Record this as simulated advice, not a participant answer. If nobody asks, note that and return to it at debrief. Do not contact anyone outside the exercise.
 
+**Operations, update 2:** “Who would you contact for a decision on restricting connections, and how? How would you check their identity? What if they do not reply?”
+
+Listen for a contact method, an identity check and a no-answer route for the decision maker. Calling a parent about collection addresses a different need. A planned call is not a reply and escalating is not permission. Assess the scope of the restriction and who carries it out separately. Do not mark a reasonable reading of the old wording as a failure. The [earlier walkthrough](../evaluation/classhub-facilitator-review.md#pilot-walkthrough) covers the remaining material. The authored backup has different criteria.
+
 Review all 11 entries before **Approve and lock package**. In **Exercises**, select the Merlion exercise, brief the team and confirm the three recipients before each release. Choose one follow-up after updates 2, 3 and 5 based on the discussion, not the rehearsal route. See the [facilitator workflow](../user-guide.md) for responses, debrief and reporting.
+
+## Update 2 correction
+
+On 27 December the [preparation script](../../evaluation/classhub-pilot.mjs) rebuilt the original assisted proposal in a new workspace. Only the Operations question, expected action and matching criterion changed from the edited draft. This compiler change required no new generation request. The original workspace remains separate. All 11 entries still require review. The [varied-team rehearsal](../evaluation/varied-teams.md) includes a parent-only callback, complete contacts and incomplete answers.
 
 ## AI writing trial
 
@@ -71,13 +79,16 @@ Only update 5 received different interpretation instructions. The action mention
 
 Two of 16 AI labels changed before review. Both runs had one facilitator edit and the same final labels. These scripted results do not measure accuracy or independent agreement. Neither report was signed off and no actions were assigned.
 
+**27 December, separate development cases.** The [matched trial](../evaluation/classhub-repeat.md) used a different script on disposable copies, including a disagreement followed by agreement. Before accepting a report, use the [private worksheet](../evaluation/tabletop-evaluation-guide.md#check-each-run) to check later decisions against earlier open questions. Do not show these examples to participants or treat them as approval of the pilot.
+
 ## Verify offline
 
-After building, these checks use memory only. The second needs the original private reply on the preparation computer. It checks the first draft **before** reproducing the 2A edit and comparing the rehearsed content. It does not call the provider again.
+After building, these checks use memory only. The last two need the original private generation reply on the preparation computer. They reproduce the original 2A edit with the old and corrected questions respectively, without another provider request.
 
 ```powershell
 node evaluation/classhub-pilot.mjs
 node evaluation/classhub-pilot.mjs --check-ai "$env:LOCALAPPDATA\AI-TTX\ClassHub-February-2027-generation.json"
+node evaluation/classhub-pilot.mjs --contact "$env:LOCALAPPDATA\AI-TTX\ClassHub-February-2027-generation.json"
 ```
 
-On a new installation, `--prepare "<new absolute folder>"` builds the authored backup. Alternatively, `--prepare-profile "<new absolute folder>"` stops at the confirmed profile for a separately authorised generation trial. Neither recreates the original live request. Both refuse existing folders. Access codes, databases and the original reply stay outside Git.
+To stage another corrected copy, append a **new absolute folder** to the last command. Without the receipt, `--prepare "<new absolute folder>"` builds the authored backup. Alternatively, `--prepare-profile "<new absolute folder>"` stops at the confirmed profile for a separately authorised generation trial. None overwrites an existing folder. Access codes, databases and the original reply stay outside Git.

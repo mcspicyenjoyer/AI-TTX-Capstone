@@ -50,6 +50,8 @@ test('facilitator reviews evidence, filters, confirms, reloads and sees durable 
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1080 });
   await login(page, 'facilitator');
+  await expect(page.getByRole('heading', { name: 'Merlion Education Tampines' })).toBeVisible();
+  await page.getByLabel('Organisation to review').selectOption('example-sme-01');
   await expect(page.getByRole('heading', { name: 'Example SME 01' })).toBeVisible();
   await expect(page.getByRole('banner')).toContainText('TTX Platform');
   await expect(page.locator('.page-heading')).toContainText('Track: Technical');
@@ -124,6 +126,7 @@ test('facilitator reviews evidence, filters, confirms, reloads and sees durable 
   await page.getByRole('button', { name: 'Confirm profile', exact: true }).click();
   await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();
   await page.reload();
+  await page.getByLabel('Organisation to review').selectOption('example-sme-01');
   await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();
   const savedResponse = await page.request.get(profileUrl);
   expect(savedResponse.ok()).toBe(true);

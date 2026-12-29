@@ -3,10 +3,21 @@ import { createPortal, flushSync } from 'react-dom';
 import { Printer } from 'lucide-react';
 import type { AarFinding, AarView } from '../contracts/aar.js';
 import type { RecordReportView, ReportRecord } from '../contracts/record-report.js';
-import { responseLimits, supersededEvidence } from '../contracts/aar-review-checks.js';
-import { isResponseDraft, supportingNotes } from '../contracts/aar-responses.js';
+import {
+  pairedFindingLabel,
+  relatedReplySource,
+  replyCoverage,
+  responseLimits,
+  supersededEvidence,
+} from '../contracts/aar-review-checks.js';
+import {
+  isResponseDraft,
+  responseDraftMethod,
+  supportingNotes,
+} from '../contracts/aar-responses.js';
+import { citationFields } from './aar-draft.js';
 import { date } from './exercise-format.js';
-import { recordFieldLabel, recordTitles, reviewDecision } from './record-language.js';
+import { recordFieldLabel, recordTitles, reviewDecision } from '../contracts/record-language.js';
 import './aar-print.css';
 
 type Props = {
@@ -72,8 +83,13 @@ export function AarPrint({ view, snapshot, people }: Props) {
   );
   if (!printing) return button;
 
-  const { objectives, improvementActions } = review.output;
+  const output = review.output;
+  const { objectives, improvementActions } = output;
   const limits = responseLimits(review.output, snapshot);
+  const coverage = replyCoverage(snapshot, review.output);
+  const additional = coverage.rows.filter(({ response }) =>
+    review.output?.decisionContext?.includes(response.id),
+  );
   const notes = supportingNotes(record.promptVersion, snapshot, review.output);
   const earlier = supersededEvidence(snapshot);
   const openPoint = (id: string) => {
@@ -81,7 +97,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
     return note ? (
       <div key={id}>
         <p>
-          <strong>Left open by the facilitator: </strong>
+          <strong>Open at {note.update}: </strong>
           {note.text}
         </p>
         <p className="print-source">Facilitator review / {note.id}</p>
@@ -91,24 +107,20 @@ export function AarPrint({ view, snapshot, people }: Props) {
   const records = new Map(report.records.map((r) => [r.id, r]));
   const findings = objectives.flatMap((o) => [...o.strengths, ...o.areasForImprovement]);
   const number = new Map(findings.map((f, i) => [f.id, 'F' + (i + 1)]));
-  const citedActions = new Set(
-    findings.flatMap((f) => f.evidence.filter((e) => e.field === 'actions').map((e) => e.recordId)),
-  );
-  const latest = report.timeline.findLast(
-    (key) => citedActions.has(key) && !earlier.has(key) && records.get(key)?.kind === 'response',
-  );
-  const decision = latest && records.get(latest);
+  const decision = coverage.latest;
   const count = (kind: ReportRecord['kind']) =>
     report.records.filter((r) => r.kind === kind).length;
   const assigned = improvementActions.filter((a) => a.status === 'assigned').length;
   const boundary = records.get(report.id);
 
   function finding(item: AarFinding) {
+    const context = pairedFindingLabel(snapshot, item);
     return (
       <div key={item.id} className="print-finding">
         <h4>
           {number.get(item.id)} / {origin[item.category]}
         </h4>
+        {context && <p>{context}</p>}
         {item.evidence.map(({ recordId, field: label, quote }, i) => {
           const source = records.get(recordId)!;
           const text = field(source, label)!;
@@ -155,9 +167,12 @@ export function AarPrint({ view, snapshot, people }: Props) {
           <h2>Management brief</h2>
           {decision ? (
             <>
-              <p>Latest team proposal cited in the review (update {decision.position})</p>
-              <blockquote>{field(decision, 'actions')}</blockquote>
-              {openPoint(decision.id)}
+              <p>
+                Latest team reply included in the report: {decision.update}
+                {coverage.uncited.has(decision.response.id) && ' (context only)'}
+              </p>
+              <blockquote>{field(decision.response, 'actions')}</blockquote>
+              {openPoint(decision.response.id)}
             </>
           ) : (
             <p>No team action is cited in this review.</p>
@@ -170,21 +185,48 @@ export function AarPrint({ view, snapshot, people }: Props) {
           <p>
             Record captured {date(report.createdAt)}. Updates released: {count('release')}. Team
             response records: {count('response')}. Follow-ups selected:{' '}
-            {count('follow-up-selection')}.
+            {count('follow-up-selection')}. Final team replies cited: {coverage.cited} of{' '}
+            {coverage.total} in findings.
+            {coverage.uncited.size > 0 &&
+              ' Not cited directly in findings: ' + [...coverage.uncited.values()].join(', ') + '.'}
           </p>
           <h2>Method and limits</h2>
           {isResponseDraft(record.promptVersion) && record.proposal && (
             <p>
               The initial draft used the five final team responses and their facilitator reviews,
-              not the full exercise record. It grouped proposed steps as strengths and open
-              decisions as areas for improvement. The facilitator made the review decision.
+              not the full exercise record. {responseDraftMethod(record.promptVersion)} Later
+              decisions may resolve earlier open points. The facilitator made the review decision.
             </p>
           )}
           <p>
             Findings are grouped by exercise objective and quote the saved records. Counts describe
-            the discussion, not performance. {field(boundary, 'clarificationLimit')}{' '}
+            the discussion, not performance. {field(boundary, 'practiceLimit')}{' '}
+            {field(boundary, 'clarificationLimit')}{' '}
             {!count('debrief') && 'No debrief was recorded in this copy.'}
           </p>
+          {!!additional.length && (
+            <section>
+              <h2>Decision context</h2>
+              <p>Additional closing statements from the saved record. These are not ratings.</p>
+              {additional.map(({ response, update }) => (
+                <div key={response.id}>
+                  <p className="print-source">
+                    {update} / Team response / {response.id}
+                  </p>
+                  {citationFields(response).map(
+                    ({ label, value }) =>
+                      value.trim() && (
+                        <blockquote key={label}>
+                          <strong>{recordFieldLabel(label)}: </strong>
+                          {value}
+                        </blockquote>
+                      ),
+                  )}
+                  {openPoint(response.id)}
+                </div>
+              ))}
+            </section>
+          )}
           <h2>Findings by objective</h2>
           {objectives.map((o, i) => {
             const gaps = o.areasForImprovement.filter((f) => f.category !== 'exercise-gap');
@@ -220,22 +262,31 @@ export function AarPrint({ view, snapshot, people }: Props) {
           })}
           <h2>Improvement plan</h2>
           {!improvementActions.length && <p>No improvement action selected.</p>}
-          {improvementActions.map((action, i) => (
-            <section className="print-action" key={action.id}>
-              <h4>
-                Action {i + 1} / {action.findingIds.map((id) => number.get(id)).join(', ')}
-              </h4>
-              <p>{action.proposal}</p>
-              <p>
-                {action.status === 'assigned'
-                  ? 'Assigned to ' +
-                    (people.find((p) => p.id === action.owner)?.name ?? action.owner) +
-                    ' / Due ' +
-                    action.dueDate
-                  : 'Proposed / Unassigned / No due date'}
-              </p>
-            </section>
-          ))}
+          {improvementActions.map((action, i) => {
+            const related = relatedReplySource(snapshot, output, action);
+            return (
+              <section className="print-action" key={action.id}>
+                <h4>
+                  Action {i + 1} / {action.findingIds.map((id) => number.get(id)).join(', ')}
+                </h4>
+                <p>{action.proposal}</p>
+                {related && (
+                  <p>
+                    Related: {related.update} / {recordFieldLabel(related.field)} /{' '}
+                    {related.recordId}
+                  </p>
+                )}
+                <p>
+                  {action.status === 'assigned'
+                    ? 'Assigned to ' +
+                      (people.find((p) => p.id === action.owner)?.name ?? action.owner) +
+                      ' / Due ' +
+                      action.dueDate
+                    : 'Proposed / Unassigned / No due date'}
+                </p>
+              </section>
+            );
+          })}
           {!!assigned && <p>Assignment does not establish completion or verification.</p>}
           <h2>Facilitator review</h2>
           <p>
@@ -246,6 +297,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
             <p>
               Run {report.runId} / Package {report.packageId} / Revision {report.packageRevisionId}
             </p>
+            <p>Package SHA-256 {report.packageHash}</p>
             <p>
               Snapshot {report.id} / SHA-256 {snapshot.hash}
             </p>

@@ -1,3 +1,4 @@
+import { aiInstructions } from './ai-settings.js';
 import type { Static } from '@sinclair/typebox';
 import { generationProviderSchema, type GenerationJobSchema } from '../contracts/generation.js';
 import {
@@ -19,8 +20,8 @@ export async function runCodexGeneration(
   await prepareCodex(
     executable,
     directory,
-    generationProviderSchema(job.familyId),
-    'Compose structured synthetic tabletop packages from confirmed profile evidence, with a realistic storyline. Do not use tools. Return only the requested JSON.',
+    generationProviderSchema(job.familyId, job.profile, job),
+    aiInstructions.exercise,
   );
   return runCodexStructured(
     executable,

@@ -2,17 +2,21 @@ import { randomUUID } from 'node:crypto';
 import type { Actor } from '../contracts/profile.js';
 import {
   AarResultSchema,
+  AarOutputSchema,
   type AarRecord,
   type RequestAar,
   type ReviewAar,
+  type WorksheetRequest,
 } from '../contracts/aar.js';
 import type { Store } from './storage.js';
 import { ExerciseService } from './exercise-service.js';
+import { releasedPromptStart } from './generation-content.js';
 import { RecordReportService } from './record-report-service.js';
 import {
   AarReviewProblem,
+  aarPrompt,
   aarPromptVersion,
-  validateAar,
+  fullRecordDraft,
   validateReviewedAar,
 } from './aar-content.js';
 import { fingerprint } from './integrity.js';
@@ -24,7 +28,14 @@ import {
   localResponsesVersion,
   responsesVersion,
 } from '../contracts/aar-responses.js';
-import { expandResponseDraft } from './aar-responses.js';
+import {
+  expandResponseDraft,
+  responseDraftTask,
+  responseDraftInstruction,
+} from './aar-responses.js';
+import { aiInstructions } from './ai-settings.js';
+import { aiPreview, type AiApproval } from './ai-review.js';
+import { aarWorksheet } from './aar-worksheet.js';
 
 function conflict(message: string): never {
   throw new AppError(409, 'AAR_CONFLICT', message);
@@ -75,7 +86,85 @@ export class AarService {
         .map((r) => this.get(actor, runId, r.id)),
     };
   }
-  request(actor: Actor, runId: string, input: RequestAar) {
+  worksheet(actor: Actor, runId: string, input: WorksheetRequest) {
+    const snapshot = this.source(actor, { ...input, runId });
+    const view = input.draft && this.get(actor, runId, input.draft.id);
+    if (view && (view.hash !== input.draft!.hash || view.record.snapshotId !== input.snapshotId))
+      conflict('The saved report or its exercise record changed. Refresh reports first.');
+    const context = this.exercises.context(actor, 'technical', runId, true);
+    const { definition } = context;
+    const frozen = this.store.generation.get(definition.id)?.draft;
+    if (
+      !frozen ||
+      frozen.frozenPackageHash !== context.hash ||
+      frozen.runId !== runId ||
+      snapshot.report.packageHash !== context.hash ||
+      snapshot.report.packageId !== definition.id ||
+      snapshot.report.packageRevisionId !== definition.revisionId
+    )
+      conflict('The approved exercise does not match this saved record.');
+    // The snapshot supplies the recipients and final answers. Recover the criteria from
+    // the exact locked package, never from the current writing templates or later reviews.
+    return aarWorksheet(snapshot, view, (release) => {
+      const fields = new Map(release.fields.map((f) => [f.label, f.value]));
+      const inject = definition.injects.find((item) => item.id === fields.get('injectId'));
+      if (!inject || inject.revisionId !== fields.get('injectRevisionId'))
+        conflict('The released update does not match the approved exercise.');
+      const recipients = (fields.get('recipientIds') ?? '').split(', ').map((id) => {
+        const role = context.members.find((member) => member.actorId === id)?.roleId;
+        const body = inject.roleBodies?.find((item) => item.roleId === role)?.body;
+        if (!role || !body || body !== fields.get('delivery.' + id))
+          conflict('The delivered role questions could not be verified.');
+        const start = releasedPromptStart(frozen, inject, role, body);
+        return {
+          role,
+          name: definition.roles.find((item) => item.id === role)?.name ?? role,
+          prompt: start === undefined ? undefined : body.slice(start),
+        };
+      });
+      const criteria = this.exercises
+        .assessment(context, inject)
+        .map(({ key, action, roleIds, criterionIndex }) => ({
+          key,
+          action,
+          criterion: inject.evaluationCriteria?.[criterionIndex],
+          roles: recipients
+            .filter((r) => roleIds.some((role) => role === r.role))
+            .map((r) => r.name),
+        }));
+      return { recipients, criteria };
+    });
+  }
+  preview(actor: Actor, runId: string, input: RequestAar) {
+    const snapshot = this.source(actor, { runId, ...input });
+    if (!this.enabled || input.mode === 'manual') conflict('No AI report is selected.');
+    const local = input.mode === 'local-responses';
+    if (local !== (this.enabled === 'local'))
+      conflict('The AI destination changed. Check the current report options.');
+    return aiPreview(actor, { runId, input }, () => {
+      if (input.mode === 'ai')
+        return {
+          operation: 'full-report',
+          instruction: aiInstructions.report,
+          prompt: aarPrompt(snapshot, aarPromptVersion),
+          data: snapshot,
+          schema: AarOutputSchema,
+        };
+      const { prompt, evidence, schema } = responseDraftTask(
+        snapshot,
+        local ? localResponsesVersion : responsesVersion,
+      );
+      return {
+        operation: 'responses',
+        instruction: responseDraftInstruction,
+        prompt,
+        data: evidence,
+        schema,
+        local,
+      };
+    });
+  }
+  request(actor: Actor, runId: string, input: RequestAar, approve?: AiApproval) {
     return this.store.transaction(() => {
       const snapshot = this.source(actor, { runId, ...input });
       const hash = fingerprint({ operation: 'aar-request', actorId: actor.id, input });
@@ -127,6 +216,7 @@ export class AarService {
         proposal: null,
         review: null,
       };
+      if (input.mode !== 'manual') approve?.(this.preview(actor, runId, input));
       this.store.aars.save(record);
       this.store.exercises.saveCommand(runId, input.commandId, hash, { id: record.id });
       return this.get(actor, runId, record.id);
@@ -184,8 +274,8 @@ export class AarService {
         if (input.failed) throw new Error('Provider failed.');
         const snapshot = this.source(this.store.actor(record.ownerId)!, record);
         const proposal = isResponseDraft(record.promptVersion)
-            ? expandResponseDraft(input.output, snapshot)
-            : validateAar(input.output, snapshot),
+            ? expandResponseDraft(input.output, snapshot, record.promptVersion)
+            : fullRecordDraft(input.output, snapshot, record.promptVersion),
           at = new Date().toISOString();
         this.store.aars.save({
           ...record,
@@ -242,7 +332,7 @@ export class AarService {
         output = record.proposal;
       } else if (input.decision === 'reject') {
         if (output !== null || input.confirmedLinks) conflict('Rejection has no accepted output.');
-      } else if (!output || (input.decision === 'edit' && !record.proposal))
+      } else if (!output || (input.decision === 'edit') !== !!record.proposal)
         conflict('Edited or overridden output is required.');
       if (output) {
         try {
@@ -251,6 +341,7 @@ export class AarService {
             this.source(actor, record),
             new Set(this.people(actor, runId).map((person) => person.id)),
             input.confirmedLinks,
+            record.proposal?.decisionContext,
           );
         } catch (error) {
           throw new AppError(

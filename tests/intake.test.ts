@@ -15,11 +15,16 @@ import { readStored } from '../src/server/validation.js';
 import { validateProposal } from '../src/server/organisation-validation.js';
 import { assessFamilies } from '../src/server/threat-library.js';
 import { aimQuestions, sharedFilesGuide } from '../src/contracts/intake-guidance.js';
+import { interviewGuide, interviewQuestions, lastQuestion } from '../src/contracts/interview.js';
+import { extractionPrompt } from '../src/server/extraction-prompt.js';
+import { generationPrompt } from '../src/server/generation-content.js';
 import {
   ConfirmIntakeSchema,
   IntakeViewSchema,
   ProposalSchema,
   type IntakeView,
+  type Interview,
+  type InterviewIntake,
   type ReviewIntake,
   type Proposal,
 } from '../src/contracts/intake.js';
@@ -77,6 +82,251 @@ function reviewed(view: IntakeView): ReviewIntake {
     rationale: 'Reviewed against the synthetic source; link remains a drawing proposal.',
   };
 }
+
+const interviewAnswers = {
+  service: 'Repair bookings',
+  system: 'Parts register',
+  support: 'IT desk',
+  business: 'Workshop foreman',
+  decision: 'Shift supervisor',
+};
+function interviewDraft(service: IntakeService) {
+  return service.create(actor, {
+    commandId: randomUUID(),
+    organisationName: 'Fictional workshop',
+    exerciseAim: 'Discuss the repair queue during a disruption.',
+    synthetic: true,
+  });
+}
+test('the interview uses the facilitator copy verbatim and does not guess an undecided tier', () => {
+  const copy = readFileSync('docs/evaluation/irp-guiding-questions.md', 'utf8');
+  assert.equal(interviewQuestions.length, 17);
+  for (const [n, question] of interviewQuestions.entries())
+    assert.ok(copy.includes(n ? '| ' + n + ' | ' + question + ' |' : 'Ask first: ' + question));
+  assert.equal(lastQuestion('promoter'), 10);
+  assert.equal(lastQuestion('unsure'), 10);
+  assert.equal(lastQuestion('performer'), 16);
+});
+test('a saved private interview is not a source; selected summaries and roles alone reach a file-free exercise', (t) => {
+  const { service, store } = setup(t);
+  const view = interviewDraft(service);
+  const { id } = view.draft;
+  const interview: Interview = {
+    tier: 'performer',
+    answers: interviewAnswers,
+    responses: Array.from({ length: 16 }, (_, i) => ({
+      question: i + 1,
+      note: 'PRIVATE-WORKSHOP-' + (i + 1),
+      ...(i === 2 ? { summary: 'Use numbered paper slips for up to one hour.' } : {}),
+      ...(i === 14 ? { summary: 'The IT desk keeps the activity log.' } : {}),
+    })),
+  };
+  const save: InterviewIntake = {
+    ...command(view),
+    interview,
+    synthetic: true,
+    reviewedAnswers: false,
+  };
+  const saved = service.interview(actor, id, save);
+  assert.deepEqual(service.interview(actor, id, save), saved);
+  assert.deepEqual(service.get(actor, id).draft.interview, interview);
+  assert.equal(saved.draft.sources.length, 0);
+  assert.equal(saved.draft.claims.length, 0);
+  assert.equal(saved.extractionJob, null);
+  assert.throws(() => service.get(other, id), /cannot access/);
+  assert.throws(
+    () => service.interview({ ...actor, role: 'participant' }, id, save),
+    /cannot access/,
+  );
+  assert.throws(
+    () => service.interview(actor, id, { ...save, commandId: randomUUID(), reviewedAnswers: true }),
+    /draft changed/,
+  );
+  assert.throws(
+    () => service.confirm(actor, id, { ...command(saved), acknowledgeUncertainties: true }),
+    /at least one/,
+  );
+  const input = { ...save, ...command(saved), reviewedAnswers: true };
+  const applied = service.interview(actor, id, input);
+  assert.deepEqual(service.interview(actor, id, input), applied);
+  assert.equal(applied.draft.sources.length, 1);
+  const source = applied.draft.sources[0]!;
+  assert.equal(source.kind, 'setup');
+  assert.equal(source.id, applied.draft.interviewSourceId);
+  assert.deepEqual(
+    source.units.map((u) => u.text),
+    interviewGuide(saved.draft, interview).lines.map((l) => l.text),
+  );
+  assert.deepEqual(
+    applied.draft.entities.map((e) => e.name),
+    Object.values(interviewAnswers),
+  );
+  assert.deepEqual(
+    applied.draft.claims.map((c) => c.predicate),
+    ['depends-on', 'supported-by', 'description', 'description'],
+  );
+  assert.match(applied.draft.claims.at(-1)!.evidence[0]!.locator, /Interview Q15/);
+  assert.throws(
+    () => service.interview(actor, id, { ...input, ...command(applied) }),
+    /already|has been added/,
+  );
+  const result = service.confirm(actor, id, {
+    ...command(applied),
+    acknowledgeUncertainties: true,
+  });
+  const { profile, contentHash } = result.profile;
+  const target = {
+    profileId: id,
+    profileRevisionId: profile.revisionId,
+    profileHash: contentHash,
+    reviewRevision: applied.draft.revision,
+    reviewHash: applied.contentHash,
+  };
+  const sent = generationPrompt(profile, target);
+  assert.match(sent, /numbered paper slips/);
+  assert.match(sent, /activity log/);
+  assert.match(sent, /No written plan was supplied/);
+  assert.match(sent, /A contact route does not establish permission or a reply/);
+  assert.doesNotMatch(sent, /The contact list says who may approve/);
+  const previous = generationPrompt(profile, target, undefined, 'decision-evidence-5');
+  assert.match(previous, /The contact list says who may approve/);
+  assert.equal(
+    sent.replace(
+      'A contact route does not establish permission or a reply. Ask who can approve the action and check whether they are available.',
+      'The contact list says who may approve an action, not whether they have answered.',
+    ),
+    previous,
+  );
+  assert.doesNotMatch(
+    JSON.stringify([
+      profile,
+      store.intakes.events(id),
+      extractionPrompt(applied.draft.sources),
+      sent,
+    ]),
+    /PRIVATE-WORKSHOP/,
+  );
+  assert.doesNotMatch(JSON.stringify(profile), /"tier"|performer/);
+  assert.equal(store.extractions.count(id), 0);
+  assert.equal(store.generation.list().length, 0);
+  assert.throws(
+    () => service.interview(actor, id, { ...input, ...command(result.intake) }),
+    /immutable/,
+  );
+});
+test('an interview can supply a general written account without inventing internal support or accepting claims', (t) => {
+  const { service } = setup(t);
+  const view = interviewDraft(service);
+  const apply = (responses: Interview['responses']) =>
+    service.interview(actor, view.draft.id, {
+      ...command(view),
+      synthetic: true,
+      reviewedAnswers: true,
+      interview: { tier: 'unsure', format: 'account', answers: interviewAnswers, responses },
+    });
+  assert.throws(() => apply([]), /at least one summary/);
+  assert.throws(
+    () => apply([{ question: 4, note: 'Who decides', summary: 'Never share' }]),
+    /private/,
+  );
+  const summary = 'A supplier maintains the order register.';
+  const { draft } = apply([
+    { question: 2, note: 'Private supplier details', summary },
+    { question: 4, note: 'Private approver' },
+  ]);
+  assert.equal(draft.sources.length, 1);
+  assert.deepEqual(
+    draft.sources[0]!.units.map((u) => u.text),
+    [summary],
+  );
+  assert.match(draft.sources[0]!.units[0]!.locator, /Interview Q2/);
+  assert.deepEqual(draft.entities, []);
+  assert.deepEqual(draft.claims, []);
+  const prompt = extractionPrompt(draft.sources);
+  assert.ok(prompt.includes(summary));
+  assert.doesNotMatch(
+    prompt,
+    /Private supplier|Private approver|Parts register|IT desk|Shift supervisor/,
+  );
+});
+test('hidden tiers, sensitive answers, duplicate fields and incomplete roles cannot be silently applied', (t) => {
+  const { service } = setup(t);
+  const view = interviewDraft(service);
+  const withResponse = (question: number) => ({
+    question,
+    note: 'Private',
+    summary: 'Not for this question',
+  });
+  const send = (interview: Interview) =>
+    service.interview(actor, view.draft.id, {
+      ...command(view),
+      interview,
+      synthetic: true,
+      reviewedAnswers: true,
+    });
+  for (const question of [4, 5, 6, 7])
+    assert.throws(
+      () =>
+        send({ tier: 'performer', answers: interviewAnswers, responses: [withResponse(question)] }),
+      /private/,
+    );
+  for (const tier of ['promoter', 'unsure'] as const)
+    assert.throws(
+      () => send({ tier, answers: interviewAnswers, responses: [withResponse(11)] }),
+      /selected tier/,
+    );
+  assert.throws(
+    () =>
+      send({
+        tier: 'promoter',
+        answers: interviewAnswers,
+        responses: [withResponse(8), withResponse(8)],
+      }),
+    /one response/,
+  );
+  assert.throws(
+    () => send({ tier: 'promoter', answers: { service: 'Desk' }, responses: [] }),
+    /Complete Q2/,
+  );
+  assert.throws(
+    () =>
+      send({
+        tier: 'unsure',
+        answers: { ...interviewAnswers, business: 'it desk' },
+        responses: [],
+      }),
+    /distinct functions/,
+  );
+  assert.equal(service.get(actor, view.draft.id).draft.revision, 1);
+});
+test('the interview can supplement uploaded evidence without approving unreviewed items or inventing a target', async (t) => {
+  const { service } = setup(t);
+  let v = await network(service, interviewDraft(service));
+  const id = v.draft.id;
+  const interview: Interview = {
+    tier: 'promoter',
+    answers: interviewAnswers,
+    responses: [
+      { question: 3, note: 'One hour', summary: 'Staff can use the paper queue for one hour.' },
+    ],
+  };
+  const submit = () =>
+    service.interview(actor, id, {
+      ...command(v),
+      interview,
+      synthetic: true,
+      reviewedAnswers: true,
+    });
+  assert.throws(submit, /pending/);
+  v = service.review(actor, id, reviewed(v));
+  const original = v.draft.sources[0];
+  v = submit();
+  assert.deepEqual(v.draft.sources[0], original);
+  assert.equal(v.draft.sources.length, 2);
+  assert.ok(
+    v.draft.claims.every((c) => c.predicate !== 'rto-hours' && c.predicate !== 'authority'),
+  );
+});
 
 test('native draw.io extraction retains exact cell locators, metadata and explicit endpoints without semantic inference', async () => {
   const parsed = await parseSource({
@@ -262,7 +512,17 @@ test('worker-backed import, human reconciliation, atomic confirmation and reopen
   assert.ok(input.questions.length > 0);
   const view = service.review(actor, input.draft.id, reviewed(input));
   const confirm = { ...command(view), acknowledgeUncertainties: true as const };
+  assert.throws(() => service.packageTarget(actor, view.draft.id), /Confirm the profile/);
   const result = service.confirm(actor, view.draft.id, confirm);
+  const target = {
+    profileId: view.draft.id,
+    profileRevisionId: result.profile.profile.revisionId,
+    profileHash: result.profile.contentHash,
+    reviewRevision: view.draft.revision,
+    reviewHash: view.contentHash,
+  };
+  assert.deepEqual(service.packageTarget(actor, view.draft.id), target);
+  assert.throws(() => service.packageTarget(other, view.draft.id), /cannot access/);
   assert.ok(result.profile.confirmation);
   assert.equal(result.profile.profile.environment!.claims[0]!.status, 'proposal');
   assert.equal(result.profile.profile.environment!.entities.length, 2);
@@ -273,6 +533,7 @@ test('worker-backed import, human reconciliation, atomic confirmation and reopen
   const reopened = new Store(path);
   try {
     assert.deepEqual(new IntakeService(reopened).get(actor, view.draft.id), result.intake);
+    assert.deepEqual(new IntakeService(reopened).packageTarget(actor, view.draft.id), target);
     assert.deepEqual(
       new ProfileService(reopened).get(
         actor,
@@ -455,6 +716,12 @@ test('strict typed proposals reject invented references, unsupported fields and 
   const { service } = setup(t);
   const view = await network(service);
   const valid = reviewed(view);
+  const missingType = structuredClone(valid);
+  missingType.entities[1]!.kind = 'unclassified';
+  assert.throws(
+    () => service.review(actor, view.draft.id, missingType),
+    /People and resources: item 2 needs a type.*Role.*System.*Pending/,
+  );
   const cases: ((proposal: Proposal) => void)[] = [
     (p) => {
       p.entities[0]!.evidence[0]!.excerpt = 'invented quote';
@@ -1360,6 +1627,17 @@ test('HTTP intake validates strict synthetic commands, sessions, ownership, orig
   });
   assert.equal(response.statusCode, 200);
   const view = readStored(IntakeViewSchema, response.json());
+  for (const [cookie, status] of [
+    ['', 401],
+    [participant, 403],
+    [facilitator, 409],
+  ] as const) {
+    const handoff = await app.inject({
+      url: `/api/intakes/${view.draft.id}/package-target`,
+      headers: { ...headers, cookie },
+    });
+    assert.equal(handoff.statusCode, status);
+  }
   const url = `/api/intakes/${view.draft.id}/sources`;
   const payload = {
     ...command(view),

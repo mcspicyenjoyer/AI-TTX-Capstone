@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Cloud, HardDrive, LoaderCircle, Send } from 'lucide-react';
+import { AiReviewSchema, type AiReview } from '../contracts/ai-review.js';
+import { ApiError, request } from './api.js';
+
+const scopes: Record<AiReview['operation'], string> = {
+  extraction: 'All source passages, including passages behind rejected suggestions',
+  exercise: 'Confirmed profile, exercise aim, planning notes and supporting excerpts',
+  image: 'Sender, headline and body of the saved message',
+  interpretation: 'Released update, team response, assessment criteria and any follow-up choices',
+  'full-report': 'Full saved exercise record, including any debrief',
+  responses: 'Objectives, five final team replies, observations and open points',
+};
+const labels: Record<string, string> = {
+  units: 'Source passages',
+  environment: 'People, resources and statements',
+  entities: 'People and resources',
+  claims: 'Statements',
+  target: 'Profile references',
+  teamReplies: 'Team replies',
+  response: 'Team response',
+  evidence: 'Supporting excerpts',
+  organisationName: 'Organisation',
+  exerciseAim: 'Exercise aim',
+  exerciseNotes: 'Planning notes',
+  openPoints: 'Open points',
+};
+function label(key: string) {
+  if (Object.hasOwn(labels, key)) return labels[key];
+  const words = key.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/\bId(s?)$/i, 'ID$1');
+  return words.slice(0, 1).toUpperCase() + words.slice(1);
+}
+
+// Put business content before reference IDs. Preserve the order of all arrays.
+function priority(key: string) {
+  if (
+    [
+      'organisationName',
+      'exerciseAim',
+      'exerciseNotes',
+      'response',
+      'teamReplies',
+      'units',
+      'name',
+      'text',
+    ].includes(key)
+  )
+    return -1;
+  return /^(target|id|version|hash)$|(?:Id|Ids|Hash)$/.test(key) ? 1 : 0;
+}
+
+// Render untrusted text as text. Keep every field visible, including identifiers,
+// and offer the original prompt separately without reformatting it.
+function Information({ value }: { value: unknown }) {
+  if (value === null || typeof value !== 'object')
+    return <span>{value === null ? 'null' : value === '' ? '""' : String(value)}</span>;
+  if (Array.isArray(value))
+    return value.length ? (
+      <ol>
+        {value.map((item, i) => (
+          <li key={i}>
+            <Information value={item} />
+          </li>
+        ))}
+      </ol>
+    ) : (
+      <span>[]</span>
+    );
+  return (
+    <dl>
+      {Object.entries(value)
+        .sort(([a], [b]) => priority(a) - priority(b))
+        .map(([key, field]) => (
+          <div key={key}>
+            <dt>{label(key)}</dt>
+            <dd>
+              <Information value={field} />
+            </dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+type ReviewRequest = { path: string; body: unknown; send: (hash: string) => void };
+function ReviewDialog({
+  command,
+  close,
+  expired,
+}: {
+  command: ReviewRequest;
+  close: () => void;
+  expired: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [review, setReview] = useState<AiReview | null>(null);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState('Information');
+  const info = useMemo(() => review && JSON.parse(review.data), [review]);
+  const local = review?.destination === 'local';
+  const expiredRef = useRef(expired);
+  expiredRef.current = expired;
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    let current = true;
+    void request(AiReviewSchema, command.path + '/preview', command.body)
+      .then((next) => {
+        if (current) setReview(next);
+      })
+      .catch((cause) => {
+        if (!current) return;
+        if (cause instanceof ApiError && cause.status === 401) expiredRef.current();
+        else
+          setError(
+            cause instanceof ApiError
+              ? cause.message
+              : 'The request could not be displayed. Nothing was sent.',
+          );
+      });
+    return () => {
+      current = false;
+      element.close();
+    };
+  }, [command]);
+
+  return createPortal(
+    <dialog className="ai-review" ref={dialog} aria-labelledby="ai-review-heading" onCancel={close}>
+      <header>
+        <h2 id="ai-review-heading">Review AI request</h2>
+        {review && (
+          <>
+            <p>
+              {local ? <HardDrive size={17} /> : <Cloud size={17} />}
+              <strong>{local ? 'Local Qwen' : 'ChatGPT subscription via Codex'}</strong>
+              <span className="muted">{review.model}</span>
+            </p>
+            <p>{scopes[review.operation]}</p>
+            <div className="page-tabs" role="tablist" aria-label="Request details">
+              {[
+                'Information',
+                'Exact prompt',
+                ...(review.outputSchema ? ['Reply format'] : []),
+              ].map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item}
+                  className={tab === item ? 'active' : ''}
+                  onClick={() => setTab(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </header>
+      <div className="ai-review-content" key={tab} role="tabpanel" aria-label={tab} tabIndex={0}>
+        {error ? (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        ) : !review ? (
+          <p role="status">
+            <LoaderCircle className="spinner" size={16} /> Preparing a local preview...
+          </p>
+        ) : tab === 'Information' ? (
+          <Information value={info} />
+        ) : tab === 'Exact prompt' ? (
+          <>
+            <strong>Application instruction</strong>
+            <pre>{review.instruction}</pre>
+            <strong>Prompt</strong>
+            <pre>{review.prompt}</pre>
+          </>
+        ) : (
+          <pre>{review.outputSchema}</pre>
+        )}
+      </div>
+      <footer>
+        <button className="secondary" type="button" onClick={close}>
+          Cancel
+        </button>
+        {review && (
+          <button
+            className="primary"
+            type="button"
+            onClick={() => {
+              close();
+              command.send(review.hash);
+            }}
+          >
+            <Send size={16} />
+            {local ? 'Send to local Qwen' : 'Send to ChatGPT'}
+          </button>
+        )}
+      </footer>
+    </dialog>,
+    document.body,
+  );
+}
+
+export function useAiReview(onSessionExpired: () => void) {
+  const [command, setCommand] = useState<ReviewRequest | null>(null);
+  return {
+    open: (path: string, body: unknown, send: ReviewRequest['send']) =>
+      setCommand({ path, body, send }),
+    dialog: command && (
+      <ReviewDialog command={command} close={() => setCommand(null)} expired={onSessionExpired} />
+    ),
+  };
+}

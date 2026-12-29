@@ -213,6 +213,15 @@ export const assessmentActions = {
   ],
 } satisfies typeof plainActions;
 
+export const paymentPracticeActions = {
+  ...assessmentActions,
+  'verify-contact-route': [
+    'Who would you contact to check the payment request, and how? How would you verify their identity? What if they do not reply?',
+    'Choose an independent contact route for checking the payment request, an identity check and a fallback.',
+    'Uses a trusted route to verify the request, not just the details in the new message. A proposed call is not a reply.',
+  ],
+} satisfies typeof plainActions;
+
 // For new, internally supported scenarios. A plan detail is assessable only
 // when it was available to the team. The narrower follow-up triggers still
 // decide which situation fits, not whether every part of an action was covered.
@@ -272,6 +281,17 @@ export const internalReviewActions = {
     internalAssessmentActions['obtain-restoration-authority'][0],
     internalAssessmentActions['obtain-restoration-authority'][1],
     'Separates approval to restore data and checks before reconnection from approval for normal use. Accept a hold pending checks and a decision. A proposed restart is not a completed one.',
+  ],
+} satisfies typeof plainActions;
+
+// A customer message may appear beside a request for a restriction decision.
+// Keep other contacts (including the customer) out of this particular criterion.
+export const restrictionActions = {
+  ...internalReviewActions,
+  'verify-contact-route': [
+    'Who would you contact for a decision on restricting connections, and how? How would you check their identity? What if they do not reply?',
+    'Explain how to reach the decision maker about restricting connections, verify their identity and handle no reply.',
+    'Gives a contact method, an identity check and a fallback if the decision maker does not reply. A planned call is not a reply. Escalation does not grant approval.',
   ],
 } satisfies typeof plainActions;
 

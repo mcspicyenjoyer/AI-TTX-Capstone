@@ -150,12 +150,13 @@ export function validateProposal(proposal: Proposal, sources: IntakeSource[]): v
   const acceptedIds = new Set(
     proposal.entities.filter((entity) => entity.review === 'accepted').map((entity) => entity.id),
   );
-  if (
-    proposal.entities.some(
-      (entity) => entity.review === 'accepted' && entity.kind === 'unclassified',
-    )
-  )
-    throw new Error('Choose what kind of item this is before accepting it.');
+  const untyped = proposal.entities.findIndex(
+    (entity) => entity.review === 'accepted' && entity.kind === 'unclassified',
+  );
+  if (untyped !== -1)
+    throw new Error(
+      `People and resources: item ${untyped + 1} needs a type. Choose Role for a person or job, System for an application, or another matching type. Otherwise leave the decision Pending.`,
+    );
   for (const claim of proposal.claims.filter((item) => item.review === 'accepted')) {
     if (
       !acceptedIds.has(claim.subjectId) ||

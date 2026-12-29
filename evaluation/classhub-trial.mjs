@@ -38,7 +38,7 @@ import {
   interpretationProviderSchema,
 } from '../src/server/interpretation-content.js';
 import { AarService } from '../src/server/aar-service.js';
-import { aarPrompt, validateAar } from '../src/server/aar-content.js';
+import { aarPrompt, fullRecordDraft } from '../src/server/aar-content.js';
 import { AarOutputSchema } from '../src/contracts/aar.js';
 import { decisions as originalDecisions } from './classhub-seven.mjs';
 import {
@@ -1073,7 +1073,7 @@ async function report() {
   const receipt = svc.complete({ id: job.id, ...result });
   if (!receipt.saved && result.output) {
     try {
-      validateAar(result.output, job.snapshot);
+      fullRecordDraft(result.output, job.snapshot, job.promptVersion);
     } catch (err) {
       console.error(err.message);
     }
@@ -1120,7 +1120,9 @@ function verifyLocal() {
   const draft = records.find((v) => v.record.status === 'ready')?.record;
   assert(draft && draft.review === null);
   assert.equal(draft.snapshotHash, fixed.hash);
-  validateAar(draft.proposal, fixed);
+  const selected = { ...draft.proposal };
+  delete selected.decisionContext;
+  assert.deepEqual(fullRecordDraft(selected, fixed, draft.promptVersion), draft.proposal);
   assert(draft.proposal.improvementActions.every((a) => a.status === 'proposed' && !a.owner));
   console.log(
     'Two source hashes; frozen package; eight releases, five rounds, three choices; cited unreviewed draft verified. Images:',

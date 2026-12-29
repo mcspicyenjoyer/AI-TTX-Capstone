@@ -12,15 +12,17 @@ import {
   type BranchCheck,
 } from '../contracts/interpretation.js';
 import { ApiError, request } from './api.js';
+import { useAiReview } from './ai-review.js';
 import { UnassessedActions } from './exercise-blocks.js';
 import { date, optionLabel } from './exercise-format.js';
 import { useUnsavedGuard } from './unsaved-guard.js';
 
-type Pending = { path: string; body: Record<string, unknown> };
+type Pending = { path: string; body: Record<string, unknown>; reviewHash?: string };
 export function useInterpretations(enabled: boolean, root: string, onSessionExpired: () => void) {
   const [view, setView] = useState<Static<typeof InterpretationListSchema> | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const ai = useAiReview(onSessionExpired);
   const [pending, setPending] = useState<Pending | null>(null);
   const generation = useRef(0),
     polling = useRef(false),
@@ -51,7 +53,7 @@ export function useInterpretations(enabled: boolean, root: string, onSessionExpi
     setPending(command);
     setError('');
     try {
-      await request(InterpretationViewSchema, command.path, command.body);
+      await request(InterpretationViewSchema, command.path, command.body, command.reviewHash);
       if (current !== generation.current) return;
       setPending(null);
       await reload();
@@ -70,10 +72,13 @@ export function useInterpretations(enabled: boolean, root: string, onSessionExpi
   }
   function submit(suffix: string, body: Record<string, unknown>) {
     if (busy || pending) return;
-    void perform({
+    const command = {
       path: root + '/interpretations' + suffix,
       body: { ...body, commandId: crypto.randomUUID() },
-    });
+    };
+    if (!suffix && body.mode === 'ai') {
+      ai.open(command.path, command.body, (reviewHash) => void perform({ ...command, reviewHash }));
+    } else void perform(command);
   }
   refresh.current = () => {
     if (!busy && !pending && !polling.current && !document.hidden) void reload();
@@ -87,7 +92,7 @@ export function useInterpretations(enabled: boolean, root: string, onSessionExpi
       window.clearInterval(timer);
     };
   }, []);
-  return { view, error, busy, pending, submit, reload, perform };
+  return { view, error, busy, pending, submit, reload, perform, dialog: ai.dialog };
 }
 type Model = ReturnType<typeof useInterpretations>;
 const reviewWords: Record<string, string> = {
@@ -195,6 +200,9 @@ const branchQuestions = {
   checker: 'who will check the records or tools',
   checks: 'whether restart depends on recovery checks',
   approval: 'who can approve a restart',
+  audience: 'who needs an update or should wait',
+  coordinator: 'who owns the proposed update',
+  bank: 'who will contact the bank if money may have moved',
 };
 
 // Keep the selector legible on a phone. The full frozen wording is available below it.
@@ -205,6 +213,8 @@ const branchLabels = new Map([
   [followUpTriggers['working-set-open'], 'Minimum service incomplete'],
   [followUpTriggers['restart-on-evidence'], 'Checks and approval required'],
   [followUpTriggers['restart-pressed'], 'Restart conditions incomplete'],
+  [followUpTriggers['notices-prepared'], 'Update and bank roles clear'],
+  [followUpTriggers['notices-undecided'], 'Update or bank decision open'],
 ]);
 
 function BranchEvidence({ view, unchanged }: { view: InterpretationView; unchanged: boolean }) {
@@ -220,6 +230,11 @@ function BranchEvidence({ view, unchanged }: { view: InterpretationView; unchang
   const unclear = questions('unclear');
   const omitted = questions('omitted');
   const contrary = questions('contrary');
+  // Meeting a follow-up trigger can coexist with a separate, rejected safeguard.
+  const openChecks =
+    current && proposal.recommendedFollowUpId && branchChecks.every((c) => c.status === 'supported')
+      ? proposal.actions.filter((a) => a.label === 'missing' || a.label === 'unclear')
+      : [];
   const reason = contrary
     ? 'The response contradicts the requirement about ' + contrary + '.'
     : omitted
@@ -233,6 +248,17 @@ function BranchEvidence({ view, unchanged }: { view: InterpretationView; unchang
             ? 'No AI recommendation. Clarify ' + unclear + '.'
             : 'No AI recommendation. The assessment does not establish one clear decision.'}
         </p>
+      )}
+      {openChecks.length > 0 && (
+        <div className="interpretation-open-checks" role="status">
+          <strong>This follow-up is not approval to proceed.</strong>
+          {openChecks.map(({ actionKey, label }) => (
+            <p key={actionKey}>
+              <strong>{reviewWords[label]}:</strong>{' '}
+              {view.record.input.expectedActions.find((a) => a.key === actionKey)?.text}
+            </p>
+          ))}
+        </div>
       )}
       <details>
         <summary>
@@ -552,6 +578,7 @@ export function InterpretationStatus({ model }: { model: Model }) {
   if (!model.view?.supported && !model.error) return null;
   return (
     <div className="interpretation-status">
+      {model.dialog}
       <button
         className="icon-button"
         title="Refresh assessments"

@@ -34,6 +34,7 @@ import {
   type ProfileView,
 } from '../contracts/profile.js';
 import { ApiError, request, signOut } from './api.js';
+import { merlionProfileId } from '../contracts/generation.js';
 import './style.css';
 import { ExerciseWorkspace } from './exercise-workspace.js';
 import { IntakeWorkspace } from './intake-workspace.js';
@@ -94,13 +95,14 @@ function App() {
     setError('Your session expired. Sign in again to check saved state.');
   }, [guard]);
 
-  function navigate(next: typeof tab) {
+  function navigate(next: typeof tab, profileId?: string) {
     if (next === tab || !guard.canLeave()) return;
     guard.clear();
     setError('');
     setTab(next);
-    if (next === 'profile' && tab === 'intake' && actor) {
-      void changeProfile(actor, view?.profile.profileId);
+    // A newly confirmed profile must also appear after a detour through preparation or play.
+    if (next === 'profile' && tab !== 'activity' && actor) {
+      void changeProfile(actor, profileId ?? view?.profile.profileId);
     }
   }
 
@@ -420,6 +422,7 @@ function App() {
             ) : tab === 'packages' ? (
               <PackageWorkspace
                 key={actor.id}
+                onReviewExample={() => navigate('profile', merlionProfileId)}
                 onSessionExpired={expireSession}
                 onGuardChange={reportPreparation}
               />
@@ -459,6 +462,17 @@ function App() {
                     </select>
                   )}
                 </div>
+                {profile.profileId === merlionProfileId && tab === 'profile' && (
+                  <div className="example-summary">
+                    <div>
+                      <strong>Example: ClassHub is unavailable at pick-up</strong>
+                      <p>One tuition centre, 26 staff and about 520 students.</p>
+                    </div>
+                    <button type="button" className="secondary" onClick={() => navigate('intake')}>
+                      <FileUp size={16} /> Start with your own sources
+                    </button>
+                  </div>
+                )}
                 <div className="page-heading">
                   <div>
                     <div className="title-line">
@@ -739,6 +753,12 @@ function App() {
                             <time dateTime={view.confirmation.confirmedAt}>
                               {date(view.confirmation.confirmedAt)}
                             </time>
+                            {profile.profileId === merlionProfileId &&
+                              profiles[0]?.profileId === merlionProfileId && (
+                                <button className="primary" onClick={() => navigate('packages')}>
+                                  Prepare the ClassHub example <ArrowRight size={16} />
+                                </button>
+                              )}
                           </div>
                         ) : (
                           <>

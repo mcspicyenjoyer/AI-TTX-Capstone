@@ -4,10 +4,12 @@ import type { ExerciseNote } from './profile.js';
 type Key = keyof GuidedAnswers;
 type Item = { name: string; kind: 'service' | 'system' | 'role'; id?: string };
 type Field = { key: Key; question: string; choices: string[] };
-type Line = {
+export type GuidedLine = {
   text: string;
   items: Item[];
   predicate?: 'depends-on' | 'supported-by';
+  description?: string;
+  question?: number;
 };
 const clean = (name: string) => name.trim().replace(/\s+/g, ' ');
 const normal = (name: string) => clean(name).toLowerCase();
@@ -159,8 +161,14 @@ export function aimQuestions(draft: Intake): { topic: Topic; question: string }[
 // new relationship. A known role or a system label alone never establishes one.
 export function sharedFilesGuide(draft: Intake, answers: GuidedAnswers) {
   const fields: Field[] = [];
-  const lines: Line[] = [];
-  const result = (problem = '') => ({ fields, lines, problem });
+  const lines: GuidedLine[] = [];
+  const result = (problem = '', service?: Item, system?: Item) => ({
+    fields,
+    lines,
+    problem,
+    service,
+    system,
+  });
   if ([...draft.entities, ...draft.claims].some((item) => item.review === 'pending'))
     return result('Review the pending items and statements first.');
   const known = draft.entities.filter((item) => item.review === 'accepted');
@@ -178,7 +186,7 @@ export function sharedFilesGuide(draft: Intake, answers: GuidedAnswers) {
       issue = 'More than one reviewed item has that name. Check the items first.';
     return matches.length ? { kind, name: matches[0]!.name, id: matches[0]!.id } : { kind, name };
   }
-  function links(subject: Item, predicate: Line['predicate'], kind: Item['kind']): Item[] {
+  function links(subject: Item, predicate: GuidedLine['predicate'], kind: Item['kind']): Item[] {
     const related = claims.filter((c) => c.subjectId === subject.id && c.predicate === predicate);
     if (related.some((c) => c.status === 'conflict' || c.status === 'unknown'))
       issue = 'Review the unresolved relationship in Statements before adding a different account.';
@@ -247,5 +255,5 @@ export function sharedFilesGuide(draft: Intake, answers: GuidedAnswers) {
       items: [role],
     });
   }
-  return result(issue);
+  return result(issue, service, system);
 }

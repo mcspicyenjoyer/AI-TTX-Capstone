@@ -449,6 +449,7 @@ test('both approved families can reach package review, but approval does not ove
       assert.equal(queued.draft.familyId, familyId);
       const job = service.claim()!;
       assert.equal(job.familyId, familyId);
+      assert.equal(job.branchWordingVersion, 'supplier-practice-1');
       service.complete({
         id: job.id,
         failed: false,
@@ -459,6 +460,15 @@ test('both approved families can reach package review, but approval does not ove
       const view = service.get(actor, queued.draft.id);
       assert.equal(view.draft.status, 'review');
       assert.equal(view.preview!.injects.length, 11);
+      if (familyId === 'payment-request-fraud') {
+        assert.ok(profile.sources.some((s) => s.kind === 'bcp'));
+        assert.equal(view.draft.preparation, undefined);
+        assert.match(
+          JSON.stringify(view.preview!.injects[0]!.roleBodies),
+          /Who would you contact to check the payment request/,
+        );
+        assert.doesNotMatch(view.preview!.briefing.common, /No written plan/);
+      }
       assert.ok(view.draft.reviews.every((state) => state === 'pending'));
     }
   }
@@ -629,10 +639,55 @@ test('new families compile with their own wording and only in the current wordin
   );
 });
 
-test('each family has its own versioned generation recipe; the current ransomware prompt is pinned', () => {
+test('supplier practice separates contact from authority without changing previously issued material', () => {
+  const profile = structuredClone(familiesProfile);
+  profile.sources = profile.sources.filter((source) => source.kind === 'setup');
+  const ref = profile.environment!.claims.find((c) => c.id === 'reference')!;
+  ref.value = 'The fictional exercise starts at 2027-01-14T09:00:00+08:00.';
+  const plan = paymentPlan();
+  const v = draft(plan);
+  v.branchWordingVersion = 'supplier-practice-1';
+  plan.positions[1]!.facilitatorNotes = ['authority-not-availability'];
+  const current = compileGeneratedPackage(v, profile);
+  assert.match(
+    current.briefing.common,
+    /Count time from the first report: 2027-01-14 09:00:00 \+08:00\./,
+  );
+  assert.match(
+    current.injects[1]!.facilitatorNotes,
+    /A contact route does not establish permission/,
+  );
+  assert.ok(current.roles.some((r) => r.name === 'Payment operations'));
+  const contact = current.injects[0]!.expectedActions![1]!;
+  assert.match(contact, /independent contact route for checking the payment request/);
+  assert(expectedActionMatches('verify-contact-route', contact));
+  assert(!expectedActionMatches('check-other-payments', contact));
+  assert(!expectedActionMatches('verify-contact-route', contact + ' changed'));
+  const prompt = generationPrompt(profile, familiesTarget, 'payment-request-fraud');
+  assert.match(prompt, /Who would you contact to check the payment request/);
+  assert.doesNotMatch(prompt, /The contact list says who may approve/);
+  const earlier = compileGeneratedPackage(
+    { ...v, branchWordingVersion: 'decision-evidence-2' },
+    profile,
+  );
+  assert.match(earlier.injects[1]!.facilitatorNotes, /The contact list says who may approve/);
+  assert.ok(earlier.roles.some((r) => r.name === 'Engineering/project operations'));
+  assert.doesNotMatch(
+    generationPrompt(profile, familiesTarget, 'payment-request-fraud', 'decision-evidence-2'),
+    /Who would you contact to check the payment request/,
+  );
+  assert.doesNotMatch(
+    generationPrompt(profile, familiesTarget, 'supplier-access-data-theft'),
+    /Who would you contact to check the payment request/,
+  );
+});
+
+test('each family has its own versioned generation recipe; the previous ransomware prompt stays pinned', () => {
   assert.equal(
     createHash('sha256')
-      .update(generationPrompt(generationProfile, generationTarget))
+      .update(
+        generationPrompt(generationProfile, generationTarget, undefined, 'decision-evidence-2'),
+      )
       .digest('hex'),
     'fa6f42d1b8c13be9a5a53971cae588219df531a49be83260e954534c319c610f',
   );
@@ -642,6 +697,31 @@ test('each family has its own versioned generation recipe; the current ransomwar
     'supplier-access-data-theft': 'supplier-data-3',
   });
   const payment = generationPrompt(familiesProfile, familiesTarget, 'payment-request-fraud');
+  const irp = structuredClone(familiesProfile);
+  Object.assign(
+    irp.sources.find((s) => s.kind === 'bcp')!,
+    { kind: 'irp', title: 'Test IRP' },
+  );
+  const paymentWithIrp = generationPrompt(irp, familiesTarget, 'payment-request-fraud');
+  assert.match(paymentWithIrp, /Who would you contact to check the payment request/);
+  assert.doesNotMatch(paymentWithIrp, /No written plan|The contact list says who may approve/);
+  for (const family of [
+    'supplier-access-data-theft',
+    'suspected-ransomware-file-unavailability',
+  ] as const) {
+    const withIrp = generationPrompt(irp, familiesTarget, family);
+    assert.match(withIrp, /A contact route does not establish permission/);
+    assert.doesNotMatch(
+      withIrp,
+      /No written plan|The contact list says who may approve|Who would you contact to check the payment request/,
+    );
+    assert.match(
+      generationPrompt(irp, familiesTarget, family, 'decision-evidence-2'),
+      /The contact list says who may approve/,
+    );
+  }
+  assert.match(payment, /Who would you contact to check the payment request/);
+  assert.doesNotMatch(payment, /No written plan|The contact list says who may approve/);
   assert.match(
     payment,
     /Ask each expected action key in at least one role's questions on that same update/,

@@ -54,6 +54,8 @@ test('real server restart returns to sign-in without reload and requires manual 
     await boot();
     await page.goto('/');
     await signIn(page);
+    await page.getByLabel('Organisation to review').selectOption('example-sme-01');
+    await expect(page.getByRole('heading', { name: 'Example SME 01' })).toBeVisible();
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Confirm profile', exact: true }).click();
     await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();

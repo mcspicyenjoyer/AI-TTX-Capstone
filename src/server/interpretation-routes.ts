@@ -1,5 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance } from 'fastify';
+import { AiReviewSchema } from '../contracts/ai-review.js';
+import { requireAiReview } from './ai-review.js';
 import { ErrorSchema, IdSchema } from '../contracts/profile.js';
 import {
   InterpretationListSchema,
@@ -29,6 +31,22 @@ export function registerInterpretationRoutes(
       service.list(sessions.actor(request.cookies.ttx_session), request.params.runId),
   );
   app.post<{ Params: { runId: string }; Body: RequestInterpretation }>(
+    base + '/preview',
+    {
+      schema: {
+        params,
+        body: RequestInterpretationSchema,
+        response: { 200: AiReviewSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.preview(
+        sessions.actor(request.cookies.ttx_session),
+        request.params.runId,
+        request.body,
+      ),
+  );
+  app.post<{ Params: { runId: string }; Body: RequestInterpretation }>(
     base,
     {
       schema: {
@@ -42,6 +60,8 @@ export function registerInterpretationRoutes(
         sessions.actor(request.cookies.ttx_session),
         request.params.runId,
         request.body,
+        undefined,
+        requireAiReview(request),
       ),
   );
   app.post<{ Params: { runId: string; id: string }; Body: ReviewInterpretation }>(

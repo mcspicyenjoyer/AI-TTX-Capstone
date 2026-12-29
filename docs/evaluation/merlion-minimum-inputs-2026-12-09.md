@@ -30,6 +30,10 @@ Six combinations were compared against seven fixed questions. A mark means the s
 | Diagram + IRP + restore history only | 6/7: adds Q7 | Distinguish an annual testing instruction from actual practice. Do not invent a first-class time. |
 | Diagram + IRP + both answers | 7/7 | Both qualifications are available without a standalone BCP, a full workbook upload or a new inventory. This is coverage of these seven questions in one case, not a universal minimum. |
 
+**27 December follow-up, separate from the six original comparisons.** Withholding the drawing but retaining the IRP and the two guided answers also gave **7/7** in the [offline source check](../../evaluation/merlion-inputs.mjs). The answers supplied the class time and restore-test history, not a model inference from the IRP. The seven case questions below are not the [17 interview prompts](irp-guiding-questions.md).
+
+The diagram still contributes other evidence. Its `lan-intro` cell explicitly places staff, classroom and guest devices on the same network. The IRP and those two answers do not include that statement. This separate check is outside the seven questions. It supports asking for the diagram or a verified description when deciding how far a restriction might reach. It does not verify the network or establish that two generated exercises would be equivalent.
+
 | ID | Question and reference answer | Primary evidence |
 | --- | --- | --- |
 | Q1 | What supports attendance and collection? ClassHub on the Tampines office server. | Drawing cell `core`; IRP p. 3, section 1.3. |

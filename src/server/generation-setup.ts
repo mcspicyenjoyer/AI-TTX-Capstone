@@ -16,7 +16,7 @@ export function readPackageTarget(directory: string): PackageTarget | null {
     : null;
 }
 
-export function initialisePackagePlayers(store: Store, directory: string): void {
+export function initialisePackagePlayers(store: Store, directory: string, example = false): void {
   const path = join(directory, 'package-player-access.json');
   const names = packagePlayers.map((player) => player.actorId);
   if (!existsSync(path)) {
@@ -40,7 +40,14 @@ export function initialisePackagePlayers(store: Store, directory: string): void 
   store.transaction(() => {
     for (const player of packagePlayers)
       store.addActor(
-        { id: player.actorId, displayName: roleNames[player.roleId], role: 'participant' },
+        {
+          id: player.actorId,
+          displayName:
+            example && player.roleId === 'engineering-projects'
+              ? 'Service operations'
+              : roleNames[player.roleId],
+          role: 'participant',
+        },
         player.actorId,
         contentHash(codes[player.actorId]!),
       );

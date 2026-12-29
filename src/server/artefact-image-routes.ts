@@ -1,5 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance } from 'fastify';
+import { AiReviewSchema } from '../contracts/ai-review.js';
+import { requireAiReview } from './ai-review.js';
 import { ErrorSchema, IdSchema } from '../contracts/profile.js';
 import { PackageDraftViewSchema } from '../contracts/generation.js';
 import {
@@ -21,6 +23,12 @@ export function registerArtefactImageRoutes(
   );
   const params = Type.Object({ id: IdSchema }, { additionalProperties: false });
   app.post<{ Params: { id: string }; Body: GenerateImage }>(
+    '/api/packages/:id/images/preview',
+    { schema: { params, body: GenerateImageSchema, response: { 200: AiReviewSchema, ...errors } } },
+    async (request) =>
+      service.preview(sessions.actor(request.cookies.ttx_session), request.params.id, request.body),
+  );
+  app.post<{ Params: { id: string }; Body: GenerateImage }>(
     '/api/packages/:id/images',
     {
       schema: {
@@ -34,6 +42,7 @@ export function registerArtefactImageRoutes(
         sessions.actor(request.cookies.ttx_session),
         request.params.id,
         request.body,
+        requireAiReview(request),
       ),
   );
   app.post<{ Params: { id: string }; Body: AttachImage }>(

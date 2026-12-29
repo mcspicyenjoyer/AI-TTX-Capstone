@@ -14,6 +14,7 @@ import { InterpretationService } from '../src/server/interpretation-service.js';
 import {
   aarPrompt,
   aarPromptVersion,
+  fullRecordDraft,
   legacyAarPromptVersion,
   plainAarPromptVersion,
   validateAar,
@@ -21,23 +22,46 @@ import {
 } from '../src/server/aar-content.js';
 import { ClarificationService } from '../src/server/clarification-service.js';
 import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
-import { generationTarget, generationProfile, withFollowUps } from './generation-fixture.js';
-import { fakeAar, questionableAar, responseSuggestions } from './aar-fixture.js';
+import {
+  generationTarget,
+  generationProfile,
+  withFollowUps,
+  paymentPlan,
+  dataTheftPlan,
+  familiesProfile,
+  familiesTarget,
+} from './generation-fixture.js';
+import {
+  fakeAar,
+  originalResponseSuggestions,
+  questionableAar,
+  responseSuggestions,
+} from './aar-fixture.js';
 import {
   finalResponses,
+  firstResponsesVersion,
+  challengeResponsesVersion,
+  conciseResponsesVersion,
+  sequenceResponsesVersion,
   localResponsesVersion,
   responsesVersion,
+  scopedResponsesVersion,
   supportingNotes,
 } from '../src/contracts/aar-responses.js';
 import { expandResponseDraft, responseDraftTask } from '../src/server/aar-responses.js';
 import { contentHash } from '../src/server/integrity.js';
 import {
   aarReviewChecks,
+  closingReplies,
   omittedContext,
+  openPointLinks,
+  pairedFindingLabel,
+  relatedReplySource,
+  replyCoverage,
   responseLimits,
   supersededEvidence,
 } from '../src/contracts/aar-review-checks.js';
-import { findingDefault } from '../src/ui/aar-draft.js';
+import { findingDefault, startFollowUp } from '../src/ui/aar-draft.js';
 import type { RecordReportView } from '../src/contracts/record-report.js';
 import type { AarOutput, AarView } from '../src/contracts/aar.js';
 import type { Clarification } from '../src/contracts/clarification.js';
@@ -118,6 +142,83 @@ function request(
     mode,
   });
 }
+
+test('hosted follow-up checks use subsequent decisions without changing previous or local jobs', () => {
+  const first = responseDraftTask(snapshot, firstResponsesVersion);
+  const local = responseDraftTask(snapshot, localResponsesVersion);
+  const current = responseDraftTask(snapshot, responsesVersion);
+  const sequence = responseDraftTask(snapshot, sequenceResponsesVersion);
+  const challenges = responseDraftTask(snapshot, challengeResponsesVersion);
+  const concise = responseDraftTask(snapshot, conciseResponsesVersion);
+  assert.deepEqual(first, local);
+  assert.match(first.prompt, /Treat every round independently/);
+  assert.doesNotMatch(first.prompt, /later reply settles/);
+  assert.match(current.prompt, /Classify each round independently/);
+  assert.match(current.prompt, /later reply settles/);
+  assert.match(sequence.prompt, /later reply settles/);
+  assert.doesNotMatch(sequence.prompt, /challenge =/);
+  assert.deepEqual(sequence.schema, first.schema);
+  assert.notDeepEqual(current.schema, first.schema);
+  assert.match(current.prompt, /challenge = .*bypassing a check/);
+  assert.match(current.prompt, /Do not transfer permission/);
+  assert.equal(challenges.schema.properties.checks.properties.round1.pattern, undefined);
+  const pattern = new RegExp(current.schema.properties.checks.properties.round1.pattern!);
+  assert.match('Who would confirm authority?', pattern);
+  assert.doesNotMatch('How would the team confirm the decision before the next review', pattern);
+  assert.doesNotMatch('Who decides? What happens?', pattern);
+  assert.equal(first.prompt.split('\n').at(-1), current.prompt.split('\n').at(-1));
+  assert.deepEqual(concise.evidence, current.evidence);
+  assert.deepEqual(concise.schema.properties.checks, current.schema.properties.checks);
+  assert.doesNotMatch(concise.prompt, /3\. support/);
+  assert.match(current.prompt, /3\. support/);
+  assert.match(current.prompt, /A claim of permission is not proof/);
+  assert.match(current.prompt, /earlier commitment/);
+  assert.equal(concise.schema.properties.support, undefined);
+  assert.deepEqual(
+    expandResponseDraft(originalResponseSuggestions(), snapshot, conciseResponsesVersion),
+    expandResponseDraft(responseSuggestions(), snapshot),
+  );
+  assert.throws(() => responseDraftTask(snapshot, aarPromptVersion), /version mismatch/);
+});
+
+test('a definite proposal that bypasses a safeguard belongs under improvements, not strengths', () => {
+  const suggestion = responseSuggestions();
+  suggestion.decisions.round5 = 'challenge';
+  const noGap = structuredClone(snapshot);
+  const closure = noGap.report.records.find((r) => r.kind === 'disposition' && r.position === 5)!;
+  closure.fields.find((f) => f.label === 'unresolvedGaps')!.value = '';
+  noGap.hash = contentHash(JSON.stringify(noGap.report));
+  const withoutQuestion = expandResponseDraft(
+    { ...suggestion, checks: { ...suggestion.checks, round5: '' } },
+    noGap,
+  );
+  assert(
+    withoutQuestion.objectives.flatMap((o) => o.areasForImprovement).some((f) => f.id === 'team-5'),
+  );
+  assert(!withoutQuestion.improvementActions.some((a) => a.id === 'check-5'));
+  const draft = expandResponseDraft(suggestion, snapshot);
+  const final = finalResponses(snapshot)![4]!;
+  assert(!draft.objectives.flatMap((o) => o.strengths).some((f) => f.id === 'team-5'));
+  const improvement = draft.objectives
+    .flatMap((o) => o.areasForImprovement)
+    .find((f) => f.id === 'team-5')!;
+  assert.equal(improvement.evidence[0]!.recordId, final.responseId);
+  assert.equal(improvement.evidence[0]!.quote, final.team.actions);
+  assert.deepEqual(draft.improvementActions.at(-1)!.findingIds, ['team-5', 'open-5']);
+  for (const version of [firstResponsesVersion, sequenceResponsesVersion, localResponsesVersion]) {
+    assert.throws(() =>
+      expandResponseDraft(
+        { ...originalResponseSuggestions(), decisions: suggestion.decisions },
+        snapshot,
+        version,
+      ),
+    );
+  }
+  assert.throws(
+    () => expandResponseDraft(suggestion, snapshot, aarPromptVersion),
+    /version mismatch/,
+  );
+});
 
 test('a final-response draft binds all five closing decisions, observations and open points without granting approval', () => {
   const { actor, player, runId } = context;
@@ -207,6 +308,7 @@ test('final-response input never crosses a release or silently omits an unanswer
   copy.hash = contentHash(JSON.stringify(copy.report));
   assert.equal(finalResponses(copy), null);
   assert.throws(() => expandResponseDraft(responseSuggestions(), copy));
+  assert.throws(() => fullRecordDraft(fakeAar(copy), copy, aarPromptVersion), /reply chain/);
   const missed = prepareInterpretationRun(store, true, undefined, [3]);
   const unanswered = new RecordReportService(store).capture(actor, missed.runId, randomUUID());
   assert.equal(finalResponses(unanswered), null);
@@ -215,6 +317,24 @@ test('final-response input never crosses a release or silently omits an unanswer
     snapshotId: unanswered.report.id,
     commandId: randomUUID(),
   };
+  const text = service.worksheet(actor, missed.runId, cmd);
+  assert.match(text, /Final team replies: 4/);
+  assert.match(text, /Not assessed: unanswered/);
+  const empty: AarOutput = {
+    scope: 'discussion-only',
+    objectives: unanswered.report.objectives.map(({ id }) => ({
+      objectiveId: id,
+      strengths: [],
+      areasForImprovement: [],
+    })),
+    improvementActions: [],
+  };
+  const full = fullRecordDraft(empty, unanswered, aarPromptVersion);
+  assert.equal(full.decisionContext?.length, 4);
+  assert.deepEqual(
+    full.decisionContext,
+    unanswered.report.records.filter((r) => r.kind === 'response').map((r) => r.id),
+  );
   assert.throws(
     () => service.request(actor, missed.runId, { ...cmd, mode: 'responses' }),
     /grouped safely/,
@@ -236,6 +356,7 @@ test('long and empty fields retain attribution without inventing an open issue o
   assert.equal(long.length, 3000);
   set('response', 1, 'actions', long);
   set('response', 1, 'informationRequests', '');
+  set('response', 2, 'informationRequests', '   ');
   set('disposition', 1, 'observations', long);
   set('disposition', 1, 'unresolvedGaps', '');
   set(
@@ -265,6 +386,20 @@ test('long and empty fields retain attribution without inventing an open issue o
   const task = responseDraftTask(copy);
   assert.equal(task.prompt.split(long).length, 3);
   assert.equal(task.schema.properties.checks.properties.round1.const, '');
+  const support = task.schema.properties.support!.properties;
+  assert.deepEqual(support.round1.enum, ['none']);
+  assert.deepEqual(support.round3.enum, ['none']);
+  assert(!support.round2.enum.includes('round2.informationRequests'));
+  for (const bad of [
+    { round1: 'round1.actions' },
+    { round3: 'round3.actions' },
+    { round2: 'round2.informationRequests' },
+  ]) {
+    assert.throws(
+      () => expandResponseDraft({ ...proposed, support: { ...proposed.support, ...bad } }, copy),
+      /Invalid team context/,
+    );
+  }
   for (const value of ['None.', 'N/A', 'No open issues']) {
     set('disposition', 1, 'unresolvedGaps', value);
     copy.hash = contentHash(JSON.stringify(copy.report));
@@ -275,14 +410,190 @@ test('long and empty fields retain attribution without inventing an open issue o
   copy.hash = contentHash(JSON.stringify(copy.report));
   assert.equal(responseLimits(output, copy).size, 1);
   assert.throws(() => expandResponseDraft(proposed, copy), /Missing follow-up/);
+  proposed.checks.round1 = 'How would the team check this'.padEnd(300, 'x');
+  assert.throws(() => expandResponseDraft(proposed, copy), /Missing follow-up/);
   set('response', 1, 'actions', long + 'x');
   copy.hash = contentHash(JSON.stringify(copy.report));
   assert.equal(finalResponses(copy), null);
 });
 
-test('provider cannot select evidence, inject extra fields or omit a required check', () => {
+test('v5 only offers the same objective; those citations still expand exactly as before', () => {
+  const rows = finalResponses(snapshot)!;
+  const out = responseSuggestions();
+  out.support.round4 = 'round5.rationale';
+  out.support.round5 = 'round4.informationRequests';
+  out.support.round3 = 'round3.actions';
+  const task = responseDraftTask(snapshot, scopedResponsesVersion);
+  const choices = task.schema.properties.support!.properties.round4.enum;
+  assert(choices.includes('round5.rationale'));
+  assert(!choices.includes('round3.actions'));
+  const before = structuredClone(snapshot);
+  const draft = expandResponseDraft(out, snapshot);
+  assert.deepEqual(draft, expandResponseDraft(out, snapshot, scopedResponsesVersion));
+  const gaps = draft.objectives.flatMap((o) => o.areasForImprovement);
+  for (const [n, related, field, expected] of [
+    [4, 5, 'rationale', 'Later team reply: Update 5'],
+    [5, 4, 'informationRequests', 'Earlier team reply: Update 4'],
+    [3, 3, 'actions', 'Team reply from the same update'],
+  ] as const) {
+    const gap = gaps.find((f) => f.id === 'open-' + n)!;
+    const row = rows[related - 1]!;
+    assert.deepEqual(gap.evidence.at(-1), {
+      recordId: row.responseId,
+      field,
+      quote: row.team[field],
+    });
+    assert(pairedFindingLabel(snapshot, gap)?.includes(expected));
+    assert.equal(
+      pairedFindingLabel(snapshot, { ...gap, evidence: gap.evidence.slice(0, 2) }),
+      undefined,
+    );
+    assert(gap.evidence.slice(0, 2).every((e) => e.recordId === rows[n - 1]!.dispositionId));
+  }
+  assert.deepEqual(snapshot, before);
+  assert.deepEqual(validateReviewedAar(draft, snapshot, new Set()), draft);
+  assert.throws(() => expandResponseDraft(out, snapshot, conciseResponsesVersion));
+  for (const bad of [
+    'round1.observations',
+    'round0.actions',
+    rows[0]!.responseId,
+    'round1.__proto__',
+  ]) {
+    assert.throws(() =>
+      expandResponseDraft({ ...out, support: { ...out.support, round1: bad } }, snapshot),
+    );
+  }
+  out.support.round1 = 'round4.actions';
+  assert.throws(
+    () => expandResponseDraft(out, snapshot, scopedResponsesVersion),
+    /Invalid team context/,
+  );
+});
+
+test('a related request from another objective points to a cited field without transferring the grade', () => {
+  const input = responseSuggestions();
+  const base = expandResponseDraft(input, snapshot);
+  input.support.round1 = 'round3.informationRequests';
+  const task = responseDraftTask(snapshot);
+  assert(task.schema.properties.support!.properties.round1.enum.includes(input.support.round1));
+  assert.match(task.prompt, /Search all five informationRequests/);
+  assert.doesNotMatch(task.prompt, /15-25 words/);
+  assert.deepEqual(task.evidence, responseDraftTask(snapshot, scopedResponsesVersion).evidence);
+  const draft = expandResponseDraft(input, snapshot);
+  const row = finalResponses(snapshot)![2]!;
+  const action = draft.improvementActions[0]!;
+  assert.deepEqual(action.relatedReply, { recordId: row.responseId, field: 'informationRequests' });
+  assert.deepEqual(draft.objectives, base.objectives);
+  assert.deepEqual(action.findingIds, base.improvementActions[0]!.findingIds);
+  assert.equal(relatedReplySource(snapshot, draft, action)?.quote, row.team.informationRequests);
+  assert.equal(relatedReplySource(snapshot, draft, action)?.update, 'Update 3');
+  assert.deepEqual(validateReviewedAar(draft, snapshot, new Set()), draft);
+  assert.throws(() => validateAar(draft, snapshot));
+  for (const id of [row.dispositionId, finalResponses(snapshot)![0]!.responseId, 'unknown']) {
+    const changed = structuredClone(draft);
+    changed.improvementActions[0]!.relatedReply!.recordId = id;
+    assert.throws(() => validateReviewedAar(changed, snapshot, new Set()), /related reply/);
+  }
+  const unlinked = structuredClone(draft);
+  unlinked.improvementActions[0]!.findingIds = ['open-3'];
+  assert.throws(() => validateReviewedAar(unlinked, snapshot, new Set()), /related reply/);
+  const decision = draft.objectives
+    .flatMap((o) => [...o.strengths, ...o.areasForImprovement])
+    .find((f) => f.id === 'team-3')!;
+  decision.evidence = decision.evidence.filter((e) => e.field !== 'informationRequests');
+  assert.equal(relatedReplySource(snapshot, draft, action), undefined);
+  assert.throws(() => validateReviewedAar(draft, snapshot, new Set()), /related reply/);
+  delete action.relatedReply;
+  assert.deepEqual(validateReviewedAar(draft, snapshot, new Set()), draft);
+});
+
+test('missing dated notes have an editable, unassigned route back without another draft or invented evidence', () => {
+  const draft = expandResponseDraft(responseSuggestions(), snapshot);
+  const before = structuredClone(draft);
+  const first = openPointLinks(snapshot, draft);
+  assert.equal(first.length, 5);
+  assert(first.every((p) => p.linked));
+  assert.equal(startFollowUp(draft, first[0]!), undefined);
+  const indexLine = aarPrompt(snapshot)
+    .split('\n')
+    .find((s) => s.startsWith('CLOSING TEAM REPLY INDEX'))!;
+  const index = JSON.parse(indexLine.slice(indexLine.indexOf('[')));
+  assert.deepEqual(
+    index.map((r: { openPoint: unknown }) => r.openPoint),
+    first.map((p) => ({ recordId: p.recordId, field: 'unresolvedGaps' })),
+  );
+  assert(
+    !aarPrompt(snapshot, 'record-only-aar-12')
+      .split('\n')
+      .find((s) => s.startsWith('CLOSING TEAM REPLY INDEX'))!
+      .includes('openPoint'),
+  );
+  draft.improvementActions.shift();
+  const point = openPointLinks(snapshot, draft)[0]!;
+  assert(!point.linked);
+  assert.equal(point.findingId, 'open-1');
+  const reuse = startFollowUp(draft, point)!;
+  assert.deepEqual(reuse.objectives, before.objectives);
+  assert.deepEqual(reuse.improvementActions.at(-1)!.findingIds, ['open-1']);
+  const o = draft.objectives[0]!;
+  o.areasForImprovement = o.areasForImprovement.filter((f) => f.id !== 'open-1');
+  const missing = openPointLinks(snapshot, draft)[0]!;
+  assert.equal(missing.findingId, undefined);
+  const next = startFollowUp(draft, missing)!;
+  const added = next.improvementActions.at(-1)!;
+  assert.equal(added.proposal, '');
+  assert.equal(added.status, 'proposed');
+  assert.equal(added.owner, '');
+  const pending = openPointLinks(snapshot, next)[0]!;
+  assert(!pending.linked);
+  assert.equal(pending.pending, added.id);
+  assert.equal(startFollowUp(next, pending), undefined);
+  added.proposal = 'Check whether the original request has been answered.';
+  assert(openPointLinks(snapshot, next).every((p) => p.linked));
+  assert.deepEqual(validateReviewedAar(next, snapshot, new Set()), next);
+  assert.equal(draft.improvementActions.length, 4);
+  assert.equal(
+    startFollowUp({ ...draft, improvementActions: Array(12).fill(added) }, missing),
+    undefined,
+  );
+  o.areasForImprovement = Array(4).fill(o.areasForImprovement[0]);
+  assert.equal(startFollowUp(draft, missing), undefined);
+});
+
+test('five context links preserve long team fields without adding replies or ratings', () => {
+  const copy = structuredClone(snapshot);
+  const rows = finalResponses(copy)!;
+  const out = responseSuggestions();
+  const text = '\u8bf7'.repeat(2999);
+  for (const row of rows) {
+    const key = ('round' + row.position) as keyof typeof out.support;
+    out.support[key] = key + '.informationRequests';
+    for (const record of copy.report.records) {
+      if (record.id !== row.responseId && record.id !== row.dispositionId) continue;
+      for (const field of record.fields) {
+        if (Object.hasOwn(row.team, field.label) || Object.hasOwn(row.facilitator, field.label))
+          field.value = text + row.position;
+      }
+    }
+  }
+  copy.hash = contentHash(JSON.stringify(copy.report));
+  const draft = expandResponseDraft(out, copy);
+  const findings = draft.objectives.flatMap((o) => [...o.strengths, ...o.areasForImprovement]);
+  assert.equal(findings.length, 10);
+  assert.equal(draft.improvementActions.length, 5);
+  assert.equal(replyCoverage(copy, draft).cited, 5);
+  assert.equal(findings.flatMap((f) => f.evidence).length, 30);
+  for (const row of rows) {
+    const note = findings.find((f) => f.id === 'open-' + row.position)!;
+    assert.equal(note.evidence.at(-1)!.quote, text + row.position);
+  }
+  assert.deepEqual(validateReviewedAar(draft, copy, new Set()), draft);
+});
+
+test('provider cannot replace original evidence, inject extra fields or omit a required check', () => {
   const valid = responseSuggestions();
   for (const output of [
+    originalResponseSuggestions(),
     { ...valid, owner: 'admin' },
     { ...valid, checks: { ...valid.checks, round1: '' } },
     { ...valid, decisions: { ...valid.decisions, round2: 'accepted' } },
@@ -316,7 +627,7 @@ test('a queued AAR cannot be redirected between the subscription and local worke
     failed: false,
     inputTokens: 20,
     outputTokens: 10,
-    output: responseSuggestions(),
+    output: originalResponseSuggestions(),
   };
   assert.equal(service.complete(result).saved, false);
   assert.equal(local.complete(result).saved, true);
@@ -349,6 +660,129 @@ function review(
     output: output as never,
   });
 }
+
+test('an empty draft can be rejected or corrected, not submitted as an evidence-based review', () => {
+  const empty = fakeAar(snapshot);
+  empty.improvementActions = [];
+  for (const objective of empty.objectives) {
+    objective.strengths = [];
+    objective.areasForImprovement = [];
+  }
+  const queued = request();
+  assert(finish(empty).saved);
+  const draft = service.get(context.actor, context.runId, queued.record.id);
+  assert.equal(draft.record.proposal?.decisionContext?.length, 5);
+  assert.throws(() => review(draft), /at least one cited finding/);
+  assert.throws(() => review(draft, 'edit', empty), /at least one cited finding/);
+  assert.throws(() => review(draft, 'override', fakeAar(snapshot)), /Edited or overridden/);
+  assert.throws(() => review(request('manual'), 'override', empty), /at least one cited finding/);
+  assert.equal(review(draft, 'reject').record.review?.output, null);
+});
+
+test('the full report keeps omitted closing statements separate from model findings and from ratings', () => {
+  const raw = fakeAar(snapshot);
+  const expected = [...replyCoverage(snapshot, raw).uncited.keys()];
+  assert.equal(expected.length, 2);
+  const first = raw.objectives[0]!.strengths[0]!.evidence[0]!;
+  const queued = request();
+  assert(finish(raw).saved);
+  const draft = service.get(context.actor, context.runId, queued.record.id);
+  assert.deepEqual(draft.record.proposal, { ...raw, decisionContext: expected });
+  assert.equal(replyCoverage(snapshot, draft.record.proposal).cited, 3);
+  assert.equal(replyCoverage(snapshot, raw).latest?.update, 'Update 4');
+  assert.equal(replyCoverage(snapshot, draft.record.proposal).latest?.update, 'Update 5');
+  assert.equal(
+    replyCoverage(snapshot, { ...raw, decisionContext: expected.slice(0, 1) }).latest?.update,
+    'Update 4',
+  );
+  assert.equal(draft.record.review, null);
+  const sheet = service.worksheet(context.actor, context.runId, {
+    snapshotId: snapshot.report.id,
+    snapshotHash: snapshot.hash,
+    draft: { id: draft.record.id, hash: draft.hash },
+  });
+  assert.match(sheet, /Separate decision context, not ratings: 2/);
+  assert.equal(sheet.match(/included as separate decision context/g)?.length, 2);
+  assert.deepEqual(fullRecordDraft(raw, snapshot, 'record-only-aar-9'), raw);
+  assert.throws(() => fullRecordDraft(raw, snapshot, 'made-up'), /version mismatch/);
+  assert.throws(() => fullRecordDraft(draft.record.proposal, snapshot, aarPromptVersion));
+  assert.throws(
+    () => review(request('manual'), 'override', draft.record.proposal),
+    /original closing replies/,
+  );
+  for (const invalid of [
+    [first.recordId],
+    [snapshot.report.id],
+    [...expected].reverse(),
+    ['not-in-snapshot'],
+  ])
+    assert.throws(
+      () => review(draft, 'edit', { ...raw, decisionContext: invalid }),
+      /original closing replies/,
+    );
+  const edited = review(draft, 'edit', { ...raw, decisionContext: expected.slice(1) });
+  assert.deepEqual(edited.record.review?.output?.decisionContext, expected.slice(1));
+  assert.deepEqual(edited.record.proposal, draft.record.proposal);
+  assert.equal(review(edited, 'reject').record.review?.output, null);
+});
+
+test('a lost final response or ambiguous decision field fails closed, not as an unanswered update', () => {
+  const raw = fakeAar(snapshot);
+  const id = [...replyCoverage(snapshot, raw).uncited.keys()][0]!;
+  for (const reference of ['[unanswered]', '[no response required]', 'other-answer']) {
+    const copy = structuredClone(snapshot);
+    const disposition = copy.report.records.find(
+      (r) =>
+        r.kind === 'disposition' &&
+        r.fields.some((f) => f.label === 'responseId' && f.value === id),
+    )!;
+    disposition.fields.find((f) => f.label === 'responseId')!.value = reference;
+    assert.throws(() => fullRecordDraft(raw, copy, aarPromptVersion), /reply chain/);
+  }
+  const copy = structuredClone(snapshot);
+  const fields = copy.report.records.find((r) => r.id === id)!.fields;
+  fields.push({ ...fields.find((f) => f.label === 'actions')! });
+  assert.throws(() => fullRecordDraft(raw, copy, aarPromptVersion), /unique decision field/);
+});
+
+test('a fragment, a repeated citation or a reason alone does not supply the complete closing action', () => {
+  for (const fragment of ['partial', 'reason', 'repeat']) {
+    const raw = fakeAar(snapshot);
+    const ref = raw.objectives[0]!.strengths[0]!.evidence[0]!;
+    if (fragment === 'reason') {
+      ref.field = 'rationale';
+      ref.quote = snapshot.report.records
+        .find((r) => r.id === ref.recordId)!
+        .fields.find((f) => f.label === 'rationale')!.value;
+    } else {
+      ref.quote = ref.quote.slice(0, 4);
+      if (fragment === 'repeat') raw.objectives[0]!.strengths[0]!.evidence.push({ ...ref });
+    }
+    const draft = fullRecordDraft(raw, snapshot, aarPromptVersion);
+    assert.equal(draft.decisionContext?.length, 3);
+    assert(draft.decisionContext?.includes(ref.recordId));
+    assert.deepEqual(draft.objectives, raw.objectives);
+    assert.deepEqual(draft.improvementActions, raw.improvementActions);
+  }
+});
+
+test('neither response metadata nor a rejected assessment can support a finding', () => {
+  const draft = fakeAar(snapshot);
+  const finding = draft.objectives[0]!.strengths[0]!;
+  const source = snapshot.report.records.find((r) => r.id === finding.evidence[0]!.recordId)!;
+  const team = source.fields.find((f) => f.label === 'teamId')!;
+  finding.evidence = [{ recordId: source.id, field: team.label, quote: team.value }];
+  assert.throws(() => validateAar(draft, snapshot), /metadata/);
+  const analysis = snapshot.report.records.find(
+    (r) => r.kind === 'interpretation' && r.position === source.position,
+  )!;
+  const notes = analysis.fields.find((f) => f.label === 'notes')!;
+  finding.category = 'reviewed-analysis';
+  finding.evidence = [{ recordId: analysis.id, field: notes.label, quote: notes.value }];
+  assert.deepEqual(validateAar(draft, snapshot), draft);
+  analysis.fields.find((f) => f.label === 'decision')!.value = 'reject';
+  assert.throws(() => validateAar(draft, snapshot), /rejected interpretation/);
+});
 
 test('AAR holds misleading drafts for correction and verifies every review route against the snapshot', () => {
   const bad = questionableAar(snapshot);
@@ -405,7 +839,10 @@ test('AAR allows a disputed finding link only with the exact facilitator decisio
   assert.throws(() => apply([...confirmedLinks, ...confirmedLinks]), /links/);
   const saved = apply(confirmedLinks);
   assert.deepEqual(saved.record.review?.confirmedLinks, confirmedLinks);
-  assert.deepEqual(saved.record.review?.output, draft);
+  assert.deepEqual(saved.record.review?.output, {
+    ...draft,
+    decisionContext: [...replyCoverage(snapshot, draft).uncited.keys()],
+  });
   assert.deepEqual(apply(confirmedLinks), saved);
   assert.throws(() => apply([{ actionId: 'proposal-1', findingId: 'gap-2' }]), /different content/);
 });
@@ -477,11 +914,19 @@ test('an earlier decision can be compared to the final one, not cited in its pla
     'b',
   );
   const sample = new RecordReportService(store).capture(run.actor, run.runId, randomUUID());
+  assert.equal(finalResponses(sample), null);
+  const worksheet = service.worksheet(run.actor, run.runId, {
+    snapshotId: sample.report.id,
+    snapshotHash: sample.hash,
+  });
+  assert.match(worksheet, /Final team replies: 6/);
+  assert.equal(worksheet.match(/^Information only\./gm)?.length, 2);
   const draft = fakeAar(sample);
   const finding = draft.objectives.at(-1)!.strengths[0]!;
   const records = sample.report.records;
   const [current, other] = records.filter((r) => r.kind === 'response' && r.position === 5);
   assert(current && other);
+  assert(worksheet.includes(current.id) && worksheet.includes(other.id));
   const final = {
     recordId: current.id,
     field: 'actions',
@@ -496,7 +941,26 @@ test('an earlier decision can be compared to the final one, not cited in its pla
   records.splice(records.indexOf(current), 0, prior);
   sample.report.timeline.splice(sample.report.timeline.indexOf(current.id), 0, prior.id);
   assert.equal(supersededEvidence(sample).get(prior.id), current);
+  const oi = sample.report.objectives.findIndex((o) => o.positions.includes(5));
+  // The first answer in this objective is the older copy of update 5 for this test.
+  const alone = {
+    ...sample.report,
+    objectives: [{ ...sample.report.objectives[oi]!, positions: [5] }],
+  };
+  assert.equal(findingDefault(alone, 0)?.evidence[0]?.recordId, current.id);
   finding.evidence = [{ recordId: prior.id, field: 'actions', quote }];
+  const coverage = replyCoverage(sample, draft);
+  assert.equal(coverage.total, 6);
+  assert.equal(coverage.uncited.get(current.id), 'Update 5');
+  assert.equal(coverage.uncited.get(other.id), 'Update 5B');
+  assert(!coverage.uncited.has(prior.id));
+  const kept = fullRecordDraft(draft, sample, aarPromptVersion).decisionContext!;
+  assert(kept.includes(current.id) && kept.includes(other.id) && !kept.includes(prior.id));
+  const index = aarPrompt(sample)
+    .split('CLOSING TEAM REPLY INDEX (references only): ')[1]!
+    .split('\n')[0]!;
+  assert(index.includes('Update 5B') && index.includes(current.id) && index.includes(other.id));
+  assert(!index.includes(prior.id));
   const approve = () => validateReviewedAar(draft, sample, new Set());
   assert.deepEqual(validateAar(draft, sample), draft);
   assert.throws(approve, /earlier version/);
@@ -508,6 +972,12 @@ test('an earlier decision can be compared to the final one, not cited in its pla
   assert.throws(approve, /earlier version/);
   finding.evidence[1] = final;
   assert.deepEqual(approve(), draft);
+  assert.equal(replyCoverage(sample, draft).cited, coverage.cited + 1);
+  assert.equal(replyCoverage(sample, draft).uncited.get(other.id), 'Update 5B');
+  assert.equal(
+    replyCoverage(sample, fullRecordDraft(draft, sample, aarPromptVersion)).latest?.update,
+    'Update 5B',
+  );
   // Adjacent follow-ups share an update number, not a closing decision.
   assert(!supersededEvidence(sample).has(other.id));
   finding.evidence[1] = { ...final, recordId: other.id };
@@ -524,7 +994,10 @@ test('AAR shows only the matching closure note as context, not an extra finding'
   const sample = structuredClone(snapshot);
   const disposition = sample.report.records.find((r) => r.id === id)!;
   sample.report.records.push({ ...disposition, id: 'not-closed' });
-  assert.deepEqual([...responseLimits(draft, sample)], [[response, { id, text }]]);
+  assert.deepEqual(
+    [...responseLimits(draft, sample)],
+    [[response, { id, text, update: 'Update 1' }]],
+  );
   disposition.fields.find((f) => f.label === 'responseId')!.value = 'uncited-response';
   assert.equal(responseLimits(draft, sample).size, 0);
   assert.equal(first.areasForImprovement.length, 0);
@@ -549,7 +1022,11 @@ test('AAR uses the exact fixed reviewed snapshot, excludes later reviews, and ne
   let current = service.get(context.actor, context.runId, initial.record.id);
   assert.equal(current.record.review, null);
   current = review(current);
-  assert.deepEqual(current.record.review!.output, fakeAar(snapshot));
+  const raw = fakeAar(snapshot);
+  assert.deepEqual(current.record.review!.output, {
+    ...raw,
+    decisionContext: [...replyCoverage(snapshot, raw).uncited.keys()],
+  });
   assert.deepEqual(sourceRows(), before);
   const old = store.interpretations.list(context.runId)[0]!;
   const interpreter = new InterpretationService(store),
@@ -885,6 +1362,173 @@ test('AAR command receipts prevent duplicate calls and reject a reused request w
   assert.equal(service.list(context.actor, context.runId).remainingCalls, 2);
   assert.equal(request('ai', key).record.id, first.record.id);
 });
+test('worksheet follows the selected report revision and snapshot, including rejection, without changing evidence', () => {
+  const { actor, runId } = context;
+  const before = sourceRows();
+  const ref = { snapshotId: snapshot.report.id, snapshotHash: snapshot.hash };
+  const sheet = (view: AarView) =>
+    service.worksheet(actor, runId, { ...ref, draft: { id: view.record.id, hash: view.hash } });
+  const bare = service.worksheet(actor, runId, ref);
+  assert.match(bare, /Response review references:/);
+  assert.match(bare, /Reviewed excerpt/);
+  assert.match(bare, /No participant feedback recorded/);
+  assert.doesNotMatch(bare, /No reviewed label|Not assessed:/);
+  assert.equal(bare, service.worksheet(actor, runId, ref));
+  assert.throws(
+    () => service.worksheet(actor, runId, { ...ref, snapshotHash: '0'.repeat(64) }),
+    /hash/,
+  );
+  assert.deepEqual(sourceRows(), before);
+  const manual = request('manual');
+  const edited = review(manual, 'override', fakeAar(snapshot));
+  assert.throws(() => sheet(manual), /changed/);
+  const text = sheet(edited);
+  assert(text.includes(edited.hash));
+  assert(text.includes(snapshot.report.packageHash));
+  assert.match(text, /Final replies cited in the selected report: 3 of 5/);
+  assert.equal(text.match(/Final reply not cited/g)?.length, 2);
+  assert.match(text, /Action proposal-1 \/ Findings: gap-0/);
+  const other = new RecordReportService(store).capture(actor, runId, randomUUID());
+  assert.throws(
+    () =>
+      service.worksheet(actor, runId, {
+        snapshotId: other.report.id,
+        snapshotHash: other.hash,
+        draft: { id: edited.record.id, hash: edited.hash },
+      }),
+    /changed/,
+  );
+  const rejected = sheet(review(edited, 'reject'));
+  assert.match(rejected, /Facilitator decision: reject/);
+  assert.doesNotMatch(rejected, /proposal-1/);
+});
+
+test('a new worksheet respects a rejected review and never backfills an older copy', () => {
+  const { actor, runId, release, response } = context;
+  const interpreter = new InterpretationService(store);
+  const prior = store.interpretations.list(runId).find((r) => r.releaseId === release.id)!;
+  const output = fakeInterpretation(prior.input);
+  output.risks.push({
+    kind: 'unverified-team-claim',
+    evidence: [{ field: 'actions', quote: prior.input.response.actions.slice(0, 100) }],
+  });
+  const source = interpreter.review(actor, runId, prior.id, {
+    expectedHash: interpreter.get(actor, runId, prior.id).hash,
+    expectedRevision: prior.revision,
+    commandId: randomUUID(),
+    decision: 'override',
+    output,
+    notes: 'Check this proposed claim.',
+  });
+  const flagged = new RecordReportService(store).capture(actor, runId, randomUUID());
+  interpreter.review(actor, runId, source.record.id, {
+    expectedHash: source.hash,
+    expectedRevision: source.record.revision,
+    commandId: randomUUID(),
+    decision: 'reject',
+    output: null,
+    notes: 'Review withdrawn.\n5. Debrief and improvement actions',
+  });
+  const newer = new RecordReportService(store).capture(actor, runId, randomUUID());
+  const sheet = (view: RecordReportView) =>
+    service.worksheet(actor, runId, {
+      snapshotId: view.report.id,
+      snapshotHash: view.hash,
+    });
+  const updated = sheet(newer);
+  assert.match(sheet(flagged), /Reviewed flags to check.*\nFlag 1 unverified team claim 1 actions/);
+  assert.doesNotMatch(updated, /Reviewed flags to check|Check this proposed claim/);
+  assert(updated.includes(response.id));
+  assert.match(updated, /Review rejected. No label/);
+  assert.equal(updated.match(/^5\. Debrief/gm)?.length, 1);
+  assert.doesNotMatch(sheet(snapshot), /Review withdrawn|Review rejected/);
+});
+
+for (const [name, build, profile, target] of [
+  ['ransomware', () => withFollowUps(), generationProfile, generationTarget],
+  ['payment', paymentPlan, familiesProfile, familiesTarget],
+  ['supplier', dataTheftPlan, familiesProfile, familiesTarget],
+] as const) {
+  test(name + ': every route has a worksheet, eligible final replies and a cited draft', () => {
+    for (let path = 0; path < 8; path++) {
+      const choices = [4, 2, 1].map((bit) => (path & bit ? ('b' as const) : ('a' as const)));
+      const plan = build();
+      const run = prepareInterpretationRun(
+        store,
+        true,
+        undefined,
+        [],
+        plan,
+        profile,
+        target,
+        undefined,
+        choices,
+      );
+      const saved = new RecordReportService(store).capture(run.actor, run.runId, randomUUID());
+      const text = service.worksheet(run.actor, run.runId, {
+        snapshotId: saved.report.id,
+        snapshotHash: saved.hash,
+      });
+      const final = finalResponses(saved)!;
+      assert.equal(final.length, 5);
+      assert.match(text, /Partial: quote a concrete part of this action/);
+      assert.match(text, /Follow-up advice suggests a discussion option, not a grade or approval/);
+      assert.equal(text.match(/^Objective:/gm)?.length, 3);
+      assert.equal(text.match(/^Released question set:/gm)?.length, 15);
+      assert.equal(text.match(/^ {2}\| Discussion:/gm)?.length, 15);
+      assert.equal(
+        text.match(/^Criterion \//gm)?.length,
+        plan.positions.flatMap((p) => p.expectedActions).length,
+      );
+      assert.equal(text.match(/^Information only\./gm)?.length, 3);
+      assert.equal(text.match(/Follow-up read and noted by the team\./g)?.length, 3);
+      assert.deepEqual(
+        [...text.matchAll(/^Update \d([AB]) /gm)].map((m) => m[1]?.toLowerCase()),
+        choices,
+      );
+      for (const row of final) {
+        assert(text.includes(row.responseId));
+        assert(text.includes(row.dispositionId));
+      }
+      const draft = expandResponseDraft(responseSuggestions(), saved);
+      const index = aarPrompt(saved)
+        .split('CLOSING TEAM REPLY INDEX (references only): ')[1]!
+        .split('\n')[0]!;
+      const ids = final.map((row) => row.responseId);
+      assert.deepEqual(
+        JSON.parse(index).map((entry: { recordId: string }) => entry.recordId),
+        ids,
+      );
+      assert.deepEqual(
+        closingReplies(saved).map(({ response }) => response.id),
+        ids,
+      );
+      assert.deepEqual(fullRecordDraft(draft, saved, aarPromptVersion), draft);
+      for (const row of final) {
+        const omitted = structuredClone(draft);
+        for (const o of omitted.objectives) {
+          for (const section of [o.strengths, o.areasForImprovement]) {
+            for (const f of section)
+              f.evidence = f.evidence.filter((e) => e.recordId !== row.responseId);
+          }
+          o.strengths = o.strengths.filter((f) => f.evidence.length);
+          o.areasForImprovement = o.areasForImprovement.filter((f) => f.evidence.length);
+        }
+        const completed = fullRecordDraft(omitted, saved, aarPromptVersion);
+        assert.equal(replyCoverage(saved, completed).cited, 4);
+        assert.deepEqual(completed.decisionContext, [row.responseId]);
+        assert.deepEqual(completed.objectives, omitted.objectives);
+      }
+      const evidence = draft.objectives
+        .flatMap((o) => [...o.strengths, ...o.areasForImprovement])
+        .flatMap((f) => f.evidence);
+      assert.equal(evidence.length, 25);
+      assert.equal(draft.improvementActions.length, 5);
+      assert(draft.improvementActions.every((a) => a.owner === '' && a.status === 'proposed'));
+    }
+  });
+}
+
 test('AAR API is owner-facilitator only with application-owned schemas and no participant disclosure', async () => {
   const initial = request('manual'),
     base = '/api/tracks/technical/runs/' + context.runId;
@@ -902,8 +1546,55 @@ test('AAR API is owner-facilitator only with application-owned schemas and no pa
       ...headers,
       cookie: signed.cookies.map((c) => c.name + '=' + c.value).join('; '),
     };
+    const payload = {
+      commandId: randomUUID(),
+      snapshotId: snapshot.report.id,
+      snapshotHash: snapshot.hash,
+      mode: 'ai',
+    };
+    const preview = await app.inject({
+      method: 'POST',
+      url: base + '/aars/preview',
+      headers: auth,
+      payload,
+    });
+    assert.equal(preview.statusCode, username === 'facilitator' ? 200 : 403);
+    if (username === 'facilitator') {
+      assert.equal(preview.json().prompt, aarPrompt(snapshot));
+      assert.deepEqual(JSON.parse(preview.json().data), snapshot);
+      const smaller = await app.inject({
+        method: 'POST',
+        url: base + '/aars/preview',
+        headers: auth,
+        payload: { ...payload, mode: 'responses' },
+      });
+      assert.equal(smaller.statusCode, 200, smaller.body);
+      assert.equal(smaller.json().prompt, responseDraftTask(snapshot).prompt);
+      assert(!smaller.body.includes(context.response.id));
+      assert.notEqual(smaller.json().hash, preview.json().hash);
+      for (const approval of ['', smaller.json().hash]) {
+        const bad = await app.inject({
+          method: 'POST',
+          url: base + '/aars',
+          headers: { ...auth, 'x-ttx-ai-review': approval },
+          payload,
+        });
+        assert.equal(bad.statusCode, 409);
+        assert.equal(bad.json().error.code, 'AI_REVIEW_REQUIRED');
+      }
+      assert.equal(service.claim(), null);
+      assert.equal(service.list(context.actor, context.runId).remainingCalls, 3);
+    } else assert(!preview.body.includes(context.response.id));
     const result = await app.inject({ url: base + '/aars', headers: auth });
     assert.equal(result.statusCode, username === 'facilitator' ? 200 : 403);
+    const sheet = await app.inject({
+      method: 'POST',
+      url: base + '/aars/worksheet',
+      headers: auth,
+      payload: { snapshotId: snapshot.report.id, snapshotHash: snapshot.hash },
+    });
+    assert.equal(sheet.statusCode, username === 'facilitator' ? 200 : 403);
+    assert.equal(sheet.body.includes(context.response.id), username === 'facilitator');
     const write = await app.inject({
       method: 'POST',
       url: base + '/aars/' + initial.record.id + '/review',

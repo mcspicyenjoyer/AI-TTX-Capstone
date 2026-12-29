@@ -5,11 +5,12 @@ import type { Actor } from '../contracts/profile.js';
 import { AppError } from './errors.js';
 import { Store, contentHash } from './storage.js';
 import { syntheticProfile } from './fixture.js';
+import { merlionProfile } from './merlion-profile.js';
 
 type AccessCodes = { facilitator: string; participant: string };
 export const accessFilename = 'demo-access.json';
 
-export function initialiseDemo(store: Store, directory: string): void {
+export function initialiseDemo(store: Store, directory: string, includeExample = false): void {
   const path = join(directory, accessFilename);
   if (!existsSync(path)) {
     if (store.hasActors())
@@ -40,7 +41,7 @@ export function initialiseDemo(store: Store, directory: string): void {
     throw new Error('Invalid demo access file.');
   }
   const codes = value as AccessCodes;
-  store.seed(syntheticProfile, [
+  const accounts: { actor: Actor; username: string; codeHash: string }[] = [
     {
       actor: { id: 'demo-facilitator', displayName: 'Demo facilitator', role: 'facilitator' },
       username: 'facilitator',
@@ -51,7 +52,10 @@ export function initialiseDemo(store: Store, directory: string): void {
       username: 'participant',
       codeHash: contentHash(codes.participant),
     },
-  ]);
+  ];
+  // The technical control and operational handoff still need their original profile.
+  store.seed(syntheticProfile, accounts);
+  if (includeExample) store.seed(merlionProfile, accounts);
 }
 
 export class Sessions {

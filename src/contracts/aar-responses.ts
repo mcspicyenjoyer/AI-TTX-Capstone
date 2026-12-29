@@ -2,10 +2,37 @@ import { closedReleases, hasOpenPoint } from './aar-review-checks.js';
 import type { ReviewedAarOutput } from './aar.js';
 import type { RecordReportView, ReportRecord } from './record-report.js';
 
-export const responsesVersion = 'final-responses-aar-1';
+export const firstResponsesVersion = 'final-responses-aar-1';
+export const sequenceResponsesVersion = 'final-responses-aar-2';
+export const challengeResponsesVersion = 'final-responses-aar-3';
+export const conciseResponsesVersion = 'final-responses-aar-4';
+export const scopedResponsesVersion = 'final-responses-aar-5';
+export const responsesVersion = 'final-responses-aar-6';
 export const localResponsesVersion = 'local-final-responses-aar-1';
+export function isHostedResponseDraft(version: string) {
+  return (
+    distinguishesChallenges(version) ||
+    version === sequenceResponsesVersion ||
+    version === firstResponsesVersion
+  );
+}
 export function isResponseDraft(version: string) {
-  return version === responsesVersion || version === localResponsesVersion;
+  return isHostedResponseDraft(version) || version === localResponsesVersion;
+}
+
+export function distinguishesChallenges(version: string) {
+  return (
+    version === responsesVersion ||
+    version === scopedResponsesVersion ||
+    version === conciseResponsesVersion ||
+    version === challengeResponsesVersion
+  );
+}
+
+export function responseDraftMethod(version: string) {
+  return distinguishesChallenges(version)
+    ? 'The draft separates useful proposals from open decisions and proposals that conflict with a safeguard.'
+    : 'The draft groups proposed steps as strengths and open decisions as areas for improvement.';
 }
 
 function field(record: ReportRecord, label: string) {
@@ -21,10 +48,10 @@ export type FinalResponse = {
   facilitator: { observations: string; unresolvedGaps: string };
 };
 
-// Use the same closure chain as the review checks. Do not silently omit an
-// unanswered release, a required follow-up, or a finding over the section limit.
-export function finalResponses(snapshot: RecordReportView): FinalResponse[] | null {
-  const { records, objectives } = snapshot.report;
+// Full and compact drafts share the same closure checks. An unanswered
+// decision is legitimate, but a lost or cross-release response is not.
+export function completedReleases(snapshot: RecordReportView) {
+  const { records } = snapshot.report;
   const groups = [...closedReleases(snapshot)];
   const count = (kind: ReportRecord['kind']) => records.filter((r) => r.kind === kind).length;
   const completion = records.find((r) => r.kind === 'completion');
@@ -36,7 +63,6 @@ export function finalResponses(snapshot: RecordReportView): FinalResponse[] | nu
     field(completion, 'closureIds') !== groups.map((g) => g.closure.id).join(', ')
   )
     return null;
-  const rows: FinalResponse[] = [];
   for (const { release, group, response, disposition, closure } of groups) {
     const position = closure.position;
     if (
@@ -47,16 +73,33 @@ export function finalResponses(snapshot: RecordReportView): FinalResponse[] | nu
     )
       return null;
     const responseId = field(disposition, 'responseId');
-    if (field(release, 'followUpOf')) {
-      if (
-        !field(release, 'teamResponse')?.startsWith('Not required:') ||
-        responseId !== '[no response required]' ||
-        group.some((r) => r.kind === 'response')
-      )
-        return null;
+    const information = field(release, 'teamResponse')?.startsWith('Not required:');
+    if (information && !field(release, 'followUpOf')) return null;
+    if (response) {
+      if (information || response.id !== responseId) return null;
+    } else if (
+      group.some((r) => r.kind === 'response') ||
+      responseId !== (information ? '[no response required]' : '[unanswered]')
+    ) {
+      return null;
+    }
+  }
+  return groups;
+}
+
+// The compact recipe has exactly five main decisions. Do not silently omit
+// an unanswered release, a required follow-up, or a finding over the limit.
+export function finalResponses(snapshot: RecordReportView): FinalResponse[] | null {
+  const groups = completedReleases(snapshot);
+  if (!groups) return null;
+  const rows: FinalResponse[] = [];
+  for (const { release, response, disposition, closure } of groups) {
+    const position = closure.position;
+    if (field(release!, 'followUpOf')) {
+      if (!field(release!, 'teamResponse')?.startsWith('Not required:')) return null;
       continue;
     }
-    if (!response || responseId !== response.id || position !== rows.length + 1) return null;
+    if (!response || position !== rows.length + 1) return null;
     const actions = field(response, 'actions');
     const rationale = field(response, 'rationale');
     const informationRequests = field(response, 'informationRequests');
@@ -77,14 +120,14 @@ export function finalResponses(snapshot: RecordReportView): FinalResponse[] | nu
       return null;
     rows.push({
       position,
-      responseId,
+      responseId: response.id,
       dispositionId: disposition.id,
       team: { actions, rationale, informationRequests },
       facilitator: { observations, unresolvedGaps },
     });
   }
   if (rows.length !== 5) return null;
-  for (const { positions } of objectives) {
+  for (const { positions } of snapshot.report.objectives) {
     const gaps = rows.filter(
       (r) => positions.includes(r.position) && hasOpenPoint(r.facilitator.unresolvedGaps),
     );

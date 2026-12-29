@@ -2,8 +2,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { AiReviewSchema, reviewHeader } from '../src/contracts/ai-review.js';
 import type { IntakeView, UploadSource } from '../src/contracts/intake.js';
 import { prepareDataDirectory } from '../src/server/config.js';
+import { readStored } from '../src/server/validation.js';
 
 const [manifestPath, container, caseName, resumeId] = process.argv.slice(2);
 if (
@@ -14,7 +17,7 @@ if (
   !['baseline', 'changed'].includes(caseName ?? '')
 )
   throw new Error(
-    'Usage: test-subscription-intake MANIFEST CONTAINER baseline|changed. This explicitly consumes subscription allowance.',
+    'Usage: test-subscription-intake MANIFEST CONTAINER baseline|changed [INTAKE_ID]. Inspect the private preview before authorising a subscription request.',
   );
 const directory = prepareDataDirectory(dirname(manifestPath));
 const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
@@ -51,10 +54,15 @@ const cookie = login.headers
   .getSetCookie()
   .map((value) => value.split(';')[0])
   .join('; ');
-async function api(path: string, body?: unknown) {
+async function api(path: string, body?: unknown, reviewHash?: string) {
   const response = await fetch(`${origin}${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/json' },
+    headers: {
+      Origin: origin,
+      Cookie: cookie,
+      'Content-Type': 'application/json',
+      ...(reviewHash && { [reviewHeader]: reviewHash }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`Local API ${response.status}: ${await response.text()}`);
@@ -101,10 +109,30 @@ try {
     if (view.draft.sources.at(-1)?.contentHash !== createHash('sha256').update(bytes).digest('hex'))
       throw new Error('Uploaded bytes hash mismatch.');
   }
-  const start = Date.now();
   const input = command(view);
   await writeFile(join(directory, `${caseName}-before.json`), JSON.stringify(view, null, 2));
-  view = await api(`/api/intakes/${view.draft.id}/extract`, input);
+  const endpoint = `/api/intakes/${view.draft.id}/extract`;
+  const preview = readStored(AiReviewSchema, await api(endpoint + '/preview', input));
+  if (preview.operation !== 'extraction' || preview.destination !== 'subscription')
+    throw new Error('Unexpected extraction destination. Nothing sent.');
+  const file = `${caseName}-preview-${input.commandId}.json`;
+  await writeFile(join(directory, file), JSON.stringify(preview, null, 2), {
+    flag: 'wx',
+    mode: 0o600,
+  });
+  console.log('Review the complete request beside the manifest:', file);
+  if (!process.stdin.isTTY) throw new Error('Interactive review required. Nothing sent.');
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await terminal.question(
+      `Send the reviewed source passages to ChatGPT (${preview.model}) using your subscription? Type SEND to proceed: `,
+    );
+    if (answer !== 'SEND') throw new Error('Cancelled. Nothing sent.');
+  } finally {
+    terminal.close();
+  }
+  const start = Date.now();
+  view = await api(endpoint, input, preview.hash);
   console.log(
     JSON.stringify({
       caseName,

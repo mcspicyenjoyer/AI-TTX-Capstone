@@ -45,6 +45,15 @@ test('a proposal is not proof of action, approval or a recovery result', () => {
     'IT disconnected the backup drive.',
     'Staff reopened the service.',
     'Reconnection was approved.',
+    'How would we verify whether the authorised isolation of the terminal took place?',
+    'Did the approved reconnection of the office happen as planned or was it postponed?',
+    'Check whether the authorized disconnection occurred.',
+    'After the earlier half-hour review, agree when to meet again.',
+    'What did you decide after the previous meeting?',
+    'Check whether permission was given and separately what the IT officer changed.',
+    'Check whether permission was obtained and what the later proposed isolated integrity test found.',
+    'What did staff request and what the recovery check revealed?',
+    'How would we establish what the technician reconnected?',
     'Record that the NAS was disconnected.',
     'Check the incident log and record that the NAS was disconnected.',
     'Report that the Director approved reopening.',
@@ -71,6 +80,17 @@ test('a proposal is not proof of action, approval or a recovery result', () => {
 test('leave future steps, missing evidence and uncertain results alone', () => {
   for (const text of [
     'Record whether the Director approved reopening.',
+    'How would you confirm whether isolation was authorised and whether IT acted?',
+    'If permission is given, check whether the approved isolation of that device occurred.',
+    'Check whether the earlier review took place and set the next one.',
+    'At the requested review, ask what, if anything, the team changed.',
+    'What would the officer change if given permission?',
+    'If the operator acted, check what the operator changed.',
+    'Check whether the test ran and what the recovery test showed.',
+    'If the test was performed, ask what that test established.',
+    'Check what, if anything, the test revealed.',
+    'After the next review, record the decision.',
+    'Which checks are in the approved isolation procedure?',
     'Ask who approved reopening.',
     'Find out which staff member approved the return to normal use.',
     'Review the approved reopening criteria.',
@@ -118,6 +138,7 @@ test('only one clearly stronger finding merits a link question; never change the
   assert.equal(checks[0].actionId, 'next-step');
   assert.equal(checks[0].findingId, 'dispatch');
   assert.equal(checks[0].suggestedId, 'restore');
+  assert.equal(checks[0].sharedWords, 'restore test');
   assert.deepEqual(d, original);
   d.improvementActions[0]!.findingIds = ['restore'];
   assert.deepEqual(aarActionChecks(d), []);
@@ -125,6 +146,7 @@ test('only one clearly stronger finding merits a link question; never change the
   const other = draft('Name the owner of the printed manifest.', ['scope']);
   const [suggestion] = aarActionChecks(other);
   assert(suggestion?.kind === 'link' && suggestion.suggestedId === 'dispatch');
+  assert.equal(suggestion.sharedWords, 'printed manifest');
 });
 
 test('no guesses for competing matches, generic follow-up, partial overlap, or multiple links', () => {
@@ -140,4 +162,8 @@ test('no guesses for competing matches, generic follow-up, partial overlap, or m
   );
   assert.deepEqual(aarActionChecks(draft(text, ['scope', 'restore'])), []);
   assert.deepEqual(aarActionChecks(draft(text, ['missing'])), []);
+  const role = draft('Ask the service manager to check the latest list.', ['dispatch']);
+  role.objectives[0]!.areasForImprovement[0]!.evidence[0]!.quote =
+    'Consult the service manager before reconnection.';
+  assert.deepEqual(aarActionChecks(role), []);
 });

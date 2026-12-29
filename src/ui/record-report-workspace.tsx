@@ -24,7 +24,7 @@ import { DebriefWorkspace } from './debrief-workspace.js';
 import { GuardProvider, useGuardRegistry, useUnsavedGuard } from './unsaved-guard.js';
 import { Citation, RevealRecord } from './record-citation.js';
 
-import { recordTitles as titles, recordFieldLabel } from './record-language.js';
+import { recordTitles as titles, recordFieldLabel } from '../contracts/record-language.js';
 
 type Field = ReportRecord['fields'][number];
 const annotations = ['fictionalExerciseClock', 'analysisPhase'];

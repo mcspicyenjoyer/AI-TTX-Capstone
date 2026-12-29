@@ -522,6 +522,12 @@ export class RecordReportService {
         'boundary',
         {
           method: 'These are saved exercise records, not a new exercise or an AI review.',
+          ...(frozen.preparation?.exercisedPlanSourceId === null
+            ? {
+                practiceLimit:
+                  'Response practice only. No written plan was supplied for review. This does not mean there is no plan.',
+              }
+            : {}),
           clarificationLimit: this.store.clarifications.list(runId).length
             ? 'Only answers the facilitator recorded here are included. Answers given outside the app are not included.'
             : 'No clarification answers were recorded. Answers given outside the app are not included.',

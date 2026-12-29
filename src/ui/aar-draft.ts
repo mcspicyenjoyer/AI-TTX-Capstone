@@ -1,33 +1,81 @@
-import type { AarFinding } from '../contracts/aar.js';
-import type { RecordReport } from '../contracts/record-report.js';
+import type { AarFinding, ReviewedAarOutput } from '../contracts/aar.js';
+import {
+  categoryKinds,
+  closedReleases,
+  isReviewedAnalysis,
+  teamStatementFields,
+  type OpenPointLink,
+} from '../contracts/aar-review-checks.js';
+import type { RecordReport, ReportRecord } from '../contracts/record-report.js';
+
+// A facilitator can restore a dropped note without inventing an action or a grade.
+export function startFollowUp(output: ReviewedAarOutput, point: OpenPointLink) {
+  const current = output.objectives.find((o) => o.objectiveId === point.objectiveId);
+  if (
+    !current ||
+    point.linked ||
+    point.pending ||
+    output.improvementActions.length >= 12 ||
+    (!point.findingId && current.areasForImprovement.length >= 4)
+  )
+    return;
+  const next = structuredClone(output);
+  const findingId = point.findingId ?? 'finding-' + crypto.randomUUID();
+  if (!point.findingId) {
+    next.objectives
+      .find((o) => o.objectiveId === point.objectiveId)!
+      .areasForImprovement.push({
+        id: findingId,
+        category: point.gap.startsWith('EXERCISE-SURFACED: ')
+          ? 'exercise-gap'
+          : 'origin-not-established',
+        evidence: [{ recordId: point.recordId, field: 'unresolvedGaps', quote: point.gap }],
+      });
+  }
+  next.improvementActions.push({
+    id: 'action-' + crypto.randomUUID(),
+    findingIds: [findingId],
+    proposal: '',
+    status: 'proposed',
+    owner: '',
+  });
+  return next;
+}
+
+export function sourceFits(
+  record: ReportRecord,
+  category: AarFinding['category'],
+  positions: number[],
+) {
+  return (
+    (record.position === null || positions.includes(record.position)) &&
+    categoryKinds[category].includes(record.kind) &&
+    (record.kind !== 'interpretation' || isReviewedAnalysis(record))
+  );
+}
+
+export function citationFields(record: ReportRecord) {
+  return record.kind === 'response'
+    ? record.fields.filter((field) => teamStatementFields.includes(field.label))
+    : record.fields;
+}
 
 // A new finding starts from the team's own response. An objective whose positions were
 // closed unanswered starts from the facilitator's record instead, never from an invented
 // response. The reviewer still chooses the exact record, field and excerpt.
-const sources = [
-  { kind: 'response', field: 'actions', category: 'team-decision' },
-  { kind: 'disposition', field: 'observations', category: 'facilitator-observation' },
-  { kind: 'closure', field: 'rationale', category: 'facilitator-observation' },
-] as const;
-
 export function findingDefault(
   report: RecordReport,
   objectiveIndex: number,
 ): Omit<AarFinding, 'id'> | null {
   const positions = report.objectives[objectiveIndex]?.positions ?? [];
-  for (const source of sources) {
-    const record = report.records.find(
-      (r) =>
-        r.kind === source.kind &&
-        r.position !== null &&
-        positions.includes(r.position) &&
-        r.fields.some((f) => f.label === source.field),
-    );
-    if (record)
-      return {
-        category: source.category,
-        evidence: [{ recordId: record.id, field: source.field, quote: '' }],
-      };
-  }
-  return null;
+  const groups = [...closedReleases({ report })].filter(
+    ({ release }) => release?.position && positions.includes(release.position),
+  );
+  const response = groups.find((group) => group.response)?.response;
+  const source = response ?? groups[0]?.disposition;
+  if (!source) return null;
+  return {
+    category: response ? 'team-decision' : 'facilitator-observation',
+    evidence: [{ recordId: source.id, field: response ? 'actions' : 'observations', quote: '' }],
+  };
 }

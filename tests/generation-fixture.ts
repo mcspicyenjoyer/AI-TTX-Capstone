@@ -290,6 +290,26 @@ export function withFollowUps(plan: GeneratedPlan = generationPlan(), required =
   return next;
 }
 
+export function internalRubricFixture() {
+  const profile = structuredClone(generationProfile);
+  profile.profileId = 'test-internal-rubric';
+  profile.environment!.claims.find((item) => item.id === 'fs-support')!.objectId = 'imran';
+  profile.exerciseNotes = [{ topic: 'timing', status: 'private' }];
+  const target = {
+    ...generationTarget,
+    profileId: profile.profileId,
+    profileHash: contentHash(JSON.stringify(profile)),
+  };
+  const output = withFollowUps(generationPlan(target));
+  output.facilitatorSupplierIds = [];
+  output.roles.find((r) => r.roleId === 'internal-it')!.briefingEvidence = [
+    { claimId: 'fs-support', status: 'fact' },
+  ];
+  for (const item of [...output.positions, ...output.followUps!])
+    item.facilitatorNotes = item.facilitatorNotes.filter((n) => n !== 'suppliers-by-facilitator');
+  return { profile, target, output };
+}
+
 // ADR-054: a hand-authored context with a pathway for each library family. The payments
 // service needs the mail system, whose sign-in checks are recorded as unknown; a supplier has
 // confirmed access to the payroll system, which holds staff data.

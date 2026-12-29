@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { test, expect, login, fits } from './exercise-fixture.js';
+import { approveAi, test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { AarService } from '../../src/server/aar-service.js';
 import { ExerciseService } from '../../src/server/exercise-service.js';
@@ -8,7 +9,7 @@ import { OutcomeService } from '../../src/server/outcome-service.js';
 import { RecordReportService } from '../../src/server/record-report-service.js';
 import { prepareInterpretationRun } from '../interpretation-fixture.js';
 import { fakeAar, questionableAar, responseSuggestions } from '../aar-fixture.js';
-import { responsesVersion } from '../../src/contracts/aar-responses.js';
+import { finalResponses, responsesVersion } from '../../src/contracts/aar-responses.js';
 import { generationProfile } from '../generation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
@@ -29,17 +30,33 @@ test('the facilitator can review and move a final decision without retyping any 
     const workspace = page.getByRole('region', { name: 'After-action review workspace' });
     await expect(workspace.getByRole('radio', { name: 'Final responses' })).toBeChecked();
     await expect(workspace).toContainText('ChatGPT receives the objectives');
+    const worksheet = async () => {
+      const pending = page.waitForEvent('download');
+      await workspace.getByRole('button', { name: 'Private worksheet' }).click();
+      const file = await pending;
+      expect(file.suggestedFilename()).toBe('private-worksheet-' + snapshot.report.id + '.txt');
+      return readFile(await file.path(), 'utf8');
+    };
+    const initial = await worksheet();
+    expect(initial).toContain(snapshot.hash);
+    expect(initial).toContain('No facilitator report decision recorded.');
+    expect(service.list(actor, runId).records).toHaveLength(0);
     await fits(page);
     await workspace.screenshot({ path: info.outputPath('response-scope.png') });
     await workspace.getByRole('button', { name: 'Draft report with AI' }).click();
+    await approveAi(page, /Evidence \(untrusted\)/);
     await expect(workspace).toContainText('Status: Waiting to start');
     const job = service.claim()!;
     expect(job.promptVersion).toBe(responsesVersion);
     expect(job.snapshot.hash).toBe(snapshot.hash);
+    const suggestions = responseSuggestions();
+    suggestions.support.round1 = 'round3.informationRequests';
+    suggestions.decisions.round5 = 'challenge';
+    suggestions.support.round4 = 'round5.informationRequests';
     expect(
       service.complete({
         id: job.id,
-        output: responseSuggestions(),
+        output: suggestions,
         failed: false,
         inputTokens: 300,
         outputTokens: 120,
@@ -47,11 +64,48 @@ test('the facilitator can review and move a final decision without retyping any 
     ).toBe(true);
     await workspace.getByRole('button', { name: 'Refresh reports' }).click();
     await expect(workspace).toContainText('Supporting findings (10)');
+    const link = 'Open at Update 4. Later team reply: Update 5.';
+    await expect(workspace.locator('[data-finding-id="open-4"]')).toContainText(link);
+    const questions = workspace.locator('.aar-questions');
+    await questions.getByText('Team requests and open points by update').click();
+    const rows = finalResponses(snapshot)!;
+    const related = workspace.getByText(/Related: Update 3/);
+    await expect(related).toHaveAttribute('title', rows[2]!.responseId);
+    await expect(workspace.locator('.aar-related-quote')).toHaveText(
+      rows[2]!.team.informationRequests,
+    );
+    await expect(questions.locator('h4')).toHaveText(rows.map((r) => 'Update ' + r.position));
+    for (const [i, row] of rows.entries()) {
+      const at = questions.locator(':scope > div').nth(i);
+      await expect(at).toContainText(row.team.informationRequests);
+      await expect(at).toContainText(row.facilitator.unresolvedGaps);
+      await expect(at.getByText('Team request')).toHaveAttribute('title', row.responseId);
+      await expect(at.getByText('Open at the time')).toHaveAttribute('title', row.dispositionId);
+    }
+    await fits(page);
+    await questions.screenshot({ path: info.outputPath('questions-desktop.png') });
+    await expect(workspace).toContainText('proposals that conflict with a safeguard');
+    await expect(workspace).toContainText('Final team replies cited: 5 of 5');
     await expect(workspace.getByRole('region', { name: 'Executive summary' })).toContainText(
       'Test evidence absent.',
     );
     await expect(workspace.getByRole('button', { name: 'Print reviewed report' })).toHaveCount(0);
     await workspace.getByRole('button', { name: 'Edit draft' }).click();
+    const request = workspace
+      .locator('[data-finding-id="team-3"]')
+      .getByLabel('Exact excerpt')
+      .nth(2);
+    await request.fill('');
+    await expect(workspace).toContainText('the related team field is no longer cited');
+    await expect(workspace.getByTitle('Remove related reply')).toBeVisible();
+    await request.fill(rows[2]!.team.informationRequests);
+    await expect(related).toBeVisible();
+    const challenged = workspace.locator(
+      '[aria-label="Areas for improvement"] [data-finding-id="team-5"]',
+    );
+    await expect(challenged).toBeVisible();
+    // This question is linked to both the proposed bypass and the open point.
+    await expect(challenged.getByTitle('Move to strengths')).toHaveCount(0);
     const team = workspace.locator('[data-finding-id="team-2"]');
     const quotes = await team
       .getByLabel('Exact excerpt')
@@ -80,6 +134,29 @@ test('the facilitator can review and move a final decision without retyping any 
     await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
     await expect(workspace.getByRole('button', { name: 'Print reviewed report' })).toBeVisible();
     await fits(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await questions.locator('summary').click();
+    await expect(questions.locator('h4')).toHaveCount(5);
+    await fits(page);
+    const reviewed = await worksheet();
+    expect(reviewed).toContain('Facilitator decision: edit');
+    expect(reviewed).toContain('Strength / team-2');
+    expect(reviewed).toContain(link);
+    expect(reviewed).toContain('Related: Update 3');
+    expect(reviewed).toContain('Improvement / team-5');
+    expect(reviewed).not.toContain('Strength / team-5');
+    expect(reviewed).toContain('A conditional hold is a proposal in this example.');
+    expect(reviewed).toContain('Final replies cited in the selected report: 5 of 5');
+    await workspace.screenshot({ path: info.outputPath('worksheet-mobile.png') });
+    await page.evaluate(() => {
+      window.print = () => {};
+    });
+    await workspace.getByRole('button', { name: 'Print reviewed report' }).click();
+    const printed = page.locator('body > .aar-print');
+    await expect(printed).toContainText(link);
+    await expect(printed).toContainText('Related: Update 3');
+    await expect(printed).not.toContainText('Team requests and open points by update');
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   } finally {
     store.close();
   }
@@ -157,6 +234,7 @@ test('facilitator resolves only material evidence questions and prints the revie
     await issues.screenshot({ path: info.outputPath('aar-checks-desktop.png') });
     await page.setViewportSize({ width: 390, height: 844 });
     await fits(page);
+    await expect(issues).toContainText('Shared words with the suggested finding:');
     await issues.screenshot({ path: info.outputPath('aar-checks-mobile.png') });
     await issues.getByRole('button', { name: 'Use full sentence' }).click();
     await issues.getByRole('button', { name: 'Use final wording' }).click();
@@ -179,6 +257,18 @@ test('facilitator resolves only material evidence questions and prints the revie
       .fill('Clarify the facilitator observation now.');
     await issues.getByRole('button', { name: 'Use suggested finding' }).click();
     await expect(issues).toHaveCount(0);
+    const questions = workspace.locator('.aar-questions');
+    await expect(questions.locator('summary')).toContainText('Without a linked proposal');
+    await questions.locator('summary').click();
+    await questions.getByRole('button', { name: 'Add follow-up for Update 3' }).click();
+    const added = workspace.getByLabel('Improvement proposal 3');
+    await expect(added).toBeFocused();
+    await expect(submit).toBeDisabled();
+    const restored = 'Check whether a reply was received before setting the next review.';
+    await added.fill(restored);
+    await expect(questions.getByRole('button', { name: /for Update 3/ })).toHaveCount(0);
+    await fits(page);
+    await questions.screenshot({ path: info.outputPath('unlinked-notes-mobile.png') });
     await submit.click();
     await expect(print).toBeVisible();
     const saved = service.get(actor, runId, job.id).record;
@@ -190,6 +280,8 @@ test('facilitator resolves only material evidence questions and prints the revie
     );
     expect(saved.review?.output?.improvementActions[0]!.findingIds).toEqual(['gap-1']);
     expect(saved.review?.confirmedLinks).toBeUndefined();
+    expect(saved.review?.output?.improvementActions[2]?.proposal).toBe(restored);
+    expect(saved.proposal?.improvementActions).toHaveLength(2);
     expect(saved.proposal?.improvementActions[0]!.findingIds).toEqual(['gap-0']);
     await notes.fill('Unsaved note');
     await expect(print).toHaveCount(0);
@@ -204,8 +296,24 @@ test('facilitator resolves only material evidence questions and prints the revie
     await expect(copy).toBeVisible();
     await expect(workspace).toBeHidden();
     await expect(copy).toContainText('Management brief');
+    await expect(copy).toContainText(
+      'Latest team reply included in the report: Update 5 (context only)',
+    );
+    await expect(copy).toContainText('Not cited directly in findings: Update');
+    await expect(copy).toContainText('Decision context');
+    const contextIds = saved.review!.output!.decisionContext!;
+    expect(contextIds.length).toBeGreaterThan(0);
+    for (const id of contextIds) {
+      const full = snapshot.report.records.find((r) => r.id === id)!;
+      const context = copy.locator('section', { hasText: 'Decision context' });
+      await expect(context).toContainText('Team response / ' + id);
+      for (const field of ['actions', 'rationale', 'informationRequests'])
+        await expect(context).toContainText(full.fields.find((f) => f.label === field)!.value);
+    }
+    await expect(copy).toContainText(snapshot.report.packageHash);
     await expect(copy).toContainText('No reconnection; review at 13:30.');
     await expect(copy).toContainText('Check whether the restore test succeeded.');
+    await expect(copy).toContainText(restored);
     await expect(copy).toContainText(snapshot.hash);
     await expect(copy).not.toContainText('Record that the restore test succeeded.');
     await expect(copy).not.toContainText('The Director approved reopening.');
@@ -354,6 +462,16 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
         });
       page.once('dialog', (dialog) => void dialog.accept());
       await replace();
+      if (action === 'ai') {
+        const preview = page.getByRole('dialog', { name: 'Review AI request' });
+        await expect(preview).toContainText('ChatGPT subscription via Codex');
+        await preview.getByRole('button', { name: 'Cancel' }).click();
+        await expect(rationale).toHaveValue('Unsaved reviewer rationale.');
+        expect(service.list(context.actor, context.runId)).toEqual(before);
+        page.once('dialog', (dialog) => void dialog.accept());
+        await replace();
+        await approveAi(page, /Evidence \(untrusted\)|CLOSING TEAM REPLY INDEX/);
+      }
       if (action === 'capture') {
         await expect(page.getByRole('alert')).toBeVisible();
         await expect(rationale).toHaveValue('Unsaved reviewer rationale.');
@@ -445,6 +563,8 @@ test('uncertain AAR review keeps edits and exact retry while draft and snapshot 
     ).toBeVisible();
     const rationale = workspace.getByLabel('Reason for your report decision', { exact: true });
     await rationale.fill('Retain this exact review until the outcome is confirmed.');
+    await workspace.getByRole('button', { name: 'Add strength', exact: true }).first().click();
+    await workspace.getByRole('button', { name: 'Use full field' }).click();
     const commands: string[] = [];
     await page.route('**/aars/*/review', async (route) => {
       commands.push(route.request().postData()!);
@@ -521,10 +641,18 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
     await expect(workspace).toContainText(snapshot.hash);
     await workspace.getByRole('radio', { name: 'Full exercise record' }).check();
     await workspace.getByRole('button', { name: 'Draft report with AI', exact: true }).click();
+    await approveAi(page, /CLOSING TEAM REPLY INDEX/);
     await expect(workspace).toContainText('Status: Waiting to start');
     const job = service.claim()!;
     expect(job.snapshot).toEqual(snapshot);
     const output = fakeAar(snapshot);
+    const earlier = output.objectives[0]!.areasForImprovement[0]!;
+    earlier.category = 'facilitator-observation';
+    const observation = earlier.evidence[0]!;
+    observation.field = 'observations';
+    observation.quote = snapshot.report.records
+      .find((r) => r.id === observation.recordId)!
+      .fields.find((f) => f.label === observation.field)!.value;
     output.improvementActions[0]!.proposal =
       '<script>window.aarInjected=true</script> Review the evidence requirements.';
     service.complete({ id: job.id, failed: false, output, inputTokens: 10, outputTokens: 20 });
@@ -537,14 +665,44 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
       draft.getByRole('heading', { name: 'Proposed improvement actions', exact: true }),
     ).toBeVisible();
     await expect(draft).toContainText('Unreviewed draft');
+    await expect(draft).toContainText('Final team replies cited: 3 of 5');
+    const uncited = snapshot.report.records.filter(
+      (r) =>
+        r.kind === 'response' &&
+        !output.objectives.some((o) =>
+          o.strengths.some((s) => s.evidence.some((e) => e.recordId === r.id)),
+        ),
+    );
+    const extra = draft.locator('.aar-context');
+    await expect(extra).toContainText('Decision context (2)');
+    await extra.locator('summary').click();
+    await expect(extra.getByRole('blockquote')).toHaveCount(2);
+    for (const response of uncited) {
+      for (const field of ['actions', 'rationale', 'informationRequests'])
+        await expect(extra).toContainText(response.fields.find((f) => f.label === field)!.value);
+      await expect(extra).toContainText('Open at Update ' + response.position + ':');
+      await expect(extra.locator('[href="#record-' + response.id + '"]')).toHaveCount(1);
+    }
+    for (const response of uncited)
+      await expect(
+        draft
+          .locator('.aar-scope')
+          .getByRole('link', { name: 'Update ' + response.position + ': Record ' + response.id }),
+      ).toHaveAttribute('href', '#record-' + response.id);
     const summary = draft.getByRole('region', { name: 'Executive summary' });
-    const citedResponse = output.objectives.at(-1)!.strengths[0]!.evidence[0]!;
+    const latestResponse = uncited.at(-1)!;
+    expect(latestResponse.position).toBe(5);
     const citedGap = output.objectives.at(-1)!.areasForImprovement[0]!.evidence[0]!;
-    await expect(summary).toContainText(citedResponse.quote);
+    await expect(summary).toContainText(
+      latestResponse.fields.find((f) => f.label === 'actions')!.value,
+    );
+    await expect(summary).toContainText('Update 5 · Team response (context only)');
     await expect(summary).toContainText(citedGap.quote);
+    await expect(summary).not.toContainText(observation.quote);
+    await expect(summary).toContainText('Open at Update 5:');
     await expect(summary.locator('.record-citation').first()).toHaveAttribute(
       'href',
-      '#record-' + citedResponse.recordId,
+      '#record-' + latestResponse.id,
     );
     await expect(draft.locator('.aar-findings')).toHaveJSProperty('open', false);
     await draft.getByText(/Supporting findings \(/).click();
@@ -572,6 +730,13 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
     );
     await expect(draft.getByText('Not set', { exact: true })).toBeVisible();
     await draft.getByRole('button', { name: 'Edit draft', exact: true }).click();
+    const firstReply = extra.getByRole('checkbox').first();
+    await expect(firstReply).toBeChecked();
+    await firstReply.uncheck();
+    await expect(extra).toContainText('Decision context (1)');
+    await firstReply.check();
+    await expect(extra).toContainText('Decision context (2)');
+    await firstReply.uncheck();
     await draft
       .getByLabel('Improvement proposal 1', { exact: true })
       .fill('Document the agreed evidence requirements before the next exercise.');
@@ -587,6 +752,12 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
     await due.fill('2026-11-30');
     await save.click();
     await expect(draft).toContainText('Facilitator review: Edited and saved');
+    const record = service.get(context.actor, context.runId, job.id).record;
+    expect(record.proposal?.decisionContext).toEqual(uncited.map((r) => r.id));
+    expect(record.review?.output?.decisionContext).toEqual([uncited[1]!.id]);
+    await expect(extra).toContainText('Decision context (1)');
+    await extra.locator('summary').click();
+    await expect(extra.getByRole('blockquote')).toHaveCount(1);
     const actions = draft.getByRole('region', { name: 'Proposed improvement actions' });
     await expect(actions).toContainText('Imran');
     await expect(actions).toContainText('2026-11-30');
@@ -594,6 +765,10 @@ test('Report draft is bound to snapshot, quoted and facilitator-reviewed with un
     await expect(actions).toContainText('0 of 1 unassigned');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 960 });
+      await extra.scrollIntoViewIfNeeded();
+      await expect(extra.getByRole('blockquote')).toBeVisible();
+      await fits(page);
+      await extra.screenshot({ path: testInfo.outputPath('decision-context-' + width + '.png') });
       await draft.scrollIntoViewIfNeeded();
       await fits(page);
       await page.screenshot({ path: testInfo.outputPath('aar-' + width + '.png') });
@@ -701,6 +876,7 @@ test('failed AAR leaves a manual draft and future clarification log never backfi
       exact: true,
     });
     await workspace.getByRole('button', { name: 'Draft report with AI', exact: true }).click();
+    await approveAi(page, /Evidence \(untrusted\)|CLOSING TEAM REPLY INDEX/);
     await expect(workspace).toContainText('Status: Waiting to start');
     const job = service.claim()!;
     service.complete({ id: job.id, failed: true, output: null, inputTokens: -1, outputTokens: -1 });
@@ -712,6 +888,36 @@ test('failed AAR leaves a manual draft and future clarification log never backfi
     await workspace
       .getByLabel('Reason for your report decision', { exact: true })
       .fill('Manual continuation after provider failure.');
+    const submit = workspace.getByRole('button', {
+      name: 'Submit facilitator review',
+      exact: true,
+    });
+    await expect(submit).toBeDisabled();
+    await expect(workspace).toContainText('at least one cited finding');
+    await workspace.getByRole('button', { name: 'Add strength', exact: true }).first().click();
+    await expect(submit).toBeDisabled();
+    await expect(workspace).toContainText('Final team replies cited: 0 of 5');
+    const finding = workspace.locator('.aar-finding');
+    const record = finding.getByRole('combobox', { name: 'Record', exact: true });
+    await expect(record.locator('option')).toHaveText([
+      'Update 1 / Team response / ' + context.response.id,
+    ]);
+    await expect(finding.getByLabel(/^Field/).locator('option')).toHaveText([
+      'What the team decided',
+      'Reason',
+      'What the team needed to know',
+    ]);
+    await finding.getByLabel('Exact excerpt').fill('Invented wording.');
+    await expect(finding).toContainText('The excerpt does not match');
+    await expect(submit).toBeDisabled();
+    await workspace.getByRole('button', { name: 'Use full field' }).click();
+    await expect(workspace.getByLabel('Exact excerpt')).toHaveValue(context.response.actions);
+    await expect(workspace).toContainText('Final team replies cited: 1 of 5');
+    await finding.getByLabel('Finding category').selectOption('facilitator-observation');
+    await expect(submit).toBeDisabled();
+    await expect(record).toHaveValue('');
+    await finding.getByLabel('Finding category').selectOption('team-decision');
+    await expect(finding.getByLabel('Exact excerpt')).toHaveValue(context.response.actions);
     await workspace.getByRole('button', { name: 'Submit facilitator review', exact: true }).click();
     await expect(workspace).toContainText('Facilitator review: Manual report submitted');
     expect(service.list(context.actor, context.runId).remainingCalls).toBe(2);

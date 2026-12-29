@@ -6,6 +6,7 @@ import type {
   InterpretationOutput,
 } from '../contracts/interpretation.js';
 import { validateResponseEvidence } from './interpretation-validation.js';
+import { paymentPracticeActions } from './exercise-wording.js';
 
 // These frozen pairs are complements. Do not apply a newer rule to a historical
 // pair with different requirements, or decide from the option letter or position.
@@ -44,9 +45,21 @@ const rules = [
         'Restart also depends on the documented decision maker. Naming who must decide after checks suffices without a completed approval or review time.',
     },
   },
+  {
+    decision: 'decide-who-to-tell',
+    supported: followUpTriggers['notices-prepared'],
+    open: followUpTriggers['notices-undecided'],
+    conditions: {
+      audience:
+        'Who should receive an update, or whose update is deliberately being held back. A stated internal audience can qualify.',
+      coordinator:
+        'Who owns the proposed update. Coordinating an internal update and being authorised to speak publicly are separate responsibilities. Do not infer an owner from a recipient, a bank contact or a request to appoint someone.',
+      bank: 'Who handles contact with the bank if a transfer may have occurred. A named conditional proposal can qualify without knowing that money moved.',
+    },
+  },
 ] as const;
 
-export function branchRule(input: InterpretationInput) {
+export function branchRule(input: InterpretationInput, includeNotices = true) {
   const pair = input.followUps;
   if (!pair) return;
   const rule = rules.find(
@@ -54,6 +67,19 @@ export function branchRule(input: InterpretationInput) {
       pair.some((item) => item.trigger === supported) && pair.some((item) => item.trigger === open),
   );
   if (!rule) return;
+  // A payment discussion may ask the bank question at a different update.
+  // Never require its answer here unless both criteria were actually delivered.
+  if (rule.decision === 'decide-who-to-tell') {
+    if (!includeNotices) return;
+    for (const key of ['decide-who-to-tell', 'contact-bank'] as const) {
+      const [, text, criterion] = paymentPracticeActions[key];
+      if (
+        !input.expectedActions.some((a) => a.key === key && a.text === text) ||
+        !input.evaluationCriteria.includes(criterion)
+      )
+        return;
+    }
+  }
   const supported = pair.find((item) => item.trigger === rule.supported)!;
   const open = pair.find((item) => item.trigger === rule.open)!;
   if (
@@ -88,11 +114,24 @@ export function branchAdvice(
   // A partial action can still meet the narrower trigger. Uncertainty about
   // another action (or a pending result) is not a reason to withhold advice.
   const met = checks.every((c) => c.status === 'supported');
+  const conflicts = (action: ActionAssessment | undefined, covered: boolean) =>
+    !action ||
+    action.label === 'unclear' ||
+    (covered ? action.label === 'missing' : action.label === 'present');
+  // The notification trigger spans two actions. A complete communication plan
+  // cannot substitute for a missing bank decision (or vice versa).
+  const bank = checks.find((c) => c.key === 'bank');
   if (
     checks.some((c) => c.status === 'unclear') ||
-    decision.label === 'unclear' ||
-    (met && decision.label === 'missing') ||
-    (!met && decision.label === 'present')
+    conflicts(
+      decision,
+      checks.every((c) => c.key === 'bank' || c.status === 'supported'),
+    ) ||
+    (bank &&
+      conflicts(
+        actions.find((a) => a.actionKey === 'contact-bank'),
+        bank.status === 'supported',
+      ))
   ) {
     return { recommendedFollowUpId: null, followUpEvidence: 'no supporting text' };
   }

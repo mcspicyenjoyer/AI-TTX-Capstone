@@ -4,6 +4,14 @@
 
 **Who may see this copy:** ____. Keep the detailed evidence with the authorised exercise team, outside the repository. Prepare a separate summary without sensitive details for any wider audience.
 
+**Start from the saved record.** In **Exercise record > After-action review**, select **Private worksheet**. The text download follows the five sections below. It includes the played decisions, released questions, approved criteria and any saved response reviews, even without a report draft or AI. It uses only the selected record and saved report version, never unsaved edits. It is not an approval. Keep the download private; it contains facilitator material.
+
+Use the worksheet instead of transcribing the tables. Complete the blanks that require human knowledge. **Final team replies cited** counts replies quoted in findings. **Decision context** keeps closing replies the full draft did not quote in full as team decisions. Context is not another finding or a rating. The same reply may have a short quotation in a finding and appear in full as context. A count of five out of five does not establish that the proposals are correct.
+
+Read the last decision alongside any earlier disagreement. State what changed, what remains on hold and which result or approval is still needed. If the team has now agreed to check a record, ask how it will verify the record, not whether it can agree to check.
+
+Challenge an explicit bypass even when the same reply contains a useful step. A matching follow-up is not approval of the decision. If two findings mention the same role, link each proposal to the gap it addresses, not just the shared words. See the [worked examples](varied-teams.md#report-review).
+
 ## What needs a decision?
 
 | Brief for management                                 | Summary | Finding or record reference |
@@ -48,7 +56,9 @@ Include each approved objective. Mark a decision **not assessed** if the relevan
 | ---------- | ---------------------- | ----------------------------------------- | ------------------------------------- |
 |            |                        |                                           |                                       |
 
-Read the whole cited field. Preserve any hold, condition, uncertainty or approval still needed. Separate team decisions, facilitator observations, reviewed analysis and gaps in the profile or exercise. Leave the cause open when the record cannot establish it. A request for a restore test is not a test result.
+Read the whole cited field and check the next decision. If the team disagreed at one update and agreed later, keep the earlier disagreement in the record but ask how to verify the agreed step. Preserve any hold, condition, uncertainty or approval still needed. Separate team decisions, facilitator observations, reviewed analysis and gaps in the profile or exercise. Leave the cause open when the record cannot establish it. A request for a restore test is not a test result.
+
+Compare the original request with the latest reply, including replies under a different objective. If someone already asked, follow up on the answer. Write "no reply recorded" unless the record establishes that nobody answered. Check who could give permission, whether they gave it and what, if anything, changed. Keep an urgent conditional step immediate and state exactly what must wait. A past test does not verify the selected copy.
 
 ## Debrief and improvement actions
 
@@ -62,6 +72,8 @@ Keep feedback on **how the exercise ran** separate from evidence about **the tea
 | Suggested changes and differing views   |         |
 
 List the most consequential changes first. Check that each change addresses its linked finding. For example, if nobody asked when to review a decision, fix the exercise question rather than assuming the plan is deficient.
+
+Compare each dated open point with its follow-up. A linked quote is not an outcome. If a reply from another objective appears, check that it addresses the same restriction, owner and timing. For example, an admissions review does not schedule an IT access review. Remove a misleading link and revise the proposal. If no link appears, check for equivalent advice before adding a proposal. Ask whether a review, test or technical change happened before asking for its result.
 
 **Where the SME uses Cyber Trust:** retain the dated review, functions involved, plan reference and decision to change or retain the procedure. Link any agreed change to evidence of implementation and a later check. This supports [B.21.5, Performer H225](../cyber-trust.md#incident-response). A proposed action, facilitator acceptance of the report and a completed organisational review are different records.
 
@@ -78,7 +90,7 @@ For each proposal, record whether to accept, edit, reject or defer it, and why. 
 | Decision (accept, edit, reject or override) |         |
 | Reasons, corrections and next review        |         |
 
-Keep the original draft. In the application, the facilitator can accept, edit or reject an available draft. An override records a facilitator's own review when there is no proposal. Reviewing the report does not commit the SME to its actions. Feedback gathered after the snapshot is a dated supplement, not a change to the exercise record.
+Keep the original draft. In the application, the facilitator can accept, edit or reject an available draft. An override records a facilitator's own review when there is no proposal. A saved review needs at least one cited finding unless the report is rejected. Where a decision could not be assessed, cite the facilitator's observation explaining why. Never invent a team answer just to fill the form. Reviewing the report does not commit the SME to its actions. Feedback gathered after the snapshot is a dated supplement, not a change to the exercise record.
 
 ## Template basis
 

@@ -13,9 +13,14 @@ import type { Store } from './storage.js';
 import { ExerciseService } from './exercise-service.js';
 import { interpretationSource, interpretationStale } from './interpretation-source.js';
 import { AppError } from './errors.js';
+import { aiInstructions } from './ai-settings.js';
+import { aiPreview, type AiApproval } from './ai-review.js';
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import {
+  AssessmentConflict,
+  interpretationPrompt,
+  interpretationProviderSchema,
   interpretationPromptVersionFor,
   interpretProviderOutput,
   validateInterpretation,
@@ -64,11 +69,26 @@ export class InterpretationService {
         .map((item) => this.get(actor, runId, item.id)),
     };
   }
+  preview(actor: Actor, runId: string, input: RequestInterpretation) {
+    const source = interpretationSource(this.store, this.exercises, actor, runId, input.releaseId);
+    if (!this.enabled || input.mode !== 'ai') conflict('No AI interpretation is selected.');
+    if (source.response.id !== input.responseId)
+      conflict('The team response changed. Review its current revision.');
+    const version = interpretationPromptVersionFor(source.input);
+    return aiPreview(actor, { runId, input }, () => ({
+      operation: 'interpretation',
+      instruction: aiInstructions.interpretation,
+      prompt: interpretationPrompt(source.input, version),
+      data: source.input,
+      schema: interpretationProviderSchema(source.input, version),
+    }));
+  }
   request(
     actor: Actor,
     runId: string,
     input: RequestInterpretation,
     evaluation?: Evaluation,
+    approve?: AiApproval,
   ): InterpretationView {
     return this.store.transaction(() => {
       const source = interpretationSource(
@@ -119,6 +139,10 @@ export class InterpretationService {
           all.some((item) => item.purpose === 'holdout' && item.caseId === evaluation.caseId)
         )
           conflict('A held-out case may be scored only once.');
+      }
+      if (approve && input.mode === 'ai') {
+        if (evaluation) conflict('Evaluation cases are separate from run reviews.');
+        approve(this.preview(actor, runId, input));
       }
       const packet = structuredClone(source.input);
       if (evaluation) packet.response = structuredClone(evaluation.response);
@@ -215,10 +239,12 @@ export class InterpretationService {
           finishedAt: new Date().toISOString(),
         });
         return { saved: true };
-      } catch {
+      } catch (error) {
         this.fail(
           { ...record, ...usage },
-          'Interpretation failed, became stale or contained invalid evidence. Continue manually; no automatic retry.',
+          error instanceof AssessmentConflict
+            ? error.message + ' Continue manually; no automatic retry.'
+            : 'Interpretation failed, became stale or contained invalid evidence. Continue manually; no automatic retry.',
         );
         return { saved: false };
       }

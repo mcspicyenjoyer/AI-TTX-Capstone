@@ -2,10 +2,17 @@ import type { ReviewedAarOutput } from './aar.js';
 
 export type AarActionCheck =
   | { kind: 'outcome'; actionId: string; message: string }
-  | { kind: 'link'; actionId: string; findingId: string; suggestedId: string; message: string };
+  | {
+      kind: 'link';
+      actionId: string;
+      findingId: string;
+      suggestedId: string;
+      sharedWords: string;
+      message: string;
+    };
 
 // An exercise proposal cannot establish an actual test result or recovery.
-// Only challenge explicit outcome statements, not questions or conditional plans.
+// A question can also take an earlier event for granted.
 const testResult =
   /\b(?:tests?|restore|restoration|recovery|backups?) (?:has |have |was |were |is |are |been |fully |successfully ){0,3}(?:succeeded|passed|successful|a success|complete|completed|worked|failed|unsuccessful|did not pass)\b/;
 const recovered =
@@ -16,6 +23,21 @@ const completedStep =
 const reportStep = /\b(?:record|report|state|announce|note|document|say) that (?:[\w'-]+ ){0,8}$/;
 const asksForDetails = /\b(?:who|what|which|how|why|where)\b/;
 const procedure = /^ (?:criteria|steps?|plans?|procedures?|process(?:es)?|checklists?|rules?)\b/;
+// "Did the authorised isolation occur?" asks about execution but assumes permission.
+// Limit this to a definite event, not an approved procedure or a conditional plan.
+const assumedApproval =
+  /\bthe (?:already )?(?:authori[sz]ed|approved) (?:isolation|disconnection|reconnection|restriction|restoration|reopening)\s+(?:of|occurred|happened|took place|was|has|went ahead)\b/;
+const conditionalApproval =
+  /\b(?:if|once|after|when|subject to|only with)\b[^.!?;]*\b(?:approval|approved|permission|authori[sz](?:ation|ed))\b/;
+const pastReview =
+  /\bafter (?:the |that )(?:earlier|previous|last) (?:[\w-]+ ){0,3}(?:review|meeting|check-in)\b/;
+const pastChange =
+  /\bwhat (?:the )?(?:[\w-]+ ){0,2}(?:it|technician|officer|operator|administrator|manager|lead|provider|team|staff) (?:already |actually |had |has )?(?:changed|disconnected|isolated|restored|reopened|reconnected)\b/;
+// Checking permission alone does not establish that a proposed test ran.
+const pastResult =
+  /\bwhat (?:the |that )(?:[\w-]+ ){0,5}(?:test|restore|review|check) (?:found|showed|confirmed|established|revealed)\b/;
+const uncertainEvent =
+  /\b(?:if|unless|never assume|do not assume|whether .{1,50}(?:acted|occurred|ran|was run|was performed|took place|made any changes))\b/;
 const qualified =
   /\b(?:whether|if|until|unless|when|once|after|before|not|never|no|without|cannot|unknown|unclear|unconfirmed|check|verify|establish|confirm|can be|will be|should be|to be)\b/;
 
@@ -26,6 +48,11 @@ function assertsOutcome(text: string) {
       .replace(/\s+/g, ' ')
       .match(/[^.!?;]+[.!?;]?/g) ?? []
   ).some((sentence) => {
+    const event = assumedApproval.exec(sentence);
+    if (event && !conditionalApproval.test(sentence.slice(0, event.index))) return true;
+    const assumed =
+      pastReview.exec(sentence) ?? pastChange.exec(sentence) ?? pastResult.exec(sentence);
+    if (assumed && !uncertainEvent.test(sentence.slice(0, assumed.index))) return true;
     if (sentence.endsWith('?')) return false;
     const result = testResult.exec(sentence) ?? recovered.exec(sentence);
     const outcome = result ?? completedStep.exec(sentence);
@@ -77,7 +104,15 @@ function suggestedLink(output: ReviewedAarOutput, findingId: string, proposal: s
   const terms = words(proposal);
   const phrases = new Set<string>();
   for (const [i, term] of terms.entries()) {
-    if (term && terms[i + 1] && term !== terms[i + 1]) phrases.add(term + ' ' + terms[i + 1]);
+    const next = terms[i + 1];
+    // A role title shared across decisions is not a better evidence link.
+    if (
+      term &&
+      next &&
+      term !== next &&
+      !/^(?:lead|manager|officer|supervisor|coordinator|director)$/.test(next)
+    )
+      phrases.add(term + ' ' + next);
   }
   if (!phrases.size) return;
   const findings = output.objectives.flatMap((o) => o.areasForImprovement);
@@ -85,13 +120,18 @@ function suggestedLink(output: ReviewedAarOutput, findingId: string, proposal: s
   const vocabulary = new Set(terms.filter(Boolean));
   if (!linked || linked.evidence.some((e) => words(e.quote).some((word) => vocabulary.has(word))))
     return;
-  const matches = findings.filter((f) =>
-    f.evidence.some((e) => {
+  let suggestion: { suggestedId: string; sharedWords: string } | undefined;
+  for (const f of findings) {
+    for (const e of f.evidence) {
       const tokens = words(e.quote);
-      return tokens.some((term, i) => term && phrases.has(term + ' ' + tokens[i + 1]));
-    }),
-  );
-  if (matches.length === 1) return matches[0]!.id;
+      const i = tokens.findIndex((term, i) => term && phrases.has(term + ' ' + tokens[i + 1]));
+      if (i === -1) continue;
+      if (suggestion) return;
+      suggestion = { suggestedId: f.id, sharedWords: tokens.slice(i, i + 2).join(' ') };
+      break;
+    }
+  }
+  return suggestion;
 }
 
 export function aarActionChecks(output: ReviewedAarOutput): AarActionCheck[] {
@@ -108,14 +148,14 @@ export function aarActionChecks(output: ReviewedAarOutput): AarActionCheck[] {
     }
     if (findingIds.length !== 1) continue;
     const findingId = findingIds[0]!;
-    const suggestedId = suggestedLink(output, findingId, proposal);
-    if (suggestedId)
+    const suggestion = suggestedLink(output, findingId, proposal);
+    if (suggestion)
       checks.push({
         kind: 'link',
         actionId,
         findingId,
-        suggestedId,
-        message: 'Another finding mentions this topic. Which finding supports the proposed action?',
+        ...suggestion,
+        message: 'Which finding supports the proposed action?',
       });
   }
   return checks;

@@ -70,11 +70,31 @@ const outputProperties = <T extends TSchema>(action: T) => ({
   improvementActions: Type.Array(action, { maxItems: 12 }),
 });
 export const AarOutputSchema = Type.Object(outputProperties(ProposedActionSchema), strict);
+// A question can refer to a team field already quoted under another objective.
+// This is navigation, not another finding, a model-written quote or an assignment.
+const relatedReply = Type.Optional(
+  Type.Object(
+    { recordId: IdSchema, field: choice(['actions', 'rationale', 'informationRequests'] as const) },
+    strict,
+  ),
+);
+const linkedProposal = Type.Object({ ...ProposedActionSchema.properties, relatedReply }, strict);
+const linkedAssignment = Type.Object({ ...AssignedActionSchema.properties, relatedReply }, strict);
+export const ResponseAarSchema = Type.Object(outputProperties(linkedProposal), strict);
+// Only the app can attach closing replies outside the selected findings. Keep
+// their text in the immutable snapshot and never ask the model for these IDs.
+const decisionContext = Type.Optional(
+  Type.Array(IdSchema, { minItems: 1, maxItems: 15, uniqueItems: true }),
+);
+const storedProposal = Type.Object({ ...ResponseAarSchema.properties, decisionContext }, strict);
 export const ReviewedAarOutputSchema = Type.Object(
-  outputProperties(Type.Union([ProposedActionSchema, AssignedActionSchema])),
+  {
+    ...outputProperties(Type.Union([linkedProposal, linkedAssignment])),
+    decisionContext,
+  },
   strict,
 );
-const nullableOutput = Type.Union([AarOutputSchema, Type.Null()]);
+const nullableOutput = Type.Union([storedProposal, Type.Null()]);
 const nullableReviewedOutput = Type.Union([ReviewedAarOutputSchema, Type.Null()]);
 // Facilitator decisions about a disputed link, never model-supplied fields.
 const confirmedLinks = Type.Optional(
@@ -140,6 +160,16 @@ export const RequestAarSchema = Type.Object(
   },
   strict,
 );
+export const WorksheetRequestSchema = Type.Object(
+  {
+    snapshotId: IdSchema,
+    snapshotHash: hash,
+    draft: Type.Optional(Type.Object({ id: IdSchema, hash }, strict)),
+  },
+  strict,
+);
+export type WorksheetRequest = Static<typeof WorksheetRequestSchema>;
+export const WorksheetSchema = Type.Object({ text: Type.String({ minLength: 1 }) }, strict);
 export const ReviewAarSchema = Type.Object(
   {
     commandId: IdSchema,
@@ -170,7 +200,7 @@ export const AarResultSchema = Type.Object(
   },
   strict,
 );
-export type AarOutput = Static<typeof AarOutputSchema>;
+export type AarOutput = Static<typeof storedProposal>;
 export type ReviewedAarOutput = Static<typeof ReviewedAarOutputSchema>;
 export type ImprovementAction = ReviewedAarOutput['improvementActions'][number];
 export type AarFinding = AarOutput['objectives'][number]['strengths'][number];

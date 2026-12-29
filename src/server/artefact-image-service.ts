@@ -13,7 +13,14 @@ import { ExerciseService } from './exercise-service.js';
 import { Store } from './storage.js';
 import { AppError } from './errors.js';
 import { fingerprint } from './integrity.js';
-import { artefactImagePrompt, checkedPng, imageSourceHash } from './artefact-image-content.js';
+import {
+  artefactImagePrompt,
+  checkedPng,
+  imageData,
+  imageSourceHash,
+} from './artefact-image-content.js';
+import { aiInstructions } from './ai-settings.js';
+import { aiPreview, type AiApproval } from './ai-review.js';
 import { readStored } from './validation.js';
 
 function conflict(message: string): never {
@@ -45,7 +52,18 @@ export class ArtefactImageService {
       conflict('This command key was already used for different content.');
     return this.generation.get(actor, id);
   }
-  generate(actor: Actor, id: string, input: GenerateImage): PackageDraftView {
+  preview(actor: Actor, id: string, input: GenerateImage) {
+    const { draft } = this.editable(actor, id, input);
+    if (!this.enabled) conflict('Subscription image generation is disabled.');
+    const position = draft.plan!.positions[input.position - 1]!;
+    return aiPreview(actor, { id, input }, () => ({
+      operation: 'image',
+      instruction: aiInstructions.image,
+      prompt: artefactImagePrompt(position, input.artefactIndex),
+      data: imageData(position, input.artefactIndex),
+    }));
+  }
+  generate(actor: Actor, id: string, input: GenerateImage, approve?: AiApproval): PackageDraftView {
     return this.store.transaction(() => {
       const hash = fingerprint({ action: 'generate-image', id, input });
       const replay = this.replay(actor, id, input, hash);
@@ -60,6 +78,7 @@ export class ArtefactImageService {
       if (this.store.artefactImages.list(id).length >= 10)
         conflict('The ten-image-request limit for this package has been reached.');
       const position = draft.plan!.positions[input.position - 1]!;
+      approve?.(this.preview(actor, id, input));
       const at = new Date().toISOString();
       this.store.artefactImages.save({
         id: `image-${randomUUID()}`,

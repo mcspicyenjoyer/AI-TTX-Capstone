@@ -1,6 +1,6 @@
 import type { Intake } from './intake.js';
 import type { Evidence, Profile } from './profile.js';
-import type { PackageDraft } from './generation.js';
+import { usesInternalReview, type PackageDraft } from './generation.js';
 
 export type ClaimCheck = {
   claimId: string;
@@ -82,7 +82,7 @@ export function reconnectionChecks(draft: PackageDraft, profile: Profile) {
   if (
     !plan ||
     (draft.branchWordingVersion !== 'decision-evidence-3' &&
-      draft.branchWordingVersion !== 'decision-evidence-4')
+      !usesInternalReview(draft.branchWordingVersion))
   )
     return findings;
   const sources = profile.sources.filter(
@@ -112,7 +112,7 @@ export function reconnectionChecks(draft: PackageDraft, profile: Profile) {
       const item = { position: update.position, roleId: owner.roleId, claimId: claim.id };
       const finalDecision = update.decision === 'authorised-restoration';
       if (!asked.length) {
-        if (finalDecision && draft.branchWordingVersion === 'decision-evidence-4')
+        if (finalDecision && usesInternalReview(draft.branchWordingVersion))
           findings.push({ ...item, missing: 'question' });
         continue;
       }

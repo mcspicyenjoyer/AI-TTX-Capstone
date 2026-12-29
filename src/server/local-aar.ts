@@ -6,7 +6,8 @@ import type { AarService } from './aar-service.js';
 import { readStored } from './validation.js';
 
 export type LocalAar = { port: number; key: string };
-export const localAarModel = 'ttx-qwen4-35b-a3b-iq2xxs';
+import { localAarModel } from './ai-settings.js';
+export { localAarModel };
 const reserve = 1600;
 const positive = Type.Integer({ minimum: 1 });
 const models = Type.Object({
@@ -104,7 +105,7 @@ export async function localAarOnce(service: AarService, config: LocalAar, stop: 
   let timing: { prompt_ms: number; predicted_ms: number } | undefined;
   try {
     if (job.promptVersion !== localResponsesVersion) throw new Error('Wrong local AAR job.');
-    const task = responseDraftTask(job.snapshot);
+    const task = responseDraftTask(job.snapshot, job.promptVersion);
     const messages = [
       { role: 'system', content: responseDraftInstruction },
       { role: 'user', content: task.prompt },

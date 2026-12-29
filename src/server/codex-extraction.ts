@@ -8,7 +8,8 @@ import type { IntakeSource } from '../contracts/intake.js';
 import { extractionPrompt, extractionProviderSchema } from './extraction-prompt.js';
 import type { TSchema } from '@sinclair/typebox';
 
-export const EXTRACTION_MODEL = 'gpt-6.1-sol';
+import { EXTRACTION_MODEL, codexOutputSchema, aiInstructions } from './ai-settings.js';
+export { EXTRACTION_MODEL, codexOutputSchema };
 // The Codex CLI may auto-update (ADR-039). No version is pinned: the worker audits the binary
 // actually present at startup and before every job, and records its version and hash.
 export type CodexIdentity = { version: string; sha256: string };
@@ -56,12 +57,7 @@ export type ReasoningEffort = 'low' | 'medium';
 // (ADR-038). Extraction, interpretation and AAR keep the low effort their evidence used.
 export const GENERATION_REASONING_EFFORT: ReasoningEffort = 'medium';
 export const GENERATION_DEADLINE_MS = 240_000;
-// The provider's JSON Schema subset omits uniqueItems; application validation retains it.
-export function codexOutputSchema(schema: TSchema): TSchema {
-  return JSON.parse(
-    JSON.stringify(schema, (key, value: unknown) => (key === 'uniqueItems' ? undefined : value)),
-  );
-}
+
 export function isDisabledCodeModeNotice(
   item: { type?: string; message?: string } | undefined,
 ): boolean {
@@ -267,7 +263,7 @@ export async function prepareCodex(
   executable: string,
   directory: string,
   schema: TSchema = extractionProviderSchema,
-  instruction = 'You extract structured synthetic organisation evidence. Do not use tools. Return only the requested JSON.',
+  instruction = aiInstructions.extraction,
 ) {
   if (process.platform !== 'win32')
     throw new Error('This reviewed local subscription adapter currently supports Windows only.');

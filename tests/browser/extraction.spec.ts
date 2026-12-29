@@ -1,8 +1,9 @@
-import { test, expect, login, fits } from './exercise-fixture.js';
+import { approveAi, test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { ExtractionJobs } from '../../src/server/extraction-jobs.js';
 import { IntakeService } from '../../src/server/intake-service.js';
-import { extractionPacket } from '../../src/server/extraction-prompt.js';
+import { extractionPacket, extractionPrompt } from '../../src/server/extraction-prompt.js';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { diagram } from '../intake-fixtures.js';
 import type { Page } from '@playwright/test';
@@ -12,12 +13,13 @@ async function draft(page: Page) {
   await login(page, 'facilitator');
   await page.getByRole('button', { name: 'Organisation sources', exact: true }).click();
   await page.getByLabel('Organisation name', { exact: true }).fill('Subscription fixture');
-  await page.getByLabel(/What do you want the team to achieve/).fill('Check a service dependency.');
+  await page.getByLabel(/What do you want the team to achieve/).selectOption('other');
+  await page.getByLabel('Your exercise aim').fill('Check a service dependency.');
   await page
     .getByLabel('This is an exercise organisation, not a real company profile.', { exact: true })
     .check();
   await page.getByRole('button', { name: 'Create draft', exact: true }).click();
-  await page.getByRole('tab', { name: 'Document', exact: true }).click();
+  await page.getByRole('tab', { name: 'Other documents', exact: true }).click();
   await page.getByLabel('Document type', { exact: true }).selectOption('network');
   await page.getByLabel('Source title', { exact: true }).fill('Synthetic diagram');
   await page
@@ -32,6 +34,69 @@ async function draft(page: Page) {
   await page.getByRole('button', { name: 'Import source', exact: true }).click();
   await expect(page.getByText('Revision 2', { exact: true })).toBeVisible();
 }
+test('the extraction preview cannot authorise another source revision or expose facilitator data to players', async ({
+  page,
+  browser,
+  exerciseServer,
+  baseURL,
+}) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  const jobs = new ExtractionJobs(store);
+  const player = await browser.newPage({ baseURL });
+  try {
+    await draft(page);
+    const id = await page.getByLabel('Source review draft', { exact: true }).inputValue();
+    const root = '/api/intakes/' + id;
+    const target = root + '/extract';
+    const view = await (await page.request.get(root)).json();
+    const command = {
+      commandId: randomUUID(),
+      expectedRevision: view.draft.revision,
+      expectedHash: view.contentHash,
+    };
+    const headers = { origin: baseURL! };
+    await login(player, 'participant');
+    const denied = await player.request.post(target + '/preview', { headers, data: command });
+    expect(denied.status()).toBe(403);
+    expect(await denied.text()).not.toContain('Synthetic diagram');
+    const author = store.loginIdentity('facilitator')!.actor;
+    const service = new IntakeService(store);
+    const preview = await page.request.post(target + '/preview', { headers, data: command });
+    expect(preview.status()).toBe(200);
+    const approval = await preview.json();
+    expect(approval.prompt).toBe(extractionPrompt(service.get(author, id).draft.sources));
+    expect(jobs.claim()).toBeNull();
+    const missing = await page.request.post(target, { headers, data: command });
+    expect(missing.status()).toBe(409);
+    const changed = await service.upload(author, id, {
+      ...command,
+      commandId: randomUUID(),
+      kind: 'setup',
+      synthetic: true,
+      format: 'guided',
+      title: 'Second source',
+      version: 'one',
+      content: 'Later note not yet reviewed.',
+    });
+    expect(jobs.claim()).toBeNull();
+    for (const input of [
+      command,
+      { ...command, expectedRevision: changed.draft.revision, expectedHash: changed.contentHash },
+    ]) {
+      const response = await page.request.post(target, {
+        headers: { ...headers, 'x-ttx-ai-review': approval.hash },
+        data: input,
+      });
+      expect(response.status()).toBe(409);
+    }
+    expect(store.extractions.count(id)).toBe(0);
+    expect(jobs.claim()).toBeNull();
+  } finally {
+    store.close();
+    await player.close();
+  }
+});
+
 test('queued subscription request survives lost response, completion polling, reload and mobile review', async ({
   page,
   exerciseServer,
@@ -55,8 +120,8 @@ test('queued subscription request survives lost response, completion polling, re
       expect(response.status()).toBe(200);
       await route.abort('failed');
     });
-    page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Suggest items with AI' }).click();
+    await approveAi(page, /SOURCE PACKET/);
     await page.getByRole('button', { name: 'Retry same request' }).click();
     await expect(page.getByText('AI suggestions: Waiting to start', { exact: true })).toBeVisible();
     expect(bodies).toHaveLength(2);
@@ -118,8 +183,8 @@ test('provider failure is visible and leaves manual reconciliation available', a
     await draft(page);
     jobs.claim();
     await expect(page.getByRole('button', { name: 'Suggest items with AI' })).toBeEnabled();
-    page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Suggest items with AI' }).click();
+    await approveAi(page, /SOURCE PACKET/);
     await expect(page.getByText('AI suggestions: Waiting to start', { exact: true })).toBeVisible();
     const job = jobs.claim()!;
     jobs.complete({ id: job.id, failed: true, output: null, inputTokens: 0, outputTokens: 0 });

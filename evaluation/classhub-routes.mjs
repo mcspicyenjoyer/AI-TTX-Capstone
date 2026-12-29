@@ -7,11 +7,15 @@ import { InterpretationService } from '../src/server/interpretation-service.js';
 import { OutcomeService } from '../src/server/outcome-service.js';
 import { Store } from '../src/server/storage.js';
 
-export function checkRoutes({ draft, profile, pkg, members }) {
+export function checkRoutes({ draft, profile, pkg, members, decisions = [2, 3, 5] }) {
   assert.equal(profile.synthetic, true);
   assert.equal(pkg.synthetic, true);
   assert.equal(pkg.track, 'technical');
   assert.equal(draft.status, 'frozen');
+  assert.deepEqual(
+    pkg.injects.filter((i) => i.decisionPoint).map((i) => i.position),
+    decisions,
+  );
   const totals = {
     paths: [],
     releases: 0,
@@ -58,16 +62,11 @@ export function checkRoutes({ draft, profile, pkg, members }) {
         acknowledgeGaps: true,
         acknowledgeSimulation: true,
       });
-      const expected = [
-        '1',
-        '2',
-        '2-' + path[0],
-        '3',
-        '3-' + path[1],
-        '4',
-        '5',
-        '5-' + path[2],
-      ].map((key) => 'position-' + key.toLowerCase());
+      const expected = [1, 2, 3, 4, 5].flatMap((n) => {
+        const main = 'position-' + n,
+          index = decisions.indexOf(n);
+        return index < 0 ? [main] : [main, main + '-' + path[index].toLowerCase()];
+      });
       for (const [step, injectId] of expected.entries()) {
         const card = pkg.injects.find((item) => item.id === injectId);
         const { followUpChoice: choice } = review();

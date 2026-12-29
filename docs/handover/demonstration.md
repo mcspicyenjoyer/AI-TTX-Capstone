@@ -25,7 +25,7 @@
 
 ## Optional two-minute live insert
 
-After screen 4 say **"This is a separate one-update test, not a replay of ClassHub."** Use only the prepared technical check from the [operator guide](operator-guide.md). Show the empty participant inbox. In the facilitator window, preview the intended recipient and approve the update. Return to the inbox: still empty. Send once. Show the participant's file access report, not the facilitator notes. The untargeted account should not receive that report. Stop on any identity or recipient mismatch. Return to screen 5 and name the change of case.
+After screen 4 say **"This is a separate one-update test, not a replay of ClassHub."** Select **Example SME 01**, not the new offline Merlion draft. Use only the prepared technical check from the [operator guide](operator-guide.md). Show the empty participant inbox. In the facilitator window, preview the intended recipient and approve the update. Return to the inbox: still empty. Send once. Show the participant's file access report, not the facilitator notes. The untargeted account should not receive that report. Stop on any identity or recipient mismatch. Return to screen 5 and name the change of case.
 
 A separate no-upload illustration can stop at **Organisation sources** using the [Bookings answers](README.md#example-inputs). Do not combine this example, the one-update test and ClassHub into a single claimed run.
 

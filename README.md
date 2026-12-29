@@ -7,7 +7,7 @@ A facilitator runs a technical tabletop exercise (TTX) with a small or medium-si
 | Take part | [Participant instructions](docs/user-guide.md#participant-instructions). You need a separate browser session and your own access code. |
 | Lead the exercise | [Facilitator walkthrough](docs/user-guide.md), [evaluation guide](docs/evaluation/tabletop-evaluation-guide.md) and [after-action template](docs/evaluation/aar-template.md). |
 | Set up one laptop | [Quick start](#setup) or the [operator guide](docs/handover/operator-guide.md) for a separate installation and delivery check. |
-| Present or assess the project | [Form B evidence map](docs/form-b-alignment.md) and [handover pack](docs/handover/README.md), including an offline presentation. Keep outcomes away from reviewers until they return both judgements. |
+| Present or assess the project | [Form B evidence map](docs/form-b-alignment.md), [Circular F2 assessment review](docs/handover/circular-f2.md) and [handover pack](docs/handover/README.md), including an offline presentation. Keep outcomes away from reviewers until they return both judgements. |
 | Understand the design | [Architecture](docs/architecture.md), [report figure](AI_TTX_Architecture.html) ([Figma](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=24-632)) and [ClassHub storyboard](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=13-3). Open the HTML locally for SVG and PNG export. |
 
 ## Current state
@@ -15,6 +15,10 @@ A facilitator runs a technical tabletop exercise (TTX) with a small or medium-si
 **A prepared exercise can run without AI.** For a new generated package, the facilitator reviews the sources and the operator selects the confirmed profile version. The facilitator checks the scenario, roles, questions and follow-ups before locking the package. Locking does not start play. Approving an update does not send it.
 
 The [ClassHub example](docs/handover/README.md#example-inputs) has **11 prepared entries, 8 deliveries and 5 team responses**. Five main updates include three decisions with two alternatives each. At each decision the facilitator selects one follow-up, then approves and releases it separately. The three follow-ups in this example are for information. AI cannot choose or send an update.
+
+After play, the facilitator can [check the rubric and download a private worksheet](docs/evaluation/tabletop-evaluation-guide.md#check-each-run) from the saved record without AI. The [repeatability study](docs/evaluation/classhub-repeat.md) shows why correct labels and complete quotations still need human review.
+
+The [four in-app interview examples](docs/evaluation/interview-app.md) and [earlier varied-team trial](docs/evaluation/varied-teams.md) include fictional exercises prepared without a plan or diagram. [What still leaves the computer](docs/evaluation/guided-ai-risk.md) depends on the task, not just whether a file was uploaded.
 
 The [14 December demonstration](docs/evaluation/validation-report.md#iteration-7-integrated-rehearsal) used two PDFs, scripted responses and an offline correction after a rejected proposal. The [15 December retest](docs/evaluation/classhub-alignment-10.md) and [Orchid reporting tests](docs/evaluation/orchid-app.md) are separate evidence. The [17 December AI review](docs/evaluation/classhub-review-2026-12-17.md) supports supervised demonstration, not independent evaluation or report approval. See [current checks and remaining work](docs/WORK.md).
 
@@ -31,16 +35,17 @@ docker compose exec app node dist/server/show-access.js
 
 Open [localhost:3000](http://localhost:3000). Read access codes privately. If the port is busy set `TTX_PORT=3002` in an ignored `.env` and open [localhost:3002](http://localhost:3002) instead. Do not expose the prototype on a LAN.
 
-**Fresh installation:** the starting exercise is a one-update engineering example, not a preloaded ClassHub run. Follow the [delivery check](docs/handover/operator-guide.md#check-delivery). Use separate browser profiles, not two tabs sharing a login.
+**Fresh installation:** unless the operator has selected a different package profile, the facilitator starts with **Merlion Education Tampines**. Review the sources, confirm the profile and open the [ClassHub example](docs/user-guide.md#1-check-the-organisation). This is an editable, offline draft with no team replies or prior approvals. It does not replay the historical demonstration. Use the separate [one-update delivery check](docs/handover/operator-guide.md#check-delivery) to test the inbox. Use separate browser profiles, not two tabs sharing a login.
 
 | Account | Access |
 | --- | --- |
 | `facilitator` | Confirm the profile, check the briefing, start, approve exact recipients and send. Review, close and complete explicitly. |
-| `participant` | View the briefing and releases for this role. Submit or revise the team's shared response. |
-| `observer` | Team member in this sample exercise. Can revise the shared response but receives no update body. |
+| `participant` | One-update delivery check: view the briefing and releases for this role. Submit or revise the team's shared response. |
+| `observer` | Team member in the one-update delivery check. Can revise the shared response but receives no update body. |
+| `player-business`, `player-engineering`, `player-it` | For ClassHub, use the package accounts for leadership, service operations and IT respectively, not the delivery-check accounts. |
 | `operational` | [Separate development sample](docs/operational-handoff.md). No technical exercise access or playable operational scenario. |
 
-Start a new fictional case in **Organisation sources** with the exercise aim. Try **Guided answers** for internally supported shared files without uploads or AI. For the assessed case use the [network PDF and incident response plan v1.2](docs/user-guide.md#1-check-the-organisation). Keep the originals: the app saves cited passages, not uploaded files. [SME01](docs/organisation/example-sme-01/README.md) is the separate supplier-led compatibility case.
+For a new organisation choose **Start with your own sources**. Name the fictional organisation and select a goal, or choose **Other** to write your own. **Incident response plan** opens first. Check the cited plan statements, then use the [17 guiding questions](docs/user-guide.md#optional-interview) to confirm gaps or changes. Both steps are optional. Put diagrams and continuity, impact or recovery documents in **Other documents** only when they matter. Without a plan, use the interview, **Guided answers** or **Written account** for response practice. The assessed ClassHub case still uses the [network PDF and IRP v1.2](docs/user-guide.md#1-check-the-organisation). Keep the originals: the app saves cited passages, not uploaded files. [SME01](docs/organisation/example-sme-01/README.md) is the separate supplier-led compatibility case.
 
 ### Stop and recover
 
@@ -89,12 +94,12 @@ node --import tsx src/server/subscription-worker.ts auto "$root\runtime" ttx-tri
 
 For another task, change `$mode` to `packages`, `images`, `interpretations` or `aars`. Append `once` after `$mode` for one request. The helper checks the Codex program at startup and before each job. Do not copy credentials into Docker. Stop the helper with Ctrl+C and restart it after an app restart. Check interrupted jobs before requesting another. To turn AI off, stop the helpers, set the mode to `false` and recreate the same app with its original volume.
 
-**Suggest items with AI** sends all imported sources in the draft as extracted text. Review the suggestions against the originals before accepting them. See [source limits](docs/architecture.md#bounded-source-intake).
+**Review AI request** shows the destination, model, information and exact application prompt before sending. Cancel to withhold the request. **Suggest items with AI** includes text from **all** imported sources, even passages behind rejected suggestions. Private interview notes are not sources. Review suggestions against the originals before accepting them. See [source limits](docs/architecture.md#bounded-source-intake).
 
 ### Create an exercise
 
 1. **Operator:** confirm the service, dependent system, three roles and scenario prerequisites. For ClassHub, a confirmed internal role supports the system and elapsed minutes suffice. Supplier-led routes need two linked suppliers and a dated reference with a time zone.
-2. **Bind the version:** before restarting the app, place the approved `package-target.json` in the app's external data directory (`/data` in Docker). The [target schema](src/contracts/generation.ts) requires `profileId`, `profileRevisionId`, `profileHash`, `reviewRevision` and the original `reviewHash` from the same database. Do not use a sample file or a target from another exercise.
+2. **Bind the version:** the facilitator chooses **Organisation sources > Review > Export operator file** for the confirmed organisation. This downloads `package-target.json`, not the full profile. The [five fields](src/contracts/generation.ts) identify the profile and the source review accepted at confirmation. The [operator](docs/handover/operator-guide.md#select-a-custom-profile) checks the intended version and installs the file in the same database's external data directory before restarting. Exporting a file does not switch exercises or enable AI.
 3. **Check access:** use `show-access` in the verified container for `player-business`, `player-engineering` and `player-it`. Keep their codes private.
 
 **Facilitator:** with the `packages` helper running, open **Prepare the exercise** and verify the selected version and scenario fit. Check the business impact, briefings and role messages. Ensure each assessed action has a question and a criterion on the same update. Review the five main updates and all six follow-up alternatives before **Approve and lock package**. See [package review](docs/user-guide.md#2-prepare-the-exercise).

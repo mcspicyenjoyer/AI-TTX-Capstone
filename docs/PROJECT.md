@@ -89,7 +89,7 @@ The app can present an evidence-based suggestion or abstain. The facilitator can
 
 ### Profile-first intake
 
-Start new cases with the exercise aim. Neither the network diagram nor the IRP is mandatory for an individual case. A fictional written account or reviewed answers can supply evidence instead. With no plan supplied, practise decisions without claiming that the platform checked a plan. The aim guides preparation; it does not override the three required decisions or confer authority.
+Start with the exercise aim. For plan familiarisation, start the evidence review with the current IRP. Check the cited responsibilities and limits, then use the optional [organiser interview](user-guide.md#optional-interview) for what is missing, different in practice or still unknown. Neither the IRP nor a diagram is mandatory per case. Add other documents only where they inform a decision. Without a plan, use reviewed answers or a fictional account for response practice, not an assessment of an unseen plan. The aim does not override the three required decisions or confer authority.
 
 Keep **two organisation documents** for the Form B demonstration: a network diagram distributed as a selectable-text PDF and the current IRP. SME02/ClassHub is the primary case. Do not quietly add a workbook, BCP, generated profile, answer key or invented interview answer. Keep SME01 and its editable diagram/optional continuity material as compatibility evidence, not the new intake checklist. BCP/BIA/DRP ingestion and guided clarification remain supported and testable for Form B.
 

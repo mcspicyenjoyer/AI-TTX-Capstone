@@ -40,6 +40,8 @@
   float: none;
 }
 .aar-options summary,
+.aar-questions > summary,
+.aar-context > summary,
 .aar-findings > summary {
   color: #215f50;
   cursor: pointer;
@@ -120,6 +122,7 @@
   margin: 8px 0 0;
 }
 .aar-summary .record-citation,
+.aar-questions .record-citation,
 .aar-actions .record-citation,
 .aar-scope .record-citation {
   color: #205e54;
@@ -131,6 +134,36 @@
 }
 .aar-findings[open] {
   border-bottom: 1px solid #d8e0de;
+}
+.aar-questions > div {
+  padding: 10px 0;
+  border-top: 1px solid #d8e0de;
+}
+.aar-questions h4,
+.aar-questions p {
+  margin: 4px 0;
+}
+.aar-questions,
+.aar-context {
+  overflow-wrap: anywhere;
+}
+.aar-context label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.aar-context input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #215f50;
+}
+.aar-related-quote,
+.aar-context blockquote {
+  margin: 6px 0 16px;
+  border-left: 3px solid #d8e0de;
+  padding-left: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .aar-checks {
   margin: 16px 0;
@@ -242,17 +275,15 @@
   .aar-options {
     float: none;
   }
-  .report-controls label {
-    flex-basis: 100%;
-  }
   .report-controls label,
   .aar-draft-picker label {
+    flex-basis: 100%;
     display: grid;
     gap: 4px;
     grid-template-columns: minmax(0, 1fr);
   }
-  .aar-draft-picker label {
-    flex: 1;
+  .aar-heading strong {
+    flex-basis: 100%;
   }
   .report-controls select,
   .aar-draft-picker label select {

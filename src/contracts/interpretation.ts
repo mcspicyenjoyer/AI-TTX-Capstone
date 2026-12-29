@@ -98,26 +98,38 @@ export const InterpretationFamilyPlainOutputSchema = plainOutput(actionKinds);
 export const InterpretationFamilyFollowUpOutputSchema = followUpOutput(actionKinds);
 // Only the provider supplies these observations. The service derives the option;
 // facilitator edits never replace the original observations.
-const branchCheck = Type.Object(
-  {
-    key: choice([
-      'scope',
-      'authority',
-      'service',
-      'records',
-      'checker',
-      'checks',
-      'approval',
-    ] as const),
-    status: choice(['supported', 'omitted', 'contrary', 'unclear'] as const),
-    evidence: Type.Union([shortQuote, Type.Null()]),
-  },
+const continuity = [
+  'scope',
+  'authority',
+  'service',
+  'records',
+  'checker',
+  'checks',
+  'approval',
+] as const;
+const notices = ['audience', 'coordinator', 'bank'] as const;
+function checksFor<T extends string>(keys: readonly T[], minItems = 2) {
+  return Type.Array(
+    Type.Object(
+      {
+        key: choice(keys),
+        status: choice(['supported', 'omitted', 'contrary', 'unclear'] as const),
+        evidence: Type.Union([shortQuote, Type.Null()]),
+      },
+      strict,
+    ),
+    { minItems, maxItems: 3 },
+  );
+}
+const branchChecks = checksFor([...continuity, ...notices]);
+export type BranchCheck = Static<typeof branchChecks>[number];
+// Keep the older provider's exact list of allowed keys and schema fingerprint.
+export const InterpretationConditionsSchema = Type.Object(
+  { ...assessmentFor(actionKinds), branchChecks: checksFor(continuity) },
   strict,
 );
-export type BranchCheck = Static<typeof branchCheck>;
-const branchChecks = Type.Array(branchCheck, { minItems: 2, maxItems: 3 });
-export const InterpretationConditionsSchema = Type.Object(
-  { ...assessmentFor(actionKinds), branchChecks },
+export const InterpretationNoticesSchema = Type.Object(
+  { ...assessmentFor(actionKinds), branchChecks: checksFor(notices, 3) },
   strict,
 );
 // The stored form covers both; earlier records have no follow-up evidence.

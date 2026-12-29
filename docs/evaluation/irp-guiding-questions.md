@@ -6,6 +6,8 @@ Use 1 to 10 for Promoter. For Performer, also use 11 to 16. If the organiser is 
 
 **Facilitator copy.** Read the relevant parts of the plan back to the organiser: "Is this still how you do things?" Ask what is missing or has changed. Without a plan, use the whole applicable set. Cover Q1-7 before play. The remaining discussion can wait for the debrief. Do not let a model choose the tier, decision or attendance. Keep the organiser's answers to Q4-6 and the exercise pressures out of the player briefing.
 
+**Optional app route:** [Organisation sources > 17 guiding questions](../user-guide.md#optional-interview). If a fictional IRP is available, import it first, review the statements and open **Reviewed IRP references** to check each passage. Record reported differences separately. Use **Other documents** only to resolve relevant questions. The opener counts as one of the 17. Save notes locally or add reviewed role and service information and selected summaries to a fictional profile. Neither an upload nor AI extraction is required. This is not a transcript upload.
+
 ## Both tiers: setup
 
 | No. | Ask | Facilitator check |

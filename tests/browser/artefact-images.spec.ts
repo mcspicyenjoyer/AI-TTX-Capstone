@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { test, expect, login, fits } from './exercise-fixture.js';
+import { approveAi, test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { GenerationService, packagePlayers } from '../../src/server/generation-service.js';
 import { ArtefactImageService } from '../../src/server/artefact-image-service.js';
@@ -74,6 +74,7 @@ test('generate review attach freeze and release a PowerShell image with reload a
     await expect(saved.locator('.exercise-text')).toHaveJSProperty('textContent', literalBody);
     await expect(saved.locator('.story-message, .fact-section, .discussion')).toHaveCount(0);
     await panel.getByRole('button', { name: 'Generate image', exact: true }).click();
+    await approveAi(page, /STORY DATA/);
     await expect(panel).toContainText('Waiting for image generation to start.');
     const job = images.claim()!;
     expect(job.prompt).toContain('generic PowerShell console screenshot');
@@ -118,6 +119,7 @@ test('generate review attach freeze and release a PowerShell image with reload a
     await panel.getByRole('link', { name: 'Download Story update 1', exact: true }).click();
     expect((await downloaded).suggestedFilename()).toBe(`${job.id}.png`);
     await panel.getByRole('button', { name: 'Generate image', exact: true }).click();
+    await approveAi(page, /STORY DATA/);
     await expect(panel).toContainText('Waiting for image generation to start.');
     const replacement = images.claim()!;
     expect(
@@ -269,6 +271,7 @@ test('failed image generation permits manual review and uncertain requests retry
       await route.abort('failed');
     });
     await page.getByRole('button', { name: 'Generate image', exact: true }).click();
+    await approveAi(page, /STORY DATA/);
     await expect(
       page.getByRole('button', { name: 'Retry the same request', exact: true }),
     ).toBeVisible();

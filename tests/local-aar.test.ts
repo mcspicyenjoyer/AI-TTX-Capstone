@@ -15,7 +15,7 @@ import { RecordReportService } from '../src/server/record-report-service.js';
 import { Store } from '../src/server/storage.js';
 import { generationTarget } from './generation-fixture.js';
 import { prepareInterpretationRun } from './interpretation-fixture.js';
-import { responseSuggestions } from './aar-fixture.js';
+import { originalResponseSuggestions } from './aar-fixture.js';
 
 async function fixtureSetup(t: TestContext, active = false) {
   const directory = mkdtempSync(join(tmpdir(), 'ttx-local-draft-'));
@@ -74,7 +74,7 @@ async function fixtureSetup(t: TestContext, active = false) {
               finish_reason: fixture.mode === 'limit' ? 'length' : 'stop',
               message: {
                 role: 'assistant',
-                content: JSON.stringify(responseSuggestions()),
+                content: JSON.stringify(originalResponseSuggestions()),
                 ...(fixture.mode === 'tools' ? { tool_calls: [{}] } : {}),
               },
             },
@@ -163,7 +163,25 @@ test('an explicit local HTTP request drives the built-in worker once and returns
     });
   assert.equal((await send('responses')).statusCode, 409);
   assert.deepEqual(requests, []);
-  const receipt = await send(request.mode);
+  assert.equal((await send(request.mode)).statusCode, 409);
+  const aiRequest = { ...request, commandId: randomUUID() };
+  const preview = await app.inject({
+    method: 'POST',
+    url: url + '/preview',
+    headers: auth,
+    payload: aiRequest,
+  });
+  assert.equal(preview.statusCode, 200, preview.body);
+  assert.equal(preview.json().destination, 'local');
+  assert.equal(preview.json().operation, 'responses');
+  assert(!preview.body.includes(local.key));
+  assert.deepEqual(requests, []);
+  const receipt = await app.inject({
+    method: 'POST',
+    url,
+    headers: { ...auth, 'x-ttx-ai-review': preview.json().hash },
+    payload: aiRequest,
+  });
   assert.equal(receipt.statusCode, 200, receipt.body);
   const id = receipt.json().record.id;
   for (
@@ -184,6 +202,7 @@ test('an explicit local HTTP request drives the built-in worker once and returns
   assert.equal(record.proposal.improvementActions.length, 5);
   assert.equal(record.inputTokens, 3);
   assert.equal(record.outputTokens, 80);
+  assert.equal(fixture.prompt, preview.json().prompt);
   assert(!fixture.prompt.includes(snapshot.report.packageId));
   assert.deepEqual(requests, [
     '/tokenize',

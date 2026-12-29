@@ -94,6 +94,44 @@ async function cookie(username: string) {
   return 'ttx_session=' + result.cookies[0]!.value;
 }
 
+test('AI response previews are read only and bound to the precise facilitator command', async () => {
+  const url = '/api/tracks/technical/runs/' + context.runId + '/interpretations';
+  const auth = { ...headers, cookie: await cookie('facilitator') };
+  const payload = request();
+  const denied = await app.inject({
+    method: 'POST',
+    url: url + '/preview',
+    headers: { ...headers, cookie: await cookie('player-it') },
+    payload,
+  });
+  assert.equal(denied.statusCode, 403);
+  assert(!denied.body.includes('expectedActions'));
+  const before = outcomes();
+  const preview = await app.inject({
+    method: 'POST',
+    url: url + '/preview',
+    headers: auth,
+    payload,
+  });
+  assert.equal(preview.statusCode, 200, preview.body);
+  const data = preview.json();
+  assert.equal(data.operation, 'interpretation');
+  assert.equal(data.destination, 'subscription');
+  assert.equal(service.claim(), null);
+  assert.equal(service.list(context.actor, context.runId).remainingCalls, 30);
+  const unreviewed = await app.inject({ method: 'POST', url, headers: auth, payload });
+  assert.equal(unreviewed.statusCode, 409);
+  const approval = { ...auth, 'x-ttx-ai-review': data.hash };
+  const other = await app.inject({ method: 'POST', url, headers: approval, payload: request() });
+  assert.equal(other.statusCode, 409);
+  assert.equal(service.claim(), null);
+  const result = await app.inject({ method: 'POST', url, headers: approval, payload });
+  assert.equal(result.statusCode, 200, result.body);
+  const job = service.claim()!;
+  assert.equal(data.prompt, interpretationPrompt(job.input, job.promptVersion));
+  assert.deepEqual(JSON.parse(data.data), job.input);
+  assert.deepEqual(outcomes(), before);
+});
 test('interpretation uses released role evidence only and never changes exercise outcomes', () => {
   const before = outcomes(),
     view = ready();

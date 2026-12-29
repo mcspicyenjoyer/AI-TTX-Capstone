@@ -1,5 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance } from 'fastify';
+import { AiReviewSchema } from '../contracts/ai-review.js';
+import { requireAiReview } from './ai-review.js';
 import { ErrorSchema, IdSchema } from '../contracts/profile.js';
 import {
   GenerationContextSchema,
@@ -33,11 +35,29 @@ export function registerGenerationRoutes(
     async (request) => service.context(sessions.actor(request.cookies.ttx_session)),
   );
   app.post<{ Body: GeneratePackage }>(
+    '/api/packages/example',
+    {
+      schema: { body: GeneratePackageSchema, response: { 200: PackageDraftViewSchema, ...errors } },
+    },
+    async (request) =>
+      service.openExample(sessions.actor(request.cookies.ttx_session), request.body),
+  );
+  app.post<{ Body: GeneratePackage }>(
+    '/api/packages/preview',
+    { schema: { body: GeneratePackageSchema, response: { 200: AiReviewSchema, ...errors } } },
+    async (request) => service.preview(sessions.actor(request.cookies.ttx_session), request.body),
+  );
+  app.post<{ Body: GeneratePackage }>(
     '/api/packages',
     {
       schema: { body: GeneratePackageSchema, response: { 200: PackageDraftViewSchema, ...errors } },
     },
-    async (request) => service.generate(sessions.actor(request.cookies.ttx_session), request.body),
+    async (request) =>
+      service.generate(
+        sessions.actor(request.cookies.ttx_session),
+        request.body,
+        requireAiReview(request),
+      ),
   );
   app.get<{ Params: { id: string } }>(
     '/api/packages/:id',

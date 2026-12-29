@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, LockKeyhole, RefreshCw, Save, Sparkles, X, RotateCcw } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  LockKeyhole,
+  RefreshCw,
+  Save,
+  Sparkles,
+  X,
+  RotateCcw,
+} from 'lucide-react';
 import {
   GenerationContextSchema,
   PackageDraftViewSchema,
@@ -18,6 +27,7 @@ import {
   type StorylineArtefact,
 } from '../contracts/generation.js';
 import { ApiError, request } from './api.js';
+import { useAiReview } from './ai-review.js';
 import { claimWording } from '../contracts/claim-wording.js';
 import { reconnectionChecks } from '../contracts/reconciliation.js';
 import { FamilyAssessmentView, ThreatPathwayView } from './threat-pathway.js';
@@ -30,12 +40,13 @@ import './prep.css';
 import {
   coverageText,
   date,
+  documentTypeLabel,
   exerciseText,
   optionLabel as label,
   sourceTitle,
 } from './exercise-format.js';
 
-type Pending = { url: string; body: object };
+type Pending = { url: string; body: object; reviewHash?: string };
 type Step = 'profile' | 'scenario' | 'pathway' | 'preparation' | 'injects';
 type PreparationEdit = Pick<ReviewPreparation, 'preparation' | 'roles' | 'storyline'>;
 function preparationEdit(view: PackageDraftView): PreparationEdit {
@@ -55,17 +66,21 @@ function preparationEdit(view: PackageDraftView): PreparationEdit {
 
 export function PackageWorkspace({
   onSessionExpired,
+  onReviewExample,
   onGuardChange,
 }: {
   onSessionExpired: () => void;
+  onReviewExample: () => void;
   onGuardChange: (guard: 'dirty' | 'pending' | null) => void;
 }) {
   const [context, setContext] = useState<GenerationContext | null>(null);
   const [selected, setSelected] = useState('');
   const [view, setView] = useState<PackageDraftView | null>(null);
   const [positionIndex, setPositionIndex] = useState(0);
-  const [edit, setEdit] = useState<GeneratedPosition | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [editedPosition, setEditedPosition] = useState<GeneratedPosition | null>(null);
+  // Read the selected update in the same render as its preview and image controls.
+  const edit = editedPosition ?? view?.draft.plan?.positions[positionIndex];
+  const dirty = editedPosition !== null;
   const [preparation, setPreparation] = useState<PreparationEdit | null>(null);
   const [preparationDirty, setPreparationDirty] = useState(false);
   const [followUpDirty, setFollowUpDirty] = useState(false);
@@ -74,6 +89,7 @@ export function PackageWorkspace({
     'suspected-ransomware-file-unavailability',
   );
   const [busy, setBusy] = useState(false);
+  const ai = useAiReview(onSessionExpired);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState('');
   // One review step on screen at a time (ADR-045). Every step stays mounted, so unsaved
@@ -92,8 +108,7 @@ export function PackageWorkspace({
   function adopt(value: PackageDraftView) {
     setSelected(value.draft.id);
     setView(value);
-    setEdit(value.draft.plan ? structuredClone(value.draft.plan.positions[positionIndex]!) : null);
-    setDirty(false);
+    setEditedPosition(null);
     setPreparation(value.draft.plan ? preparationEdit(value) : null);
     setPreparationDirty(false);
   }
@@ -134,18 +149,24 @@ export function PackageWorkspace({
     }, 3000);
     return () => window.clearInterval(timer);
   }, [view?.draft.status, imagePending]);
-  useEffect(() => {
-    setEdit(view?.draft.plan ? structuredClone(view.draft.plan.positions[positionIndex]!) : null);
-  }, [positionIndex]);
 
+  function reviewAi(command: Pending) {
+    ai.open(command.url, command.body, (reviewHash) => void send({ ...command, reviewHash }));
+  }
   async function send(command: Pending) {
     setBusy(true);
     setError('');
     setPending(command);
     try {
-      const result = await request(PackageDraftViewSchema, command.url, command.body);
+      const result = await request(
+        PackageDraftViewSchema,
+        command.url,
+        command.body,
+        command.reviewHash,
+      );
       setPending(null);
       adopt(result);
+      if (command.url === '/api/packages/example') setStep('scenario');
       setContext((old) =>
         old
           ? {
@@ -176,10 +197,7 @@ export function PackageWorkspace({
     });
   }
   function change(patch: Partial<GeneratedPosition>) {
-    if (edit) {
-      setEdit({ ...edit, ...patch });
-      setDirty(true);
-    }
+    if (edit) setEditedPosition({ ...edit, ...patch });
   }
   function changeArtefact(index: number, patch: Partial<StorylineArtefact> | null) {
     if (!edit?.artefacts) return;
@@ -213,7 +231,10 @@ export function PackageWorkspace({
   // The edited plan's own family decides the choices offered in the editors.
   const family = draftContent(view?.draft);
   const claims = context?.profile?.environment?.claims ?? [];
-  const plans = context?.profile?.sources.filter(isPlanSource) ?? [];
+  const plans =
+    context?.profile?.sources
+      .filter(isPlanSource)
+      .sort((a, b) => Number(b.kind === 'irp') - Number(a.kind === 'irp')) ?? [];
   const entities = context?.profile?.environment?.entities ?? [];
   const people = entities.filter((entity) => entity.kind === 'role');
   const roleName = (id: string) => view?.preview?.roles.find((role) => role.id === id)?.name ?? id;
@@ -263,6 +284,7 @@ export function PackageWorkspace({
   const shown = steps.some((item) => item.id === step) ? step : 'profile';
   return (
     <>
+      {ai.dialog}
       <div className="page-heading">
         <div>
           <h1>Prepare the exercise</h1>
@@ -276,7 +298,10 @@ export function PackageWorkspace({
           aria-label="Refresh packages"
           title="Refresh packages"
           disabled={disabled || unsaved}
-          onClick={() => void refresh()}
+          onClick={() => {
+            setError('');
+            void refresh();
+          }}
         >
           <RefreshCw size={18} />
         </button>
@@ -361,6 +386,9 @@ export function PackageWorkspace({
       >
         <section className="run-section package-binding">
           <h2>Organisation profile used for this exercise</h2>
+          {context?.example && (
+            <p>Merlion is the offline example. The operator has not selected a custom profile.</p>
+          )}
           {context?.target && !context.ready && (
             <p className="muted">
               {context.reason ===
@@ -373,7 +401,7 @@ export function PackageWorkspace({
             <>
               <p>
                 {context.profile?.organisationName}, confirmed version{' '}
-                {context.target.reviewRevision}
+                {context.profile?.revisionNumber}
               </p>
               {context.profile?.exerciseAim && (
                 <p>
@@ -396,6 +424,16 @@ export function PackageWorkspace({
                   <dd>
                     <code>{context.target.profileHash}</code>
                   </dd>
+                  {!context.example && (
+                    <>
+                      <dt>Source review revision</dt>
+                      <dd>{context.target.reviewRevision}</dd>
+                      <dt>Source review fingerprint (SHA-256)</dt>
+                      <dd>
+                        <code>{context.target.reviewHash}</code>
+                      </dd>
+                    </>
+                  )}
                 </dl>
               </details>
               <fieldset className="threat-families" aria-label="Scenario fit">
@@ -416,44 +454,66 @@ export function PackageWorkspace({
             <p className="muted">
               {context?.reason === 'No confirmed generation target is configured.'
                 ? 'No confirmed profile has been selected for exercise drafting.'
-                : (context?.reason ?? 'Loading the organisation profile...')}
+                : (context?.reason ??
+                  (error
+                    ? 'No organisation profile loaded.'
+                    : 'Loading the organisation profile...'))}
             </p>
           )}
-          <button
-            className="primary"
-            disabled={
-              !context?.ready ||
-              !context.families.some(
-                (family) => family.familyId === familyId && family.applicable && family.reviewed,
-              ) ||
-              disabled ||
-              unsaved ||
-              (!!view && ['queued', 'running'].includes(view.draft.status))
-            }
-            onClick={() => {
-              if (
-                !context?.target ||
-                !window.confirm(
-                  'Use your ChatGPT subscription to draft this exercise? This sends the confirmed organisation profile, source references and supporting excerpts, plus any exercise aim and planning notes.',
-                )
-              )
-                return;
-              const { profileId, profileRevisionId, profileHash } = context.target;
-              void send({
-                url: '/api/packages',
-                body: {
-                  commandId: crypto.randomUUID(),
-                  profileId,
-                  profileRevisionId,
-                  profileHash,
-                  familyId,
-                },
-              });
-            }}
-          >
-            <Sparkles size={17} />
-            Generate draft
-          </button>
+          {context?.example ? (
+            !view && (
+              <button
+                className="primary"
+                disabled={disabled || unsaved}
+                onClick={() => {
+                  if (!context.target) return onReviewExample();
+                  const { profileId, profileRevisionId, profileHash } = context.target;
+                  void send({
+                    url: '/api/packages/example',
+                    body: {
+                      commandId: crypto.randomUUID(),
+                      profileId,
+                      profileRevisionId,
+                      profileHash,
+                    },
+                  });
+                }}
+              >
+                {context.target ? 'Open ClassHub example' : 'Review Merlion profile'}{' '}
+                <ArrowRight size={16} />
+              </button>
+            )
+          ) : (
+            <button
+              className="primary"
+              disabled={
+                !context?.ready ||
+                !context.families.some(
+                  (family) => family.familyId === familyId && family.applicable && family.reviewed,
+                ) ||
+                disabled ||
+                unsaved ||
+                (!!view && ['queued', 'running'].includes(view.draft.status))
+              }
+              onClick={() => {
+                if (!context?.target) return;
+                const { profileId, profileRevisionId, profileHash } = context.target;
+                reviewAi({
+                  url: '/api/packages',
+                  body: {
+                    commandId: crypto.randomUUID(),
+                    profileId,
+                    profileRevisionId,
+                    profileHash,
+                    familyId,
+                  },
+                });
+              }}
+            >
+              <Sparkles size={17} />
+              Generate draft
+            </button>
+          )}
         </section>
       </div>
       {view?.preview && (
@@ -604,7 +664,8 @@ export function PackageWorkspace({
                       <option value="">Select a confirmed source</option>
                       {plans.map((source) => (
                         <option key={source.id} value={source.id}>
-                          {sourceTitle(source.title)} / {source.version}
+                          {documentTypeLabel(source.kind)}: {sourceTitle(source.title)} /{' '}
+                          {source.version}
                         </option>
                       ))}
                     </select>
@@ -989,6 +1050,7 @@ export function PackageWorkspace({
                             index={index}
                             disabled={disabled || unsaved}
                             enabled={!!context?.ready}
+                            reviewAi={reviewAi}
                             send={send}
                           />
                         )}
@@ -1162,10 +1224,7 @@ export function PackageWorkspace({
                         aria-label="Discard update edits"
                         title="Discard update edits"
                         disabled={disabled}
-                        onClick={() => {
-                          setEdit(structuredClone(view.draft.plan!.positions[positionIndex]!));
-                          setDirty(false);
-                        }}
+                        onClick={() => setEditedPosition(null)}
                       >
                         <RotateCcw size={17} />
                       </button>

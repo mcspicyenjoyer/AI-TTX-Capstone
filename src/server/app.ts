@@ -30,7 +30,7 @@ import { registerIntakeRoutes } from './intake-routes.js';
 import { GenerationService } from './generation-service.js';
 import { readPackageTarget, initialisePackagePlayers } from './generation-setup.js';
 import { registerGenerationRoutes } from './generation-routes.js';
-import type { PackageTarget } from '../contracts/generation.js';
+import { merlionProfileId, type PackageTarget } from '../contracts/generation.js';
 import { InterpretationService } from './interpretation-service.js';
 import { registerInterpretationRoutes } from './interpretation-routes.js';
 import { RecordReportService } from './record-report-service.js';
@@ -55,10 +55,12 @@ export async function buildApp(options: {
 }) {
   if (options.subscriptionEnabled && options.localAar)
     throw new Error('Select only one AI destination.');
+  const packageTarget = options.packageTarget ?? readPackageTarget(options.dataDirectory);
   const store = new Store(join(options.dataDirectory, 'ttx.sqlite'));
   try {
-    initialiseDemo(store, options.dataDirectory);
+    initialiseDemo(store, options.dataDirectory, !packageTarget);
     initialiseExercises(store, options.dataDirectory);
+    initialisePackagePlayers(store, options.dataDirectory, !packageTarget);
     store.extractions.recover();
     store.transaction(() => store.generation.recover());
     store.transaction(() => store.interpretations.recover());
@@ -183,7 +185,11 @@ export async function buildApp(options: {
       const actor = sessions.actor(request.cookies.ttx_session);
       if (actor.role !== 'facilitator')
         throw new AppError(403, 'FORBIDDEN', 'Organisation profiles are restricted to reviewers.');
-      return store.listProfiles(actor.id);
+      // A later operator selection takes precedence over a previously seeded example.
+      const selected = packageTarget?.profileId ?? merlionProfileId;
+      return store
+        .listProfiles(actor.id)
+        .sort((a, b) => Number(b.profileId === selected) - Number(a.profileId === selected));
     },
   );
   app.get<{ Params: { profileId: string; revisionId: string } }>(
@@ -226,21 +232,13 @@ export async function buildApp(options: {
     },
   );
   const exercises = new ExerciseService(store);
-  const packageTarget = options.packageTarget ?? readPackageTarget(options.dataDirectory);
-  if (packageTarget) initialisePackagePlayers(store, options.dataDirectory);
-  registerGenerationRoutes(
-    app,
-    sessions,
-    new GenerationService(store, packageTarget, !!options.subscriptionEnabled),
-  );
+  const packageAi = !!packageTarget && !!options.subscriptionEnabled;
+  const generation = new GenerationService(store, packageTarget, packageAi);
+  registerGenerationRoutes(app, sessions, generation);
   registerArtefactImageRoutes(
     app,
     sessions,
-    new ArtefactImageService(
-      store,
-      new GenerationService(store, packageTarget, !!options.subscriptionEnabled),
-      !!options.subscriptionEnabled,
-    ),
+    new ArtefactImageService(store, generation, packageAi),
   );
   registerInterpretationRoutes(
     app,

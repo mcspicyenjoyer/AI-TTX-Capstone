@@ -10,6 +10,8 @@ test('brief, approve, pause, reapprove and release with uncertain-response retry
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1080 });
   await login(page, 'facilitator');
+  await page.getByLabel('Organisation to review').selectOption('example-sme-01');
+  await expect(page.getByRole('heading', { name: 'Example SME 01' })).toBeVisible();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Confirm profile', exact: true }).click();
   await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();

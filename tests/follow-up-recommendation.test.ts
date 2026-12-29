@@ -180,7 +180,7 @@ const choose = (injectId: string) =>
     rationale: 'Chosen after reading the team response.',
   });
 
-test('a queued plain assessment keeps its evaluated prompt and schema when new reviews use version 6', () => {
+test('a queued plain assessment keeps its evaluated prompt and schema when new reviews use version 8', () => {
   // Fingerprints taken from response-interpretation-1 before this change.
   assert.equal(
     sha(interpretationInstructions),
@@ -193,7 +193,7 @@ test('a queued plain assessment keeps its evaluated prompt and schema when new r
   const { job } = attempt((input) => output(input));
   const plain: InterpretationInput = { ...job.input };
   delete plain.followUps;
-  assert.equal(interpretationPromptVersionFor(plain), 'response-interpretation-6');
+  assert.equal(interpretationPromptVersionFor(plain), 'response-interpretation-8');
   assert.equal(interpretationPromptVersion, 'response-interpretation-1');
   assert.equal(
     interpretationPrompt(plain, interpretationPromptVersion),
@@ -221,7 +221,7 @@ test('a queued plain assessment keeps its evaluated prompt and schema when new r
 test('the provider is given the two approved follow-ups by id and trigger, never their content', () => {
   const { job, saved } = attempt((input) => output(input));
   assert.equal(saved, true);
-  assert.equal(job.promptVersion, 'response-interpretation-6');
+  assert.equal(job.promptVersion, 'response-interpretation-8');
   assert.equal(
     interpretationPrompt(job.input, followUpPromptVersion),
     followUpInstructions + '\nUNTRUSTED_POSITION_AND_RESPONSE_JSON:\n' + JSON.stringify(job.input),

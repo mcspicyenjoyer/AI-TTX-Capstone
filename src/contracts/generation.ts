@@ -343,6 +343,13 @@ export const familyContent = {
 >;
 export type ThreatFamilyId = (typeof threatFamilyIds)[number];
 export const ransomwareFamilyId: ThreatFamilyId = 'suspected-ransomware-file-unavailability';
+export function usesInternalReview(version: PackageDraft['branchWordingVersion']) {
+  return (
+    version === 'decision-evidence-4' ||
+    version === 'decision-evidence-5' ||
+    version === 'decision-evidence-6'
+  );
+}
 // The new internal exercise can ask who assesses possible exposure without
 // assuming that an outage is a breach. Keep the older review choices intact.
 export function contentForWording(
@@ -350,7 +357,7 @@ export function contentForWording(
   version: PackageDraft['branchWordingVersion'],
 ) {
   const content = familyContent[family];
-  return family === ransomwareFamilyId && version === 'decision-evidence-4'
+  return family === ransomwareFamilyId && usesInternalReview(version)
     ? { ...content, actions: [...legacyActionKinds, 'check-personal-data'] as const }
     : content;
 }
@@ -560,13 +567,38 @@ export const GeneratedPlanOutputSchema = Type.Object(
   },
   strict,
 );
-// Keep the shared admission schema and stored plans intact. Only the provider
-// sees the narrower note choices for its requested scenario family.
-export const generationSchemaVersion = 'family-notes-1';
-export function generationProviderSchema(family: ThreatFamilyId = ransomwareFamilyId) {
+// Narrow the provider's choices without relaxing admission or rewriting stored plans.
+// Queued jobs before family-actions-3 carry no schema version. Their approved
+// schema still applies. Earlier family-notes-1 audits do not supply a profile.
+export const previousGenerationSchemaVersion = 'profile-entities-2';
+export const generationSchemaVersion = 'family-actions-3';
+export function generationProviderSchema(
+  family: ThreatFamilyId = ransomwareFamilyId,
+  profile?: Profile,
+  recipe: Pick<PackageDraft, 'schemaVersion' | 'branchWordingVersion'> = {
+    schemaVersion: generationSchemaVersion,
+  },
+) {
   const schema = CloneType(GeneratedPlanOutputSchema);
+  const allowed = contentForWording(family, recipe.branchWordingVersion);
   for (const entries of [schema.properties.positions, schema.properties.followUps]) {
-    entries.items.properties.facilitatorNotes.items = choice(familyContent[family].notes);
+    const entry = entries.items.properties;
+    entry.facilitatorNotes.items = choice(allowed.notes);
+    if (profile && recipe.schemaVersion === generationSchemaVersion) {
+      entry.messages.items.properties.questions.items = choice(allowed.actions);
+      entry.expectedActions.items = choice(allowed.actions);
+      entry.evaluationCriteria.items = choice(allowed.actions);
+    }
+  }
+  if (profile?.environment) {
+    const { entities } = profile.environment;
+    const ids = (kind: 'role' | 'system' | 'service') => {
+      const values = entities.filter((entity) => entity.kind === kind).map((entity) => entity.id);
+      return values.length ? Type.String({ enum: values }) : IdSchema;
+    };
+    schema.properties.roles.items.properties.personIds.items = ids('role');
+    schema.properties.scenario.properties.systemId = ids('system');
+    schema.properties.scenario.properties.serviceId = ids('service');
   }
   return schema;
 }
@@ -575,12 +607,16 @@ export const PackageDraftSchema = Type.Object(
     id: IdSchema,
     // Absent on older drafts: their exact approved wording must not change on upgrade.
     wordingVersion: Type.Optional(Type.Literal('plain-1')),
+    schemaVersion: Type.Optional(Type.Literal(generationSchemaVersion)),
     branchWordingVersion: Type.Optional(
       choice([
         'decision-evidence-1',
         'decision-evidence-2',
         'decision-evidence-3',
         'decision-evidence-4',
+        'decision-evidence-5',
+        'decision-evidence-6',
+        'supplier-practice-1',
       ] as const),
     ),
     // The library family requested (ADR-054). Absent on drafts made before it: ransomware.
@@ -620,8 +656,10 @@ export const PackageDraftViewSchema = Type.Object(
   },
   strict,
 );
+export const merlionProfileId = 'classhub-merlion';
 export const GenerationContextSchema = Type.Object(
   {
+    example: Type.Optional(Type.Literal(merlionProfileId)),
     target: Type.Union([PackageTargetSchema, Type.Null()]),
     profile: Type.Union([ProfileSchema, Type.Null()]),
     families: Type.Array(FamilyAssessmentSchema, { maxItems: 10 }),
@@ -686,6 +724,7 @@ export const GenerationJobSchema = Type.Object(
     profile: ProfileSchema,
     familyId: Type.Optional(choice(threatFamilyIds)),
     branchWordingVersion: PackageDraftSchema.properties.branchWordingVersion,
+    schemaVersion: PackageDraftSchema.properties.schemaVersion,
   },
   strict,
 );

@@ -2,6 +2,7 @@ import { FormatRegistry, type TSchema, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import type { FormatDefinition } from 'ajv';
+import { reviewHeader } from '../contracts/ai-review.js';
 
 const dateTime = fullFormats['date-time'] as FormatDefinition<string>;
 FormatRegistry.Set(
@@ -31,11 +32,18 @@ export async function request<T extends TSchema>(
   schema: T,
   path: string,
   body?: unknown,
+  reviewHash?: string,
 ): Promise<Static<T>> {
   const response = await fetch(path, {
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers:
+      body === undefined
+        ? {}
+        : {
+            'Content-Type': 'application/json',
+            ...(reviewHash ? { [reviewHeader]: reviewHash } : {}),
+          },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const value: unknown = await response.json();

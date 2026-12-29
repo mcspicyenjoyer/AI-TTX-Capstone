@@ -25,6 +25,7 @@ import {
   expectedActionMatches,
   plainEvidenceText,
   compileGeneratedPackage,
+  releasedPromptStart,
   legacyReadingBody,
   objectiveCoverageProblems,
 } from '../src/server/generation-content.js';
@@ -32,6 +33,7 @@ import {
   generationProfile,
   generationTarget,
   generationPlan,
+  internalRubricFixture,
   secondProfile,
   secondTarget,
   secondPlan,
@@ -49,6 +51,8 @@ import {
   GeneratedPlanOutputSchema,
   GeneratedPlanSchema,
   GenerationJobSchema,
+  generationProviderSchema,
+  generationSchemaVersion,
   playerRoles,
 } from '../src/contracts/generation.js';
 import { readStored } from '../src/server/validation.js';
@@ -91,11 +95,15 @@ afterEach(async () => {
   await app.close();
   rmSync(directory, { recursive: true, force: true });
 });
-function query(url: string, payload?: object, username = 'facilitator') {
+function query(url: string, payload?: object, username = 'facilitator', approval?: string) {
   return app.inject({
     method: payload ? 'POST' : 'GET',
     url,
-    headers: { ...headers, cookie: cookies[username] ?? '' },
+    headers: {
+      ...headers,
+      cookie: cookies[username] ?? '',
+      ...(approval && { 'x-ttx-ai-review': approval }),
+    },
     ...(payload ? { payload } : {}),
   });
 }
@@ -204,31 +212,25 @@ test('preparation review invalidates every acceptance persists and rejects stale
 });
 
 test('the internal rubric follows the queued wording from worker prompt to each role and criterion', () => {
-  const profile = structuredClone(generationProfile);
-  profile.profileId = 'test-internal-rubric';
-  profile.environment!.claims.find((item) => item.id === 'fs-support')!.objectId = 'imran';
-  profile.exerciseNotes = [{ topic: 'timing', status: 'private' }];
-  const target = {
-    ...generationTarget,
-    profileId: profile.profileId,
-    profileHash: contentHash(JSON.stringify(profile)),
-  };
+  const { profile, target, output } = internalRubricFixture();
   store.transaction(() => store.publishIntakeProfile(profile, actor));
   service = new GenerationService(store, target, true);
-  const output = withFollowUps(generationPlan(target));
-  output.facilitatorSupplierIds = [];
-  output.roles.find((r) => r.roleId === 'internal-it')!.briefingEvidence = [
-    { claimId: 'fs-support', status: 'fact' },
-  ];
-  for (const item of [...output.positions, ...output.followUps!])
-    item.facilitatorNotes = item.facilitatorNotes.filter((n) => n !== 'suppliers-by-facilitator');
 
-  const queued = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
-  assert.equal(queued.branchWordingVersion, 'decision-evidence-4');
+  const request = { ...target, commandId: randomUUID() };
+  const review = service.preview(actor, request);
+  const queued = service.generate(actor, request).draft;
+  assert.equal(queued.branchWordingVersion, 'decision-evidence-6');
+  assert.equal(queued.schemaVersion, generationSchemaVersion);
   function complete(draft: PackageDraft, proposal = output) {
     const job = readStored(GenerationJobSchema, service.claim());
     assert.equal(job.id, draft.id);
     assert.equal(job.branchWordingVersion, draft.branchWordingVersion);
+    assert.equal(job.schemaVersion, draft.schemaVersion);
+    if (job.id === queued.id)
+      assert.equal(
+        JSON.stringify(codexOutputSchema(generationProviderSchema(job.familyId, job.profile, job))),
+        review.outputSchema,
+      );
     const prompt = generationPrompt(
       job.profile,
       job.target,
@@ -270,6 +272,13 @@ test('the internal rubric follows the queued wording from worker prompt to each 
     .questions.push('check-personal-data');
   first.expectedActions.push('check-personal-data');
   first.evaluationCriteria.push('check-personal-data');
+  for (const position of [withPrivacy.positions[1]!, withPrivacy.positions[3]!]) {
+    position.messages
+      .find((m) => m.roleId === 'engineering-projects')!
+      .questions.push('verify-contact-route');
+    position.expectedActions.push('verify-contact-route');
+    position.evaluationCriteria.push('verify-contact-route');
+  }
   assert.doesNotThrow(() => validateGeneratedPlan(withPrivacy, profile, target));
   const supplier = withFollowUps(generationPlan());
   supplier.positions[0]!.messages[0]!.questions.push('check-personal-data');
@@ -285,7 +294,13 @@ test('the internal rubric follows the queued wording from worker prompt to each 
     /family's questions/,
   );
   const current = complete(queued, withPrivacy);
-  assert.equal(current.version, 'internal-support-4-scope-1');
+  assert.equal(current.version, 'internal-support-6-scope-1');
+  assert.match(current.prompt, /A contact route does not establish permission/);
+  assert.doesNotMatch(current.prompt, /The contact list says who may approve/);
+  assert.match(
+    generationPrompt(profile, target, undefined, 'decision-evidence-5'),
+    /The contact list says who may approve/,
+  );
   assert.equal(current.prompt, generationPrompt(profile, target));
   assert.match(current.prompt, /B\.21\.4: practise who would decide/);
   assert.match(current.prompt, /BEFORE or AT the decision, not only in an optional branch/);
@@ -293,6 +308,24 @@ test('the internal rubric follows the queued wording from worker prompt to each 
   assert.match(current.prompt, /Preserve qualifications like "where possible"/);
   assert.match(current.questions, /Which connections, if any, should we restrict\?/);
   assert.equal(current.pkg.injects[1]!.title, 'Should we restrict any connections?');
+  const scope = current.pkg.injects[1]!;
+  const operations = scope.roleBodies!.find((r) => r.roleId === 'engineering-projects')!;
+  const contact = 'Who would you contact for a decision on restricting connections, and how?';
+  assert.ok(operations.body.includes(contact));
+  assert.match(operations.body, /How would you check their identity\? What if they do not reply\?/);
+  assert.match(
+    scope.evaluationCriteria!.join(' '),
+    /identity check and a fallback if the decision maker/,
+  );
+  assert.ok(current.prompt.includes(contact));
+  const shown = 'A customer asks for a call back.\n' + operations.body;
+  assert.equal(
+    releasedPromptStart({ ...queued, plan: withPrivacy }, scope, operations.roleId, shown),
+    shown.indexOf('Discussion:\n'),
+  );
+  assert.ok(
+    current.pkg.injects[3]!.roleBodies!.some((r) => r.body.includes('Who will you contact, how')),
+  );
   assert.match(current.prompt, /opening briefingEvidence ONLY.*Do not repeat/);
   assert.match(
     current.prompt,
@@ -323,6 +356,20 @@ test('the internal rubric follows the queued wording from worker prompt to each 
   assert.match(current.criteria, /checks before reconnection from approval for normal use/);
 
   // A worker starting after an upgrade must not change an earlier request's rubric.
+  const oldContact: PackageDraft = {
+    ...queued,
+    id: 'before-contact-clarification',
+    branchWordingVersion: 'decision-evidence-4',
+  };
+  delete oldContact.schemaVersion;
+  store.transaction(() => store.generation.save(oldContact, 'generation-requested'));
+  const v4 = complete(oldContact, withPrivacy);
+  assert.equal(v4.version, 'internal-support-4-scope-1');
+  assert.ok(!v4.prompt.includes(contact));
+  assert.ok(
+    v4.pkg.injects[1]!.roleBodies!.some((r) => r.body.includes('Who will you contact, how')),
+  );
+  assert.match(v4.criteria, /Uses the contact plan without treating a planned call as a reply/);
   const previous: PackageDraft = {
     ...queued,
     id: 'previous-job',
@@ -391,9 +438,18 @@ test('a confirmed five-answer intake alone can reach a locked internal exercise'
     reviewRevision: confirmed.intake.draft.revision,
     reviewHash: confirmed.intake.contentHash,
   };
-  // Rebind this test process to the exact confirmed profile, like the operator.
-  service = new GenerationService(store, target, true);
-  const { id } = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+  // Existing installations can pin the confirmation itself. New exports pin its input.
+  assert.deepEqual(new GenerationService(store, target, true).context(actor).target, target);
+  const exported = intake.packageTarget(actor, initial.draft.id);
+  service = new GenerationService(store, exported, true);
+  for (const stale of [
+    { ...exported, reviewHash: confirmed.intake.contentHash },
+    { ...exported, reviewRevision: initial.draft.revision, reviewHash: initial.contentHash },
+  ]) {
+    assert.throws(() => new GenerationService(store, stale, true).context(actor), /source review/);
+    assert.throws(() => service.requireTarget(actor, stale), /source review/);
+  }
+  const { id } = service.generate(actor, { ...exported, commandId: randomUUID() }).draft;
   assert.equal(service.claim()?.id, id);
   const output = withFollowUps(generationPlan(target));
   const { claims, entities } = profile.environment!;
@@ -627,6 +683,8 @@ function database(fn: (db: DatabaseSync) => void) {
 }
 
 test('generation binding rejects every non-pinned profile ID revision and hash', async () => {
+  assert.equal((await query('/api/profiles')).json()[0].profileId, generationTarget.profileId);
+  assert.equal((await query('/api/packages/example', binding())).statusCode, 409);
   for (const changed of [
     { profileId: 'example-sme-01' },
     { profileRevisionId: 'profile-r1' },
@@ -636,7 +694,26 @@ test('generation binding rejects every non-pinned profile ID revision and hash',
     assert.equal(response.statusCode, 409, response.body);
   }
   assert.equal(store.generation.list().length, 0);
-  assert.equal((await query('/api/packages', binding())).statusCode, 200);
+  const url = '/api/packages';
+  const input = binding();
+  assert.equal((await query(url, input)).statusCode, 409);
+  assert.equal((await query(url + '/preview', input, 'player-it')).statusCode, 403);
+  const result = await query(url + '/preview', input);
+  assert.equal(result.statusCode, 200, result.body);
+  const preview = result.json();
+  assert.equal(preview.operation, 'exercise');
+  assert.equal(preview.destination, 'subscription');
+  assert.match(preview.data, /Engineering service/);
+  assert.equal((await query(url, binding(), 'facilitator', preview.hash)).statusCode, 409);
+  assert.equal(store.generation.list().length, 0);
+  assert.equal((await query(url, input, 'facilitator', preview.hash)).statusCode, 200);
+  assert.equal((await query(url, input, 'facilitator', preview.hash)).statusCode, 200);
+  assert.equal(store.generation.list().length, 1);
+  const job = service.claim()!;
+  assert.equal(
+    preview.prompt,
+    generationPrompt(job.profile, job.target, job.familyId, job.branchWordingVersion),
+  );
 });
 test('generation requires the exact current confirmation', () => {
   database((db) =>

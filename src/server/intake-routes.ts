@@ -1,9 +1,13 @@
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance } from 'fastify';
+import { AiReviewSchema } from '../contracts/ai-review.js';
+import { PackageTargetSchema } from '../contracts/generation.js';
+import { requireAiReview } from './ai-review.js';
 import { IdSchema, ErrorSchema } from '../contracts/profile.js';
 import {
   CreateIntakeSchema,
   AnswerIntakeSchema,
+  InterviewIntakeSchema,
   UploadSourceSchema,
   ReviewIntakeSchema,
   ExtractIntakeSchema,
@@ -13,6 +17,7 @@ import {
   IntakeListSchema,
   type CreateIntake,
   type AnswerIntake,
+  type InterviewIntake,
   type UploadSource,
   type ReviewIntake,
   type IntakeCommand,
@@ -45,6 +50,12 @@ export function registerIntakeRoutes(
     { schema: { params, response: { 200: IntakeViewSchema, ...errors } } },
     async (request) => service.get(sessions.actor(request.cookies.ttx_session), request.params.id),
   );
+  app.get<{ Params: { id: string } }>(
+    '/api/intakes/:id/package-target',
+    { schema: { params, response: { 200: PackageTargetSchema, ...errors } } },
+    async (request) =>
+      service.packageTarget(sessions.actor(request.cookies.ttx_session), request.params.id),
+  );
   app.post<{ Params: { id: string }; Body: UploadSource }>(
     '/api/intakes/:id/sources',
     {
@@ -62,6 +73,23 @@ export function registerIntakeRoutes(
     async (request) =>
       service.answer(sessions.actor(request.cookies.ttx_session), request.params.id, request.body),
   );
+  app.post<{ Params: { id: string }; Body: InterviewIntake }>(
+    '/api/intakes/:id/interview',
+    {
+      bodyLimit: 180_000,
+      schema: {
+        params,
+        body: InterviewIntakeSchema,
+        response: { 200: IntakeViewSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.interview(
+        sessions.actor(request.cookies.ttx_session),
+        request.params.id,
+        request.body,
+      ),
+  );
   app.post<{ Params: { id: string }; Body: ReviewIntake }>(
     '/api/intakes/:id/review',
     {
@@ -72,12 +100,27 @@ export function registerIntakeRoutes(
       service.review(sessions.actor(request.cookies.ttx_session), request.params.id, request.body),
   );
   app.post<{ Params: { id: string }; Body: IntakeCommand }>(
+    '/api/intakes/:id/extract/preview',
+    { schema: { params, body: ExtractIntakeSchema, response: { 200: AiReviewSchema, ...errors } } },
+    async (request) =>
+      service.previewExtraction(
+        sessions.actor(request.cookies.ttx_session),
+        request.params.id,
+        request.body,
+      ),
+  );
+  app.post<{ Params: { id: string }; Body: IntakeCommand }>(
     '/api/intakes/:id/extract',
     {
       schema: { params, body: ExtractIntakeSchema, response: { 200: IntakeViewSchema, ...errors } },
     },
     async (request) =>
-      service.extract(sessions.actor(request.cookies.ttx_session), request.params.id, request.body),
+      service.extract(
+        sessions.actor(request.cookies.ttx_session),
+        request.params.id,
+        request.body,
+        requireAiReview(request),
+      ),
   );
   app.post<{ Params: { id: string }; Body: ConfirmIntake }>(
     '/api/intakes/:id/confirm',

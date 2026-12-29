@@ -7,6 +7,7 @@ import { aimQuestions } from '../src/contracts/intake-guidance.js';
 import type { Intake } from '../src/contracts/intake.js';
 import type { Evidence } from '../src/contracts/profile.js';
 import { parseSource } from '../src/server/intake-parsers.js';
+import { merlionProfile } from '../src/server/merlion-profile.js';
 
 const file = new URL(
   '../docs/organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf',
@@ -14,6 +15,41 @@ const file = new URL(
 );
 const bytes = readFileSync(file);
 const parsed = await parseSource({ format: 'pdf', content: bytes.toString('base64') });
+test('the Merlion example quotes the two current teaching PDFs and keeps its exercise clock separate', async () => {
+  const diagram = readFileSync(new URL('01-Merlion-Network-Diagram.pdf', file));
+  const network = await parseSource({ format: 'pdf', content: diagram.toString('base64') });
+  const references = [
+    ...merlionProfile.statements,
+    ...merlionProfile.environment!.entities,
+  ].flatMap((item) => item.evidence);
+  const compact = (text: string) => text.replace(/\s+/g, ' ');
+  for (const [id, data, document] of [
+    ['irp', bytes, parsed],
+    ['network', diagram, network],
+  ] as const) {
+    assert.equal(
+      merlionProfile.sources.find((s) => s.id === id)?.contentHash,
+      createHash('sha256').update(data).digest('hex'),
+    );
+    const citations = references.filter((r) => r.sourceId === id);
+    assert.ok(citations.length);
+    for (const ref of citations) {
+      const page = ref.locator.split(',')[0]!.toLowerCase();
+      assert.ok(
+        document.units.some(
+          (u) => u.locator.startsWith(page + ';') && compact(u.text).includes(compact(ref.excerpt)),
+        ),
+        ref.locator,
+      );
+    }
+  }
+  assert.deepEqual(
+    references.filter((r) => r.sourceId === 'setup').map((e) => e.locator),
+    ['Exercise start'],
+  );
+  assert.equal(merlionProfile.statements.find((s) => s.id === 'test-result')?.status, 'unknown');
+  assert.equal(merlionProfile.statements.find((s) => s.id === 'protection')?.status, 'unknown');
+});
 const page = parsed.units.find((u) => u.locator === 'page 6; text segment 1')!;
 const paper: Evidence = {
   sourceId: 'plan',

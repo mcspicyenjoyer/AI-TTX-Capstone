@@ -93,6 +93,8 @@ export async function command(
 }
 export async function prepare(page: Page, baseURL: string, paused = false) {
   await login(page, 'facilitator');
+  await page.getByLabel('Organisation to review').selectOption('example-sme-01');
+  await expect(page.getByRole('heading', { name: 'Example SME 01' })).toBeVisible();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Confirm profile', exact: true }).click();
   await expect(page.getByText('Profile confirmed', { exact: true })).toBeVisible();
@@ -114,6 +116,20 @@ export async function prepare(page: Page, baseURL: string, paused = false) {
   if (paused) await command(page, baseURL, 'pause');
   await page.getByRole('button', { name: 'Exercises', exact: true }).click();
   await expect(page.locator('.run-meta')).toBeVisible();
+}
+export async function approveAi(page: Page, expected: RegExp) {
+  const dialog = page.getByRole('dialog', { name: 'Review AI request' });
+  await expect(dialog).toContainText('ChatGPT subscription via Codex');
+  const info = dialog.getByRole('tabpanel', { name: 'Information' });
+  await expect(info).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  await dialog.getByRole('tab', { name: 'Exact prompt' }).click();
+  const prompt = dialog.getByRole('tabpanel', { name: 'Exact prompt' }).locator('pre').last();
+  await expect(prompt).toContainText(expected);
+  const text = await prompt.textContent();
+  await dialog.getByRole('button', { name: 'Send to ChatGPT' }).click();
+  await expect(dialog).not.toBeVisible();
+  return text;
 }
 export async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -3,6 +3,8 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  Download,
+  Quote,
   Pencil,
   Plus,
   RefreshCw,
@@ -15,6 +17,7 @@ import type { Static } from '@sinclair/typebox';
 import {
   AarListSchema,
   AarViewSchema,
+  WorksheetSchema,
   findingCategories,
   type AarFinding,
   type AarView,
@@ -25,26 +28,39 @@ import type { RecordReportView } from '../contracts/record-report.js';
 import {
   finalResponses,
   isResponseDraft,
+  responseDraftMethod,
   localResponsesVersion,
   supportingNotes,
 } from '../contracts/aar-responses.js';
-import { findingDefault } from './aar-draft.js';
+import { citationFields, findingDefault, sourceFits, startFollowUp } from './aar-draft.js';
 import { ApiError, request } from './api.js';
+import { useAiReview } from './ai-review.js';
 import { date } from './exercise-format.js';
 import { useCanLeave, useUnsavedGuard } from './unsaved-guard.js';
 import { Citation } from './record-citation.js';
 import {
   aarReviewChecks,
+  openPointLinks,
+  pairedFindingLabel,
+  relatedReplySource,
+  replyCoverage,
   responseLimits,
   sameLink,
   supersededEvidence,
   type ConfirmedLink,
+  type OpenPointLink,
+  type ResponseLimit,
 } from '../contracts/aar-review-checks.js';
 import { AarChecks } from './aar-checks.js';
 import { AarPrint } from './aar-print.js';
 import './report.css';
 
-import { recordFieldLabel, recordTitles, draftStatus, reviewDecision } from './record-language.js';
+import {
+  recordFieldLabel,
+  recordTitles,
+  draftStatus,
+  reviewDecision,
+} from '../contracts/record-language.js';
 
 const categoryLabels: Record<AarFinding['category'], string> = {
   'team-decision': 'Team decisions',
@@ -57,6 +73,7 @@ const categoryLabels: Record<AarFinding['category'], string> = {
 function Finding({
   value,
   snapshot,
+  positions,
   limits,
   notes,
   move,
@@ -68,6 +85,7 @@ function Finding({
 }: {
   value: AarFinding;
   snapshot: RecordReportView;
+  positions: number[];
   limits: ReturnType<typeof responseLimits>;
   notes: ReturnType<typeof supportingNotes>;
   move?: () => void;
@@ -77,6 +95,10 @@ function Finding({
   onChange: (value: AarFinding) => void;
   remove: () => void;
 }) {
+  const sources = editing
+    ? snapshot.report.records.filter((r) => sourceFits(r, value.category, positions))
+    : [];
+  const context = pairedFindingLabel(snapshot, value);
   return (
     <div className="aar-finding" data-finding-id={value.id}>
       {editing ? (
@@ -88,11 +110,17 @@ function Finding({
               onChange({ ...value, category: e.target.value as AarFinding['category'] })
             }
           >
-            {findingCategories.map((key) => (
-              <option key={key} value={key}>
-                {categoryLabels[key]}
-              </option>
-            ))}
+            {findingCategories
+              .filter(
+                (key) =>
+                  !strength ||
+                  !['profile-gap', 'exercise-gap', 'origin-not-established'].includes(key),
+              )
+              .map((key) => (
+                <option key={key} value={key}>
+                  {categoryLabels[key]}
+                </option>
+              ))}
           </select>
           {move && (
             <button
@@ -111,9 +139,17 @@ function Finding({
       ) : (
         <h5>{categoryLabels[value.category]}</h5>
       )}
+      {context && <p>{context}</p>}
       {value.evidence.map((evidence, index) => {
         const record = snapshot.report.records.find((r) => r.id === evidence.recordId);
         const original = record?.fields.find((f) => f.label === evidence.field)?.value;
+        const available = record && sources.includes(record);
+        function setQuote(quote: string) {
+          onChange({
+            ...value,
+            evidence: value.evidence.map((item, i) => (i === index ? { ...item, quote } : item)),
+          });
+        }
         return (
           <div key={index} className="aar-evidence">
             {earlier.has(evidence.recordId) && <strong>Earlier version, since replaced</strong>}
@@ -122,20 +158,32 @@ function Finding({
                 <label>
                   Record
                   <select
-                    value={evidence.recordId}
+                    value={available ? evidence.recordId : ''}
                     onChange={(e) => {
-                      const source = snapshot.report.records.find((r) => r.id === e.target.value)!;
+                      const source = sources.find((r) => r.id === e.target.value)!;
+                      const fields = citationFields(source);
+                      const initial =
+                        fields.find((f) =>
+                          ['actions', 'observations', 'rationale', 'notes'].includes(f.label),
+                        ) ?? fields[0]!;
                       onChange({
                         ...value,
                         evidence: value.evidence.map((item, i) =>
                           i === index
-                            ? { recordId: source.id, field: source.fields[0]!.label, quote: '' }
+                            ? { recordId: source.id, field: initial.label, quote: '' }
                             : item,
                         ),
                       });
                     }}
                   >
-                    {snapshot.report.records.map((r) => (
+                    {!available && (
+                      <option value="" disabled>
+                        {sources.length
+                          ? 'Choose a record for this category'
+                          : 'No matching record. Choose another category.'}
+                      </option>
+                    )}
+                    {sources.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.position ? `Update ${r.position} / ` : ''}
                         {recordTitles[r.kind]} / {r.id}
@@ -147,6 +195,7 @@ function Finding({
                   Field
                   <select
                     value={evidence.field}
+                    disabled={!available}
                     onChange={(e) =>
                       onChange({
                         ...value,
@@ -156,11 +205,12 @@ function Finding({
                       })
                     }
                   >
-                    {record?.fields.map((f) => (
-                      <option key={f.label} value={f.label}>
-                        {recordFieldLabel(f.label)}
-                      </option>
-                    ))}
+                    {record &&
+                      citationFields(record).map((f) => (
+                        <option key={f.label} value={f.label}>
+                          {recordFieldLabel(f.label)}
+                        </option>
+                      ))}
                   </select>
                 </label>
                 <details>
@@ -170,19 +220,27 @@ function Finding({
                 <label>
                   Exact excerpt
                   <textarea
+                    disabled={!available}
                     rows={3}
                     maxLength={3000}
                     value={evidence.quote}
-                    onChange={(e) =>
-                      onChange({
-                        ...value,
-                        evidence: value.evidence.map((item, i) =>
-                          i === index ? { ...item, quote: e.target.value } : item,
-                        ),
-                      })
-                    }
+                    onChange={(e) => setQuote(e.target.value)}
                   />
                 </label>
+                {available && evidence.quote.trim() && !original?.includes(evidence.quote) && (
+                  <p role="status">The excerpt does not match this field.</p>
+                )}
+                {available && original?.trim() && original.length <= 3000 && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={original === evidence.quote}
+                    onClick={() => setQuote(original)}
+                  >
+                    <Quote size={16} />
+                    Use full field
+                  </button>
+                )}
                 <button
                   type="button"
                   className="icon-button"
@@ -248,13 +306,82 @@ function Finding({
 }
 type Person = { id: string; name: string };
 
-function OpenPoint({ note }: { note?: { id: string; text: string } | undefined }) {
+function OpenPoint({ note }: { note: ResponseLimit | undefined }) {
   return note ? (
     <p>
-      <strong>Left open by the facilitator: </strong>
+      <strong>Open at {note.update}: </strong>
       {note.text} <Citation id={note.id} />
     </p>
   ) : null;
+}
+
+// Compare requests across objectives without treating them as evidence for
+// another objective or adding unselected material to the reviewed report.
+function QuestionsByUpdate({
+  rows,
+  points,
+  onFollowUp,
+  output,
+}: {
+  rows: ReturnType<typeof replyCoverage>['rows'];
+  points: OpenPointLink[];
+  onFollowUp: ((point: OpenPointLink) => void) | undefined;
+  output: ReviewedAarOutput;
+}) {
+  const questions = rows.flatMap(({ response, disposition, update }) => {
+    const request = response.fields.find((f) => f.label === 'informationRequests')?.value;
+    const open = points.find((p) => p.recordId === disposition.id);
+    return request?.trim() || open
+      ? [{ update, request, open, team: response.id, note: disposition.id }]
+      : [];
+  });
+  if (!questions.length) return null;
+  const unlinked = points.filter((p) => !p.linked).length;
+  return (
+    <details className="aar-questions">
+      <summary>
+        Team requests and open points by update
+        {unlinked > 0 && ' / Without a linked proposal: ' + unlinked}
+      </summary>
+      {questions.map(({ update, request, open, team, note }) => (
+        <div key={team}>
+          <h4>{update}</h4>
+          {request?.trim() && (
+            <p className="aar-quote">
+              <Citation id={team} label="Team request" />: {request}
+            </p>
+          )}
+          {open && (
+            <p className="aar-quote">
+              <Citation id={note} label="Open at the time" />: {open.gap}
+            </p>
+          )}
+          {open && !open.linked && (
+            <p>
+              <strong>No linked proposal.</strong>{' '}
+              {onFollowUp && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={
+                    !open.pending &&
+                    (output.improvementActions.length >= 12 ||
+                      (!open.findingId &&
+                        output.objectives.find((o) => o.objectiveId === open.objectiveId)
+                          ?.areasForImprovement.length === 4))
+                  }
+                  onClick={() => onFollowUp(open)}
+                >
+                  {open.pending ? <Pencil size={15} /> : <Plus size={15} />}
+                  {open.pending ? 'Finish proposal' : 'Add follow-up'} for {update}
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+      ))}
+    </details>
+  );
 }
 
 // Highlight cited fields in exercise order, not the order chosen by the draft author.
@@ -265,41 +392,58 @@ function ExecutiveSummary({
   limits,
   earlier,
   responses,
+  coverage,
 }: {
   output: ReviewedAarOutput;
   snapshot: RecordReportView;
   limits: ReturnType<typeof responseLimits>;
   earlier: ReturnType<typeof supersededEvidence>;
   responses: boolean;
+  coverage: ReturnType<typeof replyCoverage>;
 }) {
   const { report } = snapshot;
   const records = new Map(report.records.map((record) => [record.id, record]));
   const improvements = output.objectives.flatMap((o) => o.areasForImprovement);
-  const findings = [...output.objectives.flatMap((o) => o.strengths), ...improvements];
-  function latestCited(items: AarFinding[], kind: 'response' | 'disposition', field: string) {
-    const cited = new Set(
-      items.flatMap((f) => f.evidence.filter((e) => e.field === field).map((e) => e.recordId)),
-    );
+  function latestGap() {
+    // A later open point takes precedence over an observation from an earlier decision.
+    const preferred = responses ? 'unresolvedGaps' : 'observations';
+    const cited = new Map<string, string>();
+    for (const { evidence } of improvements) {
+      for (const { recordId, field } of evidence) {
+        if (field !== 'unresolvedGaps' && field !== 'observations') continue;
+        if (field === preferred || !cited.has(recordId)) cited.set(recordId, field);
+      }
+    }
     const id = report.timeline.findLast(
-      (key) => cited.has(key) && !earlier.has(key) && records.get(key)?.kind === kind,
+      (key) => cited.has(key) && !earlier.has(key) && records.get(key)?.kind === 'disposition',
     );
-    const record = id && records.get(id);
+    return id ? excerpt(id, cited.get(id)!) : null;
+  }
+  function excerpt(id: string, field: string, label?: string) {
+    const record = records.get(id);
     const text = record && record.fields.find((f) => f.label === field)?.value;
     return record && text ? (
       <>
         <blockquote className="aar-quote">{text}</blockquote>
         <Citation
           id={record.id}
-          label={'Update ' + record.position + ' · ' + recordTitles[record.kind]}
+          label={label ?? 'Update ' + record.position + ' · ' + recordTitles[record.kind]}
         />
         <OpenPoint note={limits.get(record.id)} />
       </>
     ) : null;
   }
-  const decision = latestCited(findings, 'response', 'actions');
-  const gap =
-    latestCited(improvements, 'disposition', responses ? 'unresolvedGaps' : 'observations') ??
-    latestCited(improvements, 'disposition', responses ? 'observations' : 'unresolvedGaps');
+  const last = coverage.latest;
+  const decision =
+    last &&
+    excerpt(
+      last.response.id,
+      'actions',
+      last.update +
+        ' · Team response' +
+        (coverage.uncited.has(last.response.id) ? ' (context only)' : ''),
+    );
+  const gap = latestGap();
   return (
     <section className="aar-summary" aria-label="Executive summary">
       <div>
@@ -322,10 +466,11 @@ function ExecutiveSummary({
 
 // Assigning an owner needs a due date; clearing the owner returns the action to a proposal.
 function withOwner(action: ImprovementAction, owner: string, dueDate: string): ImprovementAction {
-  const { id, findingIds, proposal } = action;
+  const { id, findingIds, proposal, relatedReply } = action;
+  const base = { id, findingIds, proposal, ...(relatedReply ? { relatedReply } : {}) };
   return owner
-    ? { id, findingIds, proposal, status: 'assigned', owner, dueDate }
-    : { id, findingIds, proposal, status: 'proposed', owner: '' };
+    ? { ...base, status: 'assigned', owner, dueDate }
+    : { ...base, status: 'proposed', owner: '' };
 }
 function AarReview({
   view,
@@ -342,6 +487,8 @@ function AarReview({
 }) {
   const record = view.record;
   const responses = isResponseDraft(record.promptVersion);
+  const boundary = snapshot.report.records.find((r) => r.kind === 'boundary');
+  const practice = boundary?.fields.find((f) => f.label === 'practiceLimit')?.value;
   const initial: ReviewedAarOutput = record.review?.output ??
     record.proposal ?? {
       scope: 'discussion-only',
@@ -358,6 +505,19 @@ function AarReview({
   const savedLinks = record.review?.confirmedLinks ?? [];
   const [confirmedLinks, setLinks] = useState<ConfirmedLink[]>(savedLinks);
   const limits = responseLimits(output, snapshot);
+  const coverage = replyCoverage(snapshot, output);
+  const available = record.proposal?.decisionContext ?? [];
+  const kept = output.decisionContext ?? [];
+  const additional = coverage.rows.filter(({ response }) =>
+    (editing ? available : kept).includes(response.id),
+  );
+  function keepReply(id: string, keep: boolean) {
+    const next = { ...output };
+    const selected = available.filter((item) => (item === id ? keep : kept.includes(item)));
+    if (selected.length) next.decisionContext = selected;
+    else delete next.decisionContext;
+    setOutput(next);
+  }
   const earlier = supersededEvidence(snapshot);
   const issues = aarReviewChecks(output, snapshot).filter(
     (issue) => issue.kind !== 'link' || !confirmedLinks.some((link) => sameLink(link, issue)),
@@ -370,7 +530,7 @@ function AarReview({
       const finding = draft.objectives
         .flatMap((o) => o.areasForImprovement)
         .find((f) => f.id === link.findingId);
-      return JSON.stringify([action?.proposal, action?.findingIds, finding]);
+      return JSON.stringify([action?.proposal, action?.findingIds, action?.relatedReply, finding]);
     };
     if (confirmedLinks.length) {
       const checks = aarReviewChecks(next, snapshot);
@@ -424,7 +584,30 @@ function AarReview({
   ).length;
   const needsLink = (action: ImprovementAction) =>
     !action.findingIds.length || action.findingIds.some((id) => !findings.some((f) => f.id === id));
-  const unresolved = issues.length > 0 || output.improvementActions.some(needsLink);
+  const unresolved =
+    !findingCount ||
+    output.objectives.some((o, index) =>
+      [...o.strengths, ...o.areasForImprovement].some((f) =>
+        f.evidence.some((e) => {
+          const source = snapshot.report.records.find((r) => r.id === e.recordId);
+          return (
+            !e.quote.trim() ||
+            !source ||
+            !sourceFits(source, f.category, snapshot.report.objectives[index]!.positions) ||
+            !citationFields(source).some(
+              (field) => field.label === e.field && field.value.includes(e.quote),
+            )
+          );
+        }),
+      ),
+    ) ||
+    issues.length > 0 ||
+    output.improvementActions.some(
+      (a) =>
+        needsLink(a) ||
+        !a.proposal.trim() ||
+        (a.relatedReply && !relatedReplySource(snapshot, output, a)),
+    );
   const missingDueDate = output.improvementActions.some(
     (action) => action.status === 'assigned' && !/^\d{4}-\d{2}-\d{2}$/.test(action.dueDate),
   );
@@ -433,6 +616,51 @@ function AarReview({
       ...output,
       improvementActions: output.improvementActions.map((a, i) => (i === index ? action : a)),
     });
+  function addFollowUp(point: OpenPointLink) {
+    const next = startFollowUp(output, point);
+    if (next) setOutput(next);
+    const index = next
+      ? next.improvementActions.length - 1
+      : output.improvementActions.findIndex((a) => a.id === point.pending);
+    if (index >= 0)
+      requestAnimationFrame(() => document.getElementById('aar-action-' + index)?.focus());
+  }
+  function relatedEvidence(action: ImprovementAction, index: number) {
+    if (!action.relatedReply) return null;
+    const source = relatedReplySource(snapshot, output, action);
+    return (
+      <div>
+        {source ? (
+          <>
+            <Citation
+              id={source.recordId}
+              label={'Related: ' + source.update + ' / ' + recordFieldLabel(source.field)}
+            />
+            <blockquote className="aar-related-quote">{source.quote}</blockquote>
+          </>
+        ) : (
+          <p className="error">
+            The open point or the related team field is no longer cited. Restore the evidence or
+            remove this link.
+          </p>
+        )}
+        {editing && (
+          <button
+            type="button"
+            className="icon-button"
+            title="Remove related reply"
+            onClick={() => {
+              const next = { ...action };
+              delete next.relatedReply;
+              setAction(index, next);
+            }}
+          >
+            <X size={15} />
+          </button>
+        )}
+      </div>
+    );
+  }
   function review(decision: 'accept' | 'edit' | 'reject' | 'override') {
     submit('/' + record.id + '/review', {
       expectedRevision: record.revision,
@@ -473,11 +701,26 @@ function AarReview({
           record.review?.output && <AarPrint view={view} snapshot={snapshot} people={people} />}
       </header>
       <p className="aar-scope">
+        {practice}{' '}
         {responses && record.proposal && (
           <>
             {record.promptVersion === localResponsesVersion ? 'Local Qwen' : 'ChatGPT'} draft from
-            five final responses and reviews. The draft lists proposed steps as strengths and open
-            decisions as areas for improvement. It does not rate the team.{' '}
+            five final responses and reviews. {responseDraftMethod(record.promptVersion)} An issue
+            raised earlier may have been resolved later. This is not a check against the full
+            plan.{' '}
+          </>
+        )}
+        Final team replies cited: {coverage.cited} of {coverage.total} in findings.{' '}
+        {!editing && coverage.uncited.size > 0 && (
+          <>
+            Not cited directly in findings:{' '}
+            {[...coverage.uncited].map(([id, label], i) => (
+              <span key={id}>
+                {i > 0 && ', '}
+                <Citation id={id} label={label} />
+              </span>
+            ))}
+            .{' '}
           </>
         )}
         This review covers the discussion, not actions taken or services restored.{' '}
@@ -488,11 +731,18 @@ function AarReview({
         <ExecutiveSummary
           output={output}
           snapshot={snapshot}
+          coverage={coverage}
           limits={limits}
           earlier={earlier}
           responses={responses}
         />
       )}
+      <QuestionsByUpdate
+        rows={coverage.rows}
+        points={openPointLinks(snapshot, output)}
+        output={output}
+        onFollowUp={editing && !disabled ? addFollowUp : undefined}
+      />
       <fieldset className="aar-editor" disabled={disabled}>
         <AarChecks
           issues={issues}
@@ -504,14 +754,48 @@ function AarReview({
             requestAnimationFrame(() => document.getElementById('aar-action-' + index)?.focus());
           }}
         />
+        {!!additional.length && (
+          <details className="aar-context" open={editing}>
+            <summary>Decision context ({kept.length})</summary>
+            <p>
+              These closing statements were not quoted in full as team decisions in the original
+              draft. They are not ratings.
+            </p>
+            {additional.map(({ response, update }) => (
+              <div key={response.id}>
+                {editing ? (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={kept.includes(response.id)}
+                      onChange={(e) => keepReply(response.id, e.target.checked)}
+                    />
+                    Keep {update} as context
+                  </label>
+                ) : (
+                  <strong>{update}</strong>
+                )}{' '}
+                <Citation id={response.id} />
+                <blockquote>
+                  {citationFields(response).map(
+                    ({ label, value }) =>
+                      value.trim() && (
+                        <p key={label}>
+                          <strong>{recordFieldLabel(label)}: </strong>
+                          {value}
+                        </p>
+                      ),
+                  )}
+                </blockquote>
+                <OpenPoint note={limits.get(response.id)} />
+              </div>
+            ))}
+          </details>
+        )}
         <details className="aar-findings" open={editing}>
           <summary>Supporting findings ({findingCount}) and evidence</summary>
           <p>
-            {
-              snapshot.report.records
-                .find((r) => r.kind === 'boundary')
-                ?.fields.find((f) => f.label === 'clarificationLimit')?.value
-            }{' '}
+            {boundary?.fields.find((f) => f.label === 'clarificationLimit')?.value}{' '}
             <Citation id={snapshot.report.id} />
           </p>
           {output.objectives.map((objective, oi) => (
@@ -533,6 +817,7 @@ function AarReview({
                     <Finding
                       key={finding.id}
                       value={finding}
+                      positions={snapshot.report.objectives[oi]!.positions}
                       notes={context}
                       strength={section === 'strengths'}
                       move={moveDecision(oi, section, finding)}
@@ -653,6 +938,7 @@ function AarReview({
                         )}
                       </td>
                       <td data-label="Evidence">
+                        {relatedEvidence(action, index)}
                         {needsLink(action) && (
                           <p className="error">
                             Choose a supporting finding or remove this action.
@@ -822,11 +1108,17 @@ function AarReview({
           )}
         </section>
         <details className="aar-options">
-          <summary>Does the response plan need to change?</summary>
+          <summary>
+            {practice
+              ? 'Does the current practice need to change?'
+              : 'Does the response plan need to change?'}
+          </summary>
           <p>
-            Was the question asked? Did the right person have the information in time? Check the
-            answer against the plan before deciding what needs to change. Record the reason for
-            changing or keeping the current approach.
+            Was the question asked? Did the right person have the information in time?{' '}
+            {practice
+              ? 'Confirm the reported practice with the organiser and check any applicable procedure.'
+              : 'Check the answer against the plan before deciding what needs to change.'}{' '}
+            Record the reason for changing or keeping the current approach.
           </p>
           <p>
             For{' '}
@@ -841,6 +1133,12 @@ function AarReview({
             change will be checked. A draft alone does not show that the review took place.
           </p>
         </details>
+        {!findingCount && (
+          <p role="status">
+            A reviewed report needs at least one cited finding. A facilitator observation can
+            document why a decision was not assessed.
+          </p>
+        )}
         {!record.proposal && (
           <p>
             Submitting this manual review records your decision as facilitator. It is not a
@@ -901,9 +1199,12 @@ export function AarWorkspace({
   const eligible = !!finalResponses(snapshot);
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState<{ path: string; body: Record<string, unknown> } | null>(
-    null,
-  );
+  const ai = useAiReview(onSessionExpired);
+  const [pending, setPending] = useState<{
+    path: string;
+    body: Record<string, unknown>;
+    reviewHash?: string;
+  } | null>(null);
   const generation = useRef(0);
   const canLeave = useCanLeave();
   const locked = disabled || busy || !!pending;
@@ -930,7 +1231,7 @@ export function AarWorkspace({
     setBusy(true);
     setError('');
     try {
-      const view = await request(AarViewSchema, command.path, command.body);
+      const view = await request(AarViewSchema, command.path, command.body, command.reviewHash);
       setPending(null);
       setSelected(view.record.id);
       await reload();
@@ -950,7 +1251,10 @@ export function AarWorkspace({
   }
   function submit(suffix: string, body: Record<string, unknown>) {
     if (locked || (suffix === '' && !canLeave())) return;
-    void perform({ path: root + suffix, body: { ...body, commandId: crypto.randomUUID() } });
+    const command = { path: root + suffix, body: { ...body, commandId: crypto.randomUUID() } };
+    if (!suffix && body.mode !== 'manual') {
+      ai.open(command.path, command.body, (reviewHash) => void perform({ ...command, reviewHash }));
+    } else void perform(command);
   }
   useEffect(() => {
     void reload();
@@ -968,8 +1272,30 @@ export function AarWorkspace({
   const view = records.find((v) => v.record.id === selected) ?? records.at(-1);
   const drafting = view && ['queued', 'running'].includes(view.record.status);
   const fullRecord = !list?.localOnly && whole;
+  async function downloadWorksheet() {
+    setBusy(true);
+    setError('');
+    try {
+      const { text } = await request(WorksheetSchema, root + '/worksheet', {
+        snapshotId: snapshot.report.id,
+        snapshotHash: snapshot.hash,
+        ...(view && !drafting ? { draft: { id: view.record.id, hash: view.hash } } : {}),
+      });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      link.download = 'private-worksheet-' + snapshot.report.id + '.txt';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) onSessionExpired();
+      setError(cause instanceof Error ? cause.message : 'The worksheet could not be downloaded.');
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="aar-workspace" aria-label="After-action review workspace">
+      {ai.dialog}
       {(!view || drafting) && <h2>After-action review</h2>}
       <details className="aar-options" open={!view || view.record.status === 'failed'}>
         <summary>New report draft</summary>
@@ -1034,7 +1360,7 @@ export function AarWorkspace({
               <p className="aar-scope">
                 {list.localOnly ? 'Local Qwen' : 'ChatGPT'} receives the objectives, five final
                 replies and their facilitator reviews. The original wording stays attached. Debrief
-                notes are separate.
+                notes and the plan itself are not included.
               </p>
             ) : (
               <p role="status" className="aar-scope">
@@ -1114,6 +1440,16 @@ export function AarWorkspace({
           }}
         >
           <RefreshCw size={17} />
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          title="Download the rubric and after-action worksheet from saved records only"
+          disabled={locked || !list}
+          onClick={() => void downloadWorksheet()}
+        >
+          <Download size={17} />
+          Private worksheet
         </button>
         {pending && (
           <button disabled={disabled || busy} onClick={() => void perform(pending)}>

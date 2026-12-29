@@ -1,7 +1,9 @@
 // Offline case check, after npm run build. The reference excerpts are not model inputs.
 import assert from 'node:assert/strict';
+import console from 'node:console';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
 import { Value } from '@sinclair/typebox/value';
 import { FileFormatSchema } from '../dist/contracts/intake.js';
 import { GenerationService } from '../dist/server/generation-service.js';
@@ -175,6 +177,8 @@ try {
     ['Add deadline only', [net, plan, deadline], '1111110'],
     ['Add test history only', [net, plan, history], '1111101'],
     ['Drawing, plan and both answers', [net, plan, deadline, history], '1111111'],
+    // 27 December: hold both clarifications fixed and withhold the diagram.
+    ['Plan and both answers, no drawing', [plan, deadline, history], '1111111'],
   ];
   for (const [name, sources, expected] of observations) {
     const ids = new Set(sources.map((s) => s.id));
@@ -184,6 +188,18 @@ try {
     assert.equal(hits, expected, name);
     console.log(name + ': ' + hits);
   }
+
+  // A topology question is outside the seven decision checks. Test the source, not the live network.
+  const sharedNetwork = evidence(
+    net,
+    'page merlion-tampines; cell lan-intro',
+    'Staff, classroom and guest devices share this network.',
+  );
+  for (const source of [plan, deadline, history])
+    assert.ok(
+      !source.units.some((unit) => unit.text.replace(/\s+/g, ' ').includes(sharedNetwork.excerpt)),
+    );
+  console.log('Separate check: the shared-network statement is on the diagram only.');
 
   // An evaluator-coded projection of the ClassHub decision only, not an accepted SME profile.
   const entities = [

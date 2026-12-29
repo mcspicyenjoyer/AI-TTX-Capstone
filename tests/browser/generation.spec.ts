@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { test, expect, login } from './exercise-fixture.js';
+import { approveAi, test, expect, login } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { GenerationService } from '../../src/server/generation-service.js';
 import { contentHash } from '../../src/server/integrity.js';
@@ -16,7 +16,7 @@ test.use({ subscriptionEnabled: true, generationEnabled: true });
 test('a reconnection rule must reach the discussion in time, not only in an optional follow-up', async ({
   page,
   exerciseServer,
-}) => {
+}, info) => {
   const store = new Store(join(exerciseServer, 'ttx.sqlite'));
   try {
     const actor = store.loginIdentity('facilitator')!.actor;
@@ -24,7 +24,13 @@ test('a reconnection rule must reach the discussion in time, not only in an opti
     profile.profileId = 'browser-reconnection';
     const claims = profile.environment!.claims;
     claims.find((c) => c.id === 'fs-support')!.objectId = 'imran';
-    profile.sources.find((s) => s.id === 'test-plan')!.kind = 'irp';
+    const plan = profile.sources.find((s) => s.id === 'test-plan')!;
+    profile.sources.unshift(
+      { ...plan, id: 'continuity', title: 'Minimum service', kind: 'bcp' },
+      { ...plan, id: 'recovery', title: 'Restore test', kind: 'drp' },
+    );
+    plan.kind = 'irp';
+    plan.title = 'Call tree and decisions';
     const value = 'Check with the supervisor before reconnecting devices.';
     claims.push({
       ...claims.find((c) => c.id === 'it')!,
@@ -43,6 +49,12 @@ test('a reconnection rule must reach the discussion in time, not only in an opti
     expect(service.claim()?.id).toBe(id);
     const output = withFollowUps(generationPlan(target));
     output.facilitatorSupplierIds = [];
+    const restriction = output.positions[1]!;
+    restriction.messages
+      .find((m) => m.roleId === 'engineering-projects')!
+      .questions.push('verify-contact-route');
+    restriction.expectedActions.push('verify-contact-route');
+    restriction.evaluationCriteria.push('verify-contact-route');
     output.roles.find((r) => r.roleId === 'internal-it')!.briefingEvidence = [
       { claimId: 'fs-support', status: 'fact' },
     ];
@@ -78,6 +90,28 @@ test('a reconnection rule must reach the discussion in time, not only in an opti
         .getByLabel('Questions for Business leadership', { exact: true })
         .locator('option[value="check-personal-data"]'),
     ).toHaveCount(1);
+    await page.getByRole('tab', { name: /^2\. Should we restrict any connections\?/ }).click();
+    await page.getByRole('tab', { name: 'Service operations', exact: true }).click();
+    const contact = page.getByRole('tabpanel', { name: 'Service operations message' });
+    await expect(contact).toContainText(
+      'Who would you contact for a decision on restricting connections, and how?',
+    );
+    await expect(contact).toContainText(
+      'How would you check their identity? What if they do not reply?',
+    );
+    await expect(contact).not.toContainText('Who will you contact, how');
+    await expect(
+      page.getByText(/Gives a contact method, an identity check and a fallback/),
+    ).toBeVisible();
+    const size = page.viewportSize()!;
+    for (const viewport of [size, { width: 375, height: 812 }]) {
+      await page.setViewportSize(viewport);
+      await expect
+        .poll(() => contact.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+        .toBe(true);
+      await contact.screenshot({ path: info.outputPath('contact-' + viewport.width + '.png') });
+    }
+    await page.setViewportSize(size);
     await page.getByRole('tab', { name: /^5\. / }).click();
     await page
       .getByLabel('Evidence for Internal IT', { exact: true })
@@ -102,14 +136,24 @@ test('a reconnection rule must reach the discussion in time, not only in an opti
     await page.getByRole('button', { name: 'Save edit', exact: true }).click();
     await expect(notice).toContainText('Update 5: The team is asked');
     await page.getByRole('tab', { name: /^Briefing/ }).click();
-    await page.getByLabel('Plan being exercised', { exact: true }).selectOption('test-plan');
+    const choice = page.getByLabel('Plan being exercised', { exact: true });
+    await expect(choice).toHaveValue('');
+    await expect(choice.locator('option')).toHaveText([
+      'Select a confirmed source',
+      'Incident response plan: Call tree and decisions / draft-1',
+      'Business continuity plan: Minimum service / draft-1',
+      'Disaster recovery plan: Restore test / draft-1',
+    ]);
+    await choice.selectOption('test-plan');
     await page
       .getByLabel('Internal IT briefing', { exact: true })
       .selectOption(['fs-support', 'consult']);
     await page.getByRole('button', { name: 'Save briefing', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Save briefing', exact: true })).toBeDisabled();
     await expect(notice).toHaveCount(0);
-    const preview = service.get(actor, id).preview!;
+    const selected = service.get(actor, id);
+    expect(selected.draft.preparation?.exercisedPlanSourceId).toBe('test-plan');
+    const preview = selected.preview!;
     expect(preview.roles.find((r) => r.id === 'internal-it')!.briefing).toContain(value);
     const message = preview.injects[4]!.roleBodies!.find((r) => r.roleId === 'internal-it')!.body;
     expect(message).toContain('Who needs to be involved before reconnecting?');
@@ -196,6 +240,21 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   );
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Generate draft', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Review AI request' });
+  await expect(review).toContainText('Engineering service');
+  await expect(review).toContainText('TE-FS01');
+  await review.getByRole('button', { name: 'Cancel' }).click();
+  const cancelled = await page.request.get('/api/packages');
+  expect((await cancelled.json()).drafts).toHaveLength(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Generate draft', exact: true }).click();
+  await expect(review).toContainText('TE-FS01');
+  await expect(review.getByRole('button', { name: 'Send to ChatGPT' })).toBeInViewport();
+  expect(await review.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('ai-request-mobile.png') });
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.screenshot({ path: testInfo.outputPath('ai-request.png') });
+  await approveAi(page, /CONFIRMED PROFILE PACKET/);
   await expect(
     page.getByText('Waiting for the exercise draft to start.', { exact: true }),
   ).toBeVisible();

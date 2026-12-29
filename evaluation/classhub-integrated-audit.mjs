@@ -8,13 +8,14 @@ import { argv } from 'node:process';
 import { openIntegratedArchive, openCorrectedArchive } from './classhub-archive.mjs';
 import { checkRoutes } from './classhub-routes.mjs';
 import { opportunityGaps, reviewedPlan, reviewedReceipt } from './classhub-ten.mjs';
-import { aarReviewChecks } from '../src/contracts/aar-review-checks.js';
+import { aarReviewChecks, replyCoverage } from '../src/contracts/aar-review-checks.js';
 import { generationProviderSchema } from '../src/contracts/generation.js';
 import { claimChecks, reconnectionChecks } from '../src/contracts/reconciliation.js';
 import { validateAar, validateReviewedAar } from '../src/server/aar-content.js';
 import { codexOutputSchema } from '../src/server/codex-extraction.js';
 import { readStored } from '../src/server/validation.js';
 import { AarStore } from '../src/server/aar-store.js';
+import { AarService } from '../src/server/aar-service.js';
 import { ExerciseService } from '../src/server/exercise-service.js';
 import { ExerciseStore } from '../src/server/exercise-store.js';
 import {
@@ -434,12 +435,36 @@ try {
     field(one(records.filter((r) => r.kind === 'boundary')).id, 'excludedStaleInterpretations'),
     '1',
   );
-  const aar = new AarStore(db).list().map((r) => {
+  const aars = new AarStore(db);
+  const aar = aars.list().map((r) => {
     assert(!r.review && r.snapshotHash === snapshot.hash && r.snapshotId === snapshot.report.id);
     assert(r.runId === runId && r.ownerId === ownerId);
     assert.equal(r.promptVersion, corrected ? 'record-only-aar-9' : 'record-only-aar-8');
     if (r.status !== 'ready') return { status: r.status };
     const output = validateAar(r.proposal, snapshot);
+    const worksheet = new AarService({ ...store, aars, recordReports: reports }).worksheet(
+      actor,
+      runId,
+      {
+        snapshotId: snapshot.report.id,
+        snapshotHash: snapshot.hash,
+        draft: { id: r.id, hash: aars.get(r.id).hash },
+      },
+    );
+    assert.equal(worksheet.match(/^Update \d/gm)?.length, 8);
+    assert.equal(worksheet.match(/^Released question set:/gm)?.length, 15);
+    assert.equal(worksheet.match(/^ {2}\| Discussion:/gm)?.length, 15);
+    assert.equal(worksheet.match(/^Criterion \//gm)?.length, 15);
+    assert.equal(worksheet.match(/^Information only\./gm)?.length, 3);
+    const coverage = replyCoverage(snapshot, output);
+    assert.equal(coverage.total, currentAnswers.size);
+    assert.equal(coverage.cited, 5);
+    assert(worksheet.includes('Final replies cited in the selected report: 5 of 5 in findings.'));
+    for (const answer of currentAnswers) assert(worksheet.includes(answer));
+    const obsolete = one(
+      records.filter((rec) => rec.kind === 'response' && !currentAnswers.has(rec.id)),
+    );
+    assert(!worksheet.includes(obsolete.id));
     assert(output.improvementActions.every((a) => a.status === 'proposed' && !a.owner));
     const findings = output.objectives.flatMap((o) => [...o.strengths, ...o.areasForImprovement]);
     const citations = findings.flatMap((f) => f.evidence);
@@ -500,9 +525,6 @@ try {
             String(pattern),
           );
       }
-      const obsolete = one(
-        records.filter((rec) => rec.kind === 'response' && !currentAnswers.has(rec.id)),
-      );
       const copy = structuredClone(output);
       const decision = copy.objectives
         .at(-1)
@@ -517,6 +539,8 @@ try {
       status: r.status,
       findings: findings.length,
       citations: citations.length,
+      directReplies: coverage.cited,
+      uncited: [...coverage.uncited.values()],
       actions: output.improvementActions.length,
       issues,
     };

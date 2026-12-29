@@ -14,6 +14,7 @@ import { Sessions } from '../src/server/access.js';
 import { prepareDataDirectory, readConfig } from '../src/server/config.js';
 import { ProfileViewSchema, type ProfileView } from '../src/contracts/profile.js';
 import { readResponse } from '../src/ui/api.js';
+import type { PackageDraftView } from '../src/contracts/generation.js';
 
 const directory = mkdtempSync(join(tmpdir(), 'ttx-api-test-'));
 const origin = 'http://127.0.0.1:3000';
@@ -295,9 +296,13 @@ test('activity failure rolls back confirmation instead of reporting a partially 
 
 test('stored revision integrity failures never return altered profile content', async () => {
   const db = new DatabaseSync(join(directory, 'ttx.sqlite'));
-  const original = db.prepare('SELECT payload FROM profile_revisions').get()!.payload;
-  db.prepare('UPDATE profile_revisions SET payload = ?').run(
+  const original = db
+    .prepare('SELECT payload FROM profile_revisions WHERE profile_id = ?')
+    .get(syntheticProfile.profileId)!.payload;
+  const modify = db.prepare('UPDATE profile_revisions SET payload = ? WHERE profile_id = ?');
+  modify.run(
     JSON.stringify({ ...syntheticProfile, organisationName: 'Changed without revision' }),
+    syntheticProfile.profileId,
   );
   try {
     const response = await app.inject({
@@ -307,9 +312,95 @@ test('stored revision integrity failures never return altered profile content', 
     assert.equal(response.statusCode, 500);
     assert.ok(!response.body.includes('Changed without revision'));
   } finally {
-    db.prepare('UPDATE profile_revisions SET payload = ?').run(original!);
+    modify.run(original!, syntheticProfile.profileId);
     db.close();
   }
+});
+test('the example needs a confirmed binding, keeps one editable draft and never releases it on open', async () => {
+  const participant = await login('participant');
+  const post = (url: string, payload: object, cookie = facilitator) =>
+    app.inject({ url, method: 'POST', headers: { ...headers, cookie }, payload });
+  const source = (
+    await app.inject({
+      url: '/api/profiles/classhub-merlion/revisions/merlion-r1',
+      headers: { ...headers, cookie: facilitator },
+    })
+  ).json<ProfileView>();
+  const { profileId, revisionId } = source.profile;
+  const input = {
+    commandId: 'example',
+    profileId,
+    profileRevisionId: revisionId,
+    profileHash: source.contentHash,
+  };
+  const url = '/api/packages/example';
+  assert.equal((await post(url, input, participant)).statusCode, 403);
+  assert.equal((await post(url, input)).statusCode, 409);
+  const confirmed = await post('/api/profile-confirmations', {
+    profileId,
+    revisionId,
+    contentHash: source.contentHash,
+    acknowledgeUncertainties: true,
+  });
+  assert.equal(confirmed.statusCode, 200);
+  for (const invalid of [
+    { profileHash: '0'.repeat(64) },
+    { profileId: 'example-sme-01' },
+    { profileRevisionId: 'old' },
+    { familyId: 'supplier-access-data-theft' },
+  ])
+    assert.equal((await post(url, { ...input, ...invalid })).statusCode, 409);
+  assert.equal((await post('/api/packages/preview', input)).statusCode, 409);
+  const response = await post(url, input);
+  assert.equal(response.statusCode, 200, response.body);
+  let saved = response.json<PackageDraftView>();
+  const plan = saved.draft.plan!;
+  assert.deepEqual(saved.draft.reviews, Array(5).fill('pending'));
+  assert.deepEqual(saved.draft.followUpReviews, Array(6).fill('pending'));
+  assert.equal(saved.draft.runId, null);
+  assert.equal(saved.draft.branchWordingVersion, 'decision-evidence-6');
+  assert.equal(saved.draft.target.profileHash, source.contentHash);
+  assert.deepEqual(saved.coverage, []);
+  const path = '/api/packages/' + saved.draft.id;
+  const revision = () => ({
+    commandId: 'check-' + saved.draft.revision,
+    expectedRevision: saved.draft.revision,
+    expectedHash: saved.hash,
+  });
+  assert.equal((await post(path + '/freeze', revision())).statusCode, 409);
+  assert.deepEqual((await post(url, input)).json(), saved);
+  async function accept(route: string, fields: object) {
+    const result = await post(path + route, { ...revision(), decision: 'accepted', ...fields });
+    assert.equal(result.statusCode, 200, result.body);
+    saved = result.json<PackageDraftView>();
+  }
+  for (const position of plan.positions) await accept('/review', { position });
+  assert.equal((await post(path + '/freeze', revision())).statusCode, 409);
+  for (const followUp of plan.followUps!) await accept('/follow-ups', { followUp });
+  assert.deepEqual((await post(url, { ...input, commandId: 'reopen' })).json(), saved);
+  const frozen = await post(path + '/freeze', revision());
+  assert.equal(frozen.statusCode, 200, frozen.body);
+  const runId = frozen.json<PackageDraftView>().draft.runId;
+  assert.ok(runId);
+  const review = await app.inject({
+    url: '/api/tracks/technical/runs/' + runId + '/review',
+    headers: { ...headers, cookie: facilitator },
+  });
+  assert.equal(review.statusCode, 200);
+  assert.equal(
+    review
+      .json()
+      .members.find((member: { roleId: string }) => member.roleId === 'engineering-projects')
+      .displayName,
+    'Service operations',
+  );
+  const context = (
+    await app.inject({ url: '/api/packages', headers: { ...headers, cookie: facilitator } })
+  ).json();
+  assert.equal(context.ready, false);
+  assert.equal(context.drafts.length, 1);
+  assert.equal(context.drafts[0].draft.runId, runId);
+  assert.equal((await post(url, input, participant)).statusCode, 403);
 });
 test('logout invalidates the server session', async () => {
   const token = await login('participant');

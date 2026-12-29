@@ -68,6 +68,9 @@ export function AarChecks({ issues, output, update, confirm, edit }: Props) {
               </button>
             ) : (
               <>
+                <p>
+                  Shared words with the suggested finding: <q>{issue.sharedWords}</q>.
+                </p>
                 <p>Current finding: {label(issue.findingId)}</p>
                 <p>Suggested finding: {label(issue.suggestedId)}</p>
                 <div className="run-actions">

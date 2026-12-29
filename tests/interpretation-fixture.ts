@@ -84,7 +84,7 @@ export function prepareInterpretationRun(
   target = generationTarget,
   afterFreeze?: (runId: string) => void,
   // Which follow-up to choose at each decision of a branching package (ADR-055).
-  choose: 'a' | 'b' = 'a',
+  choose: 'a' | 'b' | readonly ('a' | 'b')[] = 'a',
 ) {
   const context = startInterpretationRun(store, plan, profile, target, afterFreeze);
   const { actor, runId, state, exercises, outcomes } = context;
@@ -93,11 +93,13 @@ export function prepareInterpretationRun(
     let current = exercises.review(actor, 'technical', runId);
     const choice = current.followUpChoice;
     if (choice && !choice.selectedInjectId) {
+      const option =
+        typeof choose === 'string' ? choose : choose[current.followUpSelections.length];
       exercises.selectFollowUp(actor, 'technical', runId, {
         ...state(),
         packageHash: current.packageHash,
         parentReleaseId: choice.parentReleaseId,
-        injectId: choice.optionIds.find((id) => id.endsWith('-' + choose))!,
+        injectId: choice.optionIds.find((id) => id.endsWith('-' + option))!,
         rationale: 'Test choice of an approved follow-up.',
       });
       current = exercises.review(actor, 'technical', runId);

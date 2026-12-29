@@ -16,6 +16,7 @@ import {
 import { reconnectionChecks } from '../dist/contracts/reconciliation.js';
 import { initialiseDemo } from '../dist/server/access.js';
 import { prepareDataDirectory } from '../dist/server/config.js';
+import { internalReviewActions, restrictionActions } from '../dist/server/exercise-wording.js';
 import { generationPromptVersionFor } from '../dist/server/generation-content.js';
 import { GenerationService } from '../dist/server/generation-service.js';
 import { initialisePackagePlayers } from '../dist/server/generation-setup.js';
@@ -27,6 +28,7 @@ const digest = (data) => createHash('sha256').update(data).digest('hex');
 // comparison is independent of the application's own revision and approval checks.
 const backup = '217ea3e36f4a0b338a85ba53b91916b069d333c7a3fc17042490c9d2c3ce9e2e';
 const aiPilot = '8ce9f388573462e8593ee37512511d452340c68652d4949375a6741e2fa3690f';
+const contactPilot = '410e3fda7639f764abddae2e3588a654030ab73e3d2614d7062c5a0e4ffbfb62';
 const [lead, ops, it] = playerRoles;
 const deskQuery = {
   headline: 'Advice for the counter',
@@ -656,28 +658,49 @@ function replayProposal(job, file) {
   assert(saved && !failed && schemaVersion === 'family-notes-1');
   assert.equal(
     promptVersion,
-    generationPromptVersionFor(job.profile, job.familyId, job.branchWordingVersion),
+    generationPromptVersionFor(job.profile, job.familyId, 'decision-evidence-4'),
   );
-  // Only the in-memory copy uses new profile IDs. Keep the actual proposal unchanged.
+  // Rebind only the fresh copy to the checked profile. Keep the original receipt unchanged.
   const { profileId, profileRevisionId, profileHash } = job.target;
   return { ...output, profileId, profileRevisionId, profileHash };
 }
 
-function checkMaterial(preview, expected) {
+function checkMaterial(preview, expected, revised = false) {
   const { title, objectives, scenario, roles, briefing, injects } = preview;
   const content = { title, objectives, scenario, roles, briefing, injects };
+  let material = JSON.stringify(content, (key, value) =>
+    key === 'revisionId' ? undefined : value,
+  );
+  const hash = digest(material);
+  if (revised) {
+    // Compare every other byte with the reviewed exercise, including the other 32 role views.
+    const scope = injects.find((i) => i.id === 'position-2');
+    const changed = restrictionActions['verify-contact-route'];
+    const earlier = internalReviewActions['verify-contact-route'];
+    assert.ok(scope.roleBodies.find((r) => r.roleId === ops).body.includes(changed[0]));
+    assert.ok(scope.expectedActions.includes(changed[1]));
+    assert.ok(scope.evaluationCriteria.includes(changed[2]));
+    changed.forEach((field, i) => {
+      assert.equal(material.split(field).length, 2);
+      material = material.replace(field, earlier[i]);
+    });
+  }
   assert.equal(
-    digest(JSON.stringify(content, (key, value) => (key === 'revisionId' ? undefined : value))),
+    digest(material),
     expected,
     'The material has changed since rehearsal. Review and rehearse the changes before staging.',
   );
+  return hash;
 }
 
-function checkDraft(view, profile, replay) {
+function checkDraft(view, profile, replay, revised) {
   const { draft, preview, coverage } = view;
   assert.equal(draft.status, 'review');
   assert.equal(draft.runId, null);
-  assert.equal(draft.branchWordingVersion, 'decision-evidence-4');
+  assert.equal(
+    draft.branchWordingVersion,
+    replay && !revised ? 'decision-evidence-4' : 'decision-evidence-5',
+  );
   assert.equal(
     draft.preparation.exercisedPlanSourceId,
     profile.sources.find((s) => s.kind === 'irp').id,
@@ -732,10 +755,20 @@ function checkDraft(view, profile, replay) {
     bodies.map((m) => m.body).join('\n'),
     /stay off|approve reconnecting|approval to reconnect|data protection officer|\bDPO\b|check with the Centre Manager before reconnecting/i,
   );
-  checkMaterial(preview, replay ? aiPilot : backup);
+  return checkMaterial(preview, replay ? aiPilot : backup, revised);
 }
 
-async function prepare(directory, profileOnly, receipt) {
+// Rehearsals get a fresh, checked copy, never the facilitator's saved pilot.
+export function withPilot(receipt, run) {
+  return prepare(undefined, false, receipt, run);
+}
+
+export function withRevisedPilot(receipt, run) {
+  assert(receipt);
+  return prepare(undefined, false, receipt, run, true);
+}
+
+async function prepare(directory, profileOnly, receipt, run, revised = false) {
   const store = new Store(directory ? join(directory, 'ttx.sqlite') : ':memory:');
   try {
     const actor = { id: 'demo-facilitator', role: 'facilitator', displayName: 'Demo facilitator' };
@@ -755,7 +788,22 @@ async function prepare(directory, profileOnly, receipt) {
     }
     // Go through normal validation. Offline replay incurs no provider usage.
     const service = new GenerationService(store, target, true);
-    const { id } = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+    const queued = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+    const { id } = queued;
+    if (receipt && !revised) {
+      // Historical regression runs must still reconstruct the original wording in memory.
+      assert(!directory);
+      store.transaction(() =>
+        store.generation.save(
+          {
+            ...queued,
+            revision: queued.revision + 1,
+            branchWordingVersion: 'decision-evidence-4',
+          },
+          'historical-replay',
+        ),
+      );
+    }
     const job = service.claim();
     assert.equal(job.id, id);
     const output = receipt ? replayProposal(job, receipt) : pilotPlan(job);
@@ -768,6 +816,7 @@ async function prepare(directory, profileOnly, receipt) {
       checkMaterial(
         view.preview,
         '71352e07b0c26ec7e631fcfd9ab888633a27d4c77e87bd875528de26a18c92f6',
+        revised,
       );
     let ready = service.reviewPreparation(actor, id, {
       commandId: randomUUID(),
@@ -792,40 +841,63 @@ async function prepare(directory, profileOnly, receipt) {
         decision: 'pending',
       });
     }
-    checkDraft(ready, job.profile, !!receipt);
+    const hash = checkDraft(ready, job.profile, !!receipt, revised);
+    if (revised) assert.equal(hash, contactPilot, 'Review any further exercise changes first.');
+    if (run) return await run({ store, actor, service, ready });
+    return hash;
   } finally {
     store.close();
   }
 }
 
-const [, , mode, path] = argv;
-if (mode !== undefined) {
-  assert(
-    ['--prepare', '--prepare-profile', '--check-ai'].includes(mode) &&
-      path &&
-      isAbsolute(path) &&
-      argv.length === 4,
-    'Supply a new absolute folder for --prepare or --prepare-profile, or an absolute receipt path for --check-ai.',
-  );
-  if (mode !== '--check-ai')
-    assert(!existsSync(path), 'Choose a new directory. Never reuse an exercise or archive.');
-}
-// Check the sources and the built compiler before creating any runtime files.
-const profileOnly = mode === '--prepare-profile';
-const receipt = mode === '--check-ai' ? path : undefined;
-await prepare(undefined, profileOnly, receipt);
-if (path && !receipt) {
-  const directory = prepareDataDirectory(path, fileURLToPath(new URL('../', import.meta.url)));
-  writeFileSync(join(directory, 'ttx.sqlite'), '', { flag: 'wx', mode: 0o600 });
-  await prepare(directory, profileOnly);
-}
-if (profileOnly) log('Checked both PDFs. Profile only: no exercise or AI request created.');
-else if (receipt)
-  log('First AI proposal and 2A edit verified in memory. Rehearsed content SHA-256:', aiPilot);
-else {
-  log('Authored backup SHA-256:', backup);
-  log(
-    'Checked both PDFs and 33 role messages.',
-    path ? 'All 11 entries await facilitator review.' : 'In-memory check only.',
-  );
+if (import.meta.main) await main();
+
+async function main() {
+  const [, , mode, path, destination] = argv;
+  if (mode === '--contact') {
+    assert(path && isAbsolute(path) && (argv.length === 4 || argv.length === 5));
+    const hash = await withRevisedPilot(path);
+    if (destination !== undefined) {
+      assert(isAbsolute(destination) && !existsSync(destination), 'Use a new absolute folder.');
+      const directory = prepareDataDirectory(
+        destination,
+        fileURLToPath(new URL('../', import.meta.url)),
+      );
+      writeFileSync(join(directory, 'ttx.sqlite'), '', { flag: 'wx', mode: 0o600 });
+      assert.equal(await prepare(directory, false, path, undefined, true), hash);
+    }
+    log('Recompiled original proposal with 2A edit and clarified Update 2. SHA-256:', hash);
+    log(destination ? 'All 11 entries await facilitator review.' : 'In-memory check only.');
+    return;
+  }
+  if (mode !== undefined) {
+    assert(
+      ['--prepare', '--prepare-profile', '--check-ai'].includes(mode) &&
+        path &&
+        isAbsolute(path) &&
+        argv.length === 4,
+      'Supply a new absolute folder for --prepare or --prepare-profile, or an absolute receipt path for --check-ai.',
+    );
+    if (mode !== '--check-ai')
+      assert(!existsSync(path), 'Choose a new directory. Never reuse an exercise or archive.');
+  }
+  // Check the sources and the built compiler before creating any runtime files.
+  const profileOnly = mode === '--prepare-profile';
+  const receipt = mode === '--check-ai' ? path : undefined;
+  await prepare(undefined, profileOnly, receipt);
+  if (path && !receipt) {
+    const directory = prepareDataDirectory(path, fileURLToPath(new URL('../', import.meta.url)));
+    writeFileSync(join(directory, 'ttx.sqlite'), '', { flag: 'wx', mode: 0o600 });
+    await prepare(directory, profileOnly);
+  }
+  if (profileOnly) log('Checked both PDFs. Profile only: no exercise or AI request created.');
+  else if (receipt)
+    log('First AI proposal and 2A edit verified in memory. Rehearsed content SHA-256:', aiPilot);
+  else {
+    log('Authored backup SHA-256:', backup);
+    log(
+      'Checked both PDFs and 33 role messages.',
+      path ? 'All 11 entries await facilitator review.' : 'In-memory check only.',
+    );
+  }
 }

@@ -88,6 +88,7 @@ export function ArtefactImageEditor({
   index,
   disabled,
   enabled,
+  reviewAi,
   send,
 }: {
   view: PackageDraftView;
@@ -95,6 +96,7 @@ export function ArtefactImageEditor({
   index: number;
   disabled: boolean;
   enabled: boolean;
+  reviewAi: (command: { url: string; body: object }) => void;
   send: (command: { url: string; body: object }) => Promise<void>;
 }) {
   const jobs = (view.imageRequests ?? []).filter(
@@ -138,13 +140,7 @@ export function ArtefactImageEditor({
           className="secondary"
           disabled={disabled || !enabled || !!pending || (view.imageRequests?.length ?? 0) >= 10}
           onClick={() => {
-            if (
-              !window.confirm(
-                'Generate one image from this saved exercise message using your Codex subscription? Check that its wording matches the message before attaching it.',
-              )
-            )
-              return;
-            void send({ url: `/api/packages/${view.draft.id}/images`, body: command() });
+            reviewAi({ url: `/api/packages/${view.draft.id}/images`, body: command() });
           }}
         >
           {pending ? <LoaderCircle size={16} className="spinner" /> : <ImagePlus size={16} />}{' '}

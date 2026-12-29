@@ -1,5 +1,5 @@
-import type { AarRecord } from '../contracts/aar.js';
-import type { ReportRecord } from '../contracts/record-report.js';
+import type { AarRecord } from './aar.js';
+import type { ReportRecord } from './record-report.js';
 
 export const recordTitles: Record<ReportRecord['kind'], string> = {
   boundary: 'What this record covers',
@@ -28,9 +28,12 @@ const fields: Record<string, string> = {
   grouping: 'How updates are grouped',
   clarificationLimit: 'Which answers were recorded',
   evidenceLimit: 'What the discussion can show',
+  practiceLimit: 'Basis of the exercise',
   clockPolicy: 'How exercise time is calculated',
   snapshotPolicy: 'What changes after capture',
   fictionalExerciseClock: 'Exercise time',
+  recipientIds: 'Recipients',
+  knowledge: 'Basis for the answer',
   assessedResponseId: 'Response reviewed',
   participantFeedback: 'What participants said (facilitator summary)',
   facilitatorObservations: 'What the facilitator observed',

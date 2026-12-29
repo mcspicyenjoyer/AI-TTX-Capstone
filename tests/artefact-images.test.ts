@@ -85,11 +85,15 @@ function command(value = view, position = 1) {
     artefactIndex: 0,
   };
 }
-function request(url: string, payload?: object, username = 'facilitator') {
+function request(url: string, payload?: object, username = 'facilitator', approval?: string) {
   return app.inject({
     method: payload ? 'POST' : 'GET',
     url,
-    headers: { ...headers, cookie: cookies[username] ?? '' },
+    headers: {
+      ...headers,
+      cookie: cookies[username] ?? '',
+      ...(approval && { 'x-ttx-ai-review': approval }),
+    },
     ...(payload ? { payload } : {}),
   });
 }
@@ -165,7 +169,13 @@ test('image requests bind exact saved story content, require owner and AI availa
     () => new ArtefactImageService(store, generator, false).generate(actor, view.draft.id, input),
     /disabled/,
   );
-  const result = await request(url, input);
+  assert.equal((await request(url, input)).statusCode, 409);
+  assert.equal((await request(url + '/preview', input, 'player-engineering')).statusCode, 403);
+  const preview = (await request(url + '/preview', input)).json();
+  assert.equal(preview.operation, 'image');
+  assert.equal(preview.outputSchema, null);
+  assert.equal(service.claim(), null);
+  const result = await request(url, input, 'facilitator', preview.hash);
   assert.equal(result.statusCode, 200, result.body);
   assert.equal(result.json().imageRequests.length, 1);
   assert.equal(result.json().draft.revision, view.draft.revision);
@@ -174,6 +184,7 @@ test('image requests bind exact saved story content, require owner and AI availa
   assert.throws(() => service.generate(actor, view.draft.id, command()), /already pending/);
   const job = service.claim()!;
   assert.equal(service.claim(), null);
+  assert.equal(job.prompt, preview.prompt);
   assert(job.prompt.includes('STORY_1: test in-story message.'));
   assert(!job.prompt.includes('STORY_2:') && !job.prompt.includes(generationTarget.profileHash));
   assert(!job.prompt.includes('expectedActions') && !job.prompt.includes('facilitatorNotes'));
