@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { waitForBrowserServer } from './server-ready.js';
 
 // Each exercise case has its own real server and disposable database.
 export const test = base.extend<{
@@ -18,7 +19,6 @@ export const test = base.extend<{
     async ({ baseURL, subscriptionEnabled, generationEnabled }, use) => {
       const directory = mkdtempSync(join(tmpdir(), 'ttx-browser-case-'));
       let server: ChildProcess | undefined;
-      let startupError: Error | undefined;
       process.env.TTX_EXERCISE_BROWSER_DATA_DIR = directory;
       try {
         server = spawn(process.execPath, ['--import', 'tsx', 'scripts/browser-server.ts'], {
@@ -31,19 +31,7 @@ export const test = base.extend<{
           },
           stdio: 'ignore',
         });
-        server.once('error', (error) => {
-          startupError = error;
-        });
-        await expect
-          .poll(async () => {
-            if (startupError) throw startupError;
-            try {
-              return (await fetch(`${baseURL}/healthz`)).status;
-            } catch {
-              return 0;
-            }
-          })
-          .toBe(200);
+        await waitForBrowserServer(server, baseURL!);
         await use(directory);
       } finally {
         if (server && server.exitCode === null && server.signalCode === null) {

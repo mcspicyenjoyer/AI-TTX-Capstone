@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { waitForBrowserServer } from './server-ready.js';
 
 test('real server restart returns to sign-in without reload and requires manual resume and fresh approval', async ({
   page,
@@ -14,26 +15,12 @@ test('real server restart returns to sign-in without reload and requires manual 
   test.setTimeout(60000);
   const directory = mkdtempSync(join(tmpdir(), 'ttx-browser-restart-'));
   let server: ChildProcess | undefined;
-  let startupError: Error | undefined;
   async function boot() {
-    startupError = undefined;
     server = spawn(process.execPath, ['--import', 'tsx', 'scripts/browser-server.ts'], {
       env: { ...process.env, TTX_DATA_DIR: directory, TTX_BROWSER_PORT: '3003' },
       stdio: 'ignore',
     });
-    server.once('error', (error) => {
-      startupError = error;
-    });
-    await expect
-      .poll(async () => {
-        if (startupError) throw startupError;
-        try {
-          return (await fetch(`${baseURL}/healthz`)).status;
-        } catch {
-          return 0;
-        }
-      })
-      .toBe(200);
+    await waitForBrowserServer(server, baseURL!);
   }
   async function stop() {
     if (server && server.exitCode === null && server.signalCode === null) {
