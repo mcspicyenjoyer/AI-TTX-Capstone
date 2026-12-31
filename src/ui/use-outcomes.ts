@@ -7,7 +7,7 @@ import {
   type OutcomeReview,
   type TeamOutcomes,
 } from '../contracts/outcomes.js';
-import { ApiError, request } from './api.js';
+import { ApiError, request, submissionKey } from './api.js';
 
 type Pending = { schema: TSchema; action: string; body: Record<string, unknown> };
 export function useOutcomes(
@@ -36,6 +36,7 @@ export function useOutcomes(
       if (current !== generation.current) return;
       setView(value);
       setError('');
+      return value;
     } catch (error) {
       if (current !== generation.current) return;
       if (error instanceof ApiError && error.status === 401) onSessionExpired();
@@ -64,6 +65,20 @@ export function useOutcomes(
         onSessionExpired();
         return;
       }
+      if (
+        error instanceof ApiError &&
+        error.status === 409 &&
+        actor.role === 'participant' &&
+        command.action === 'team-responses'
+      ) {
+        // Refresh the shared response, not the draft. Only the participant may
+        // choose the new version and submit again.
+        setPending(null);
+        const latest = await reload();
+        if (latest && latest.run.revision === command.body.expectedRunRevision)
+          setError(error.message);
+        return;
+      }
       setError(
         error instanceof Error
           ? error.message
@@ -79,7 +94,7 @@ export function useOutcomes(
   }
   function submit(schema: TSchema, action: string, body: Record<string, unknown>) {
     if (!view || busy || pending) return;
-    void perform({ schema, action, body: { ...body, idempotencyKey: crypto.randomUUID() } });
+    void perform({ schema, action, body: { ...body, idempotencyKey: submissionKey() } });
   }
   refresh.current = () => {
     if (!busy && !pending && !polling.current && !document.hidden) void reload();

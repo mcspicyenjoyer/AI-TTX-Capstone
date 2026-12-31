@@ -409,7 +409,7 @@ export const ProfileBindingSchema = Type.Object(
 export const PackageTargetSchema = Type.Object(
   {
     ...ProfileBindingSchema.properties,
-    // The intake review revision that produced the operator-pinned confirmed profile.
+    // The source review that produced the confirmed profile.
     reviewRevision: Type.Integer({ minimum: 1 }),
     reviewHash: hash,
   },
@@ -605,6 +605,7 @@ export function generationProviderSchema(
 export const PackageDraftSchema = Type.Object(
   {
     id: IdSchema,
+    origin: Type.Optional(choice(['example', 'template', 'ai'] as const)),
     // Absent on older drafts: their exact approved wording must not change on upgrade.
     wordingVersion: Type.Optional(Type.Literal('plain-1')),
     schemaVersion: Type.Optional(Type.Literal(generationSchemaVersion)),
@@ -653,6 +654,15 @@ export const PackageDraftViewSchema = Type.Object(
     // Facilitator-only threat pathway derived from the plan and confirmed profile (ADR-037).
     pathway: Type.Union([ThreatPathwaySchema, Type.Null()]),
     imageRequests: Type.Optional(Type.Array(ImageRequestViewSchema, { maxItems: 10 })),
+    promptStarts: Type.Optional(
+      Type.Array(
+        Type.Object(
+          { injectId: IdSchema, roleId: IdSchema, start: Type.Integer({ minimum: 0 }) },
+          strict,
+        ),
+        { maxItems: 33 },
+      ),
+    ),
   },
   strict,
 );
@@ -660,10 +670,15 @@ export const merlionProfileId = 'classhub-merlion';
 export const GenerationContextSchema = Type.Object(
   {
     example: Type.Optional(Type.Literal(merlionProfileId)),
+    // Omitted when the installation fixes the profile or the account cannot choose one.
+    selectionRevision: Type.Optional(Type.Integer({ minimum: 0 })),
     target: Type.Union([PackageTargetSchema, Type.Null()]),
     profile: Type.Union([ProfileSchema, Type.Null()]),
     families: Type.Array(FamilyAssessmentSchema, { maxItems: 10 }),
+    // Assistance can be enabled before a profile is ready for a draft.
+    aiEnabled: Type.Boolean(),
     ready: Type.Boolean(),
+    imageReady: Type.Optional(Type.Boolean()),
     reason: Type.String({ maxLength: 300 }),
     drafts: Type.Array(PackageDraftViewSchema, { maxItems: 10 }),
   },
@@ -675,6 +690,31 @@ export const GeneratePackageSchema = Type.Object(
     ...ProfileBindingSchema.properties,
     // Absent: the ransomware family, as requested before ADR-054.
     familyId: Type.Optional(choice(threatFamilyIds)),
+  },
+  strict,
+);
+export const SelectPackageTargetSchema = Type.Object(
+  {
+    commandId: IdSchema,
+    expectedSelectionRevision: Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER - 1 }),
+    // Only an explicit null returns to the local example.
+    target: Type.Union([PackageTargetSchema, Type.Null()]),
+  },
+  strict,
+);
+export const OpenExampleSchema = Type.Object(
+  { ...GeneratePackageSchema.properties, fresh: Type.Optional(Type.Literal(true)) },
+  strict,
+);
+export const OpenTemplateSchema = Type.Object(
+  {
+    commandId: IdSchema,
+    ...ProfileBindingSchema.properties,
+    serviceId: IdSchema,
+    systemId: IdSchema,
+    leadershipId: IdSchema,
+    operationsId: IdSchema,
+    itId: IdSchema,
   },
   strict,
 );
@@ -749,6 +789,9 @@ export type PackageDraft = Static<typeof PackageDraftSchema>;
 export type PackageDraftView = Static<typeof PackageDraftViewSchema>;
 export type GenerationContext = Static<typeof GenerationContextSchema>;
 export type GeneratePackage = Static<typeof GeneratePackageSchema>;
+export type SelectPackageTarget = Static<typeof SelectPackageTargetSchema>;
+export type OpenExample = Static<typeof OpenExampleSchema>;
+export type OpenTemplate = Static<typeof OpenTemplateSchema>;
 export type ReviewPosition = Static<typeof ReviewPositionSchema>;
 export type ReviewPreparation = Static<typeof ReviewPreparationSchema>;
 export type PackagePreparation = Static<typeof PackagePreparationSchema>;

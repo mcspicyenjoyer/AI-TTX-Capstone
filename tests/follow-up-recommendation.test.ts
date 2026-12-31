@@ -28,7 +28,12 @@ import {
 } from '../src/contracts/interpretation.js';
 import type { ExercisePackage } from '../src/contracts/exercise.js';
 import { generationTarget } from './generation-fixture.js';
-import { fakeInterpretation, prepareInterpretationRun } from './interpretation-fixture.js';
+import {
+  expectedResponseFit,
+  fakeHostedInterpretation,
+  fakeInterpretation,
+  prepareInterpretationRun,
+} from './interpretation-fixture.js';
 
 let directory: string, app: FastifyInstance, store: Store, service: InterpretationService;
 let context: ReturnType<typeof prepareInterpretationRun>;
@@ -125,11 +130,15 @@ const request = (mode: 'ai' | 'manual' = 'ai') => ({
 const parent = () => definition.injects.find((inject) => inject.id === context.release.injectId)!;
 const optionA = () => `${parent().id}-a`;
 const optionB = () => `${parent().id}-b`;
-// A structurally valid interpretation; an inject with follow-ups must also state its choice.
-const output = (input: InterpretationInput, extra: Partial<InterpretationOutput> = {}) => ({
+// An update with follow-ups needs a choice even when the facilitator reviews it manually.
+const reviewOutput = (input: InterpretationInput, extra: Partial<InterpretationOutput> = {}) => ({
   ...fakeInterpretation(input),
   followUpEvidence: 'no supporting text' as const,
   ...extra,
+});
+const output = (input: InterpretationInput, extra: Partial<InterpretationOutput> = {}) => ({
+  ...reviewOutput(input, extra),
+  responseFit: expectedResponseFit(input),
 });
 function attempt(change: (input: InterpretationInput) => unknown) {
   const pending = service.request(context.actor, context.runId, request());
@@ -180,7 +189,7 @@ const choose = (injectId: string) =>
     rationale: 'Chosen after reading the team response.',
   });
 
-test('a queued plain assessment keeps its evaluated prompt and schema when new reviews use version 8', () => {
+test('a queued plain assessment keeps its evaluated prompt and schema when new reviews include earlier decisions', () => {
   // Fingerprints taken from response-interpretation-1 before this change.
   assert.equal(
     sha(interpretationInstructions),
@@ -193,6 +202,7 @@ test('a queued plain assessment keeps its evaluated prompt and schema when new r
   const { job } = attempt((input) => output(input));
   const plain: InterpretationInput = { ...job.input };
   delete plain.followUps;
+  delete plain.previousDecisions;
   assert.equal(interpretationPromptVersionFor(plain), 'response-interpretation-8');
   assert.equal(interpretationPromptVersion, 'response-interpretation-1');
   assert.equal(
@@ -211,7 +221,7 @@ test('a queued plain assessment keeps its evaluated prompt and schema when new r
       ),
     /no approved follow-ups/,
   );
-  assert.throws(() => validateInterpretation(output(plain), plain), /no approved follow-ups/);
+  assert.throws(() => validateInterpretation(reviewOutput(plain), plain), /no approved follow-ups/);
   assert.equal(
     validateInterpretation(fakeInterpretation(plain), plain).recommendedFollowUpId,
     null,
@@ -221,10 +231,16 @@ test('a queued plain assessment keeps its evaluated prompt and schema when new r
 test('the provider is given the two approved follow-ups by id and trigger, never their content', () => {
   const { job, saved } = attempt((input) => output(input));
   assert.equal(saved, true);
-  assert.equal(job.promptVersion, 'response-interpretation-8');
+  assert.equal(job.promptVersion, 'response-interpretation-20');
+  assert.deepEqual(job.input.previousDecisions, []);
+  const earlierInput = { ...job.input };
+  delete earlierInput.previousDecisions;
+  assert.equal(interpretationPromptVersionFor(earlierInput), 'response-interpretation-8');
   assert.equal(
-    interpretationPrompt(job.input, followUpPromptVersion),
-    followUpInstructions + '\nUNTRUSTED_POSITION_AND_RESPONSE_JSON:\n' + JSON.stringify(job.input),
+    interpretationPrompt(earlierInput, followUpPromptVersion),
+    followUpInstructions +
+      '\nUNTRUSTED_POSITION_AND_RESPONSE_JSON:\n' +
+      JSON.stringify(earlierInput),
   );
   assert.deepEqual(job.input.followUps, [
     { id: optionA(), option: 'a', trigger: 'The team named an owner for follow-up.' },
@@ -247,6 +263,7 @@ test("only one of this inject's approved follow-ups, with valid evidence, is acc
   )!;
   const quote = [{ field: 'actions' as const, quote: 'Imran owns follow-up.' }];
   const invalid: [string, (input: InterpretationInput) => unknown][] = [
+    ['missing assessment of whether the response fits', (input) => reviewOutput(input)],
     ['an invented id', (input) => output(input, { recommendedFollowUpId: 'unapproved-branch' })],
     [
       'a follow-up of another inject',
@@ -255,9 +272,9 @@ test("only one of this inject's approved follow-ups, with valid evidence, is acc
     ['a main inject', (input) => output(input, { recommendedFollowUpId: parent().id })],
     [
       'a recommendation without stated evidence',
-      (input) => ({ ...fakeInterpretation(input), recommendedFollowUpId: optionA() }),
+      (input) => ({ ...fakeHostedInterpretation(input), recommendedFollowUpId: optionA() }),
     ],
-    ['an abstention without stated evidence', (input) => fakeInterpretation(input)],
+    ['an abstention without stated evidence', (input) => fakeHostedInterpretation(input)],
     [
       'an invented quote',
       (input) =>
@@ -392,10 +409,11 @@ test('a manual interpretation of an inject with follow-ups may recommend, and mu
     (error: unknown) => error instanceof AppError && error.code === 'INVALID_INTERPRETATION',
   );
   assert.throws(
-    () => override(output(manual.record.input, { recommendedFollowUpId: 'unapproved-branch' })),
+    () =>
+      override(reviewOutput(manual.record.input, { recommendedFollowUpId: 'unapproved-branch' })),
     (error: unknown) => error instanceof AppError && error.code === 'INVALID_INTERPRETATION',
   );
-  const saved = override(output(manual.record.input, { recommendedFollowUpId: optionB() }));
+  const saved = override(reviewOutput(manual.record.input, { recommendedFollowUpId: optionB() }));
   assert.equal(saved.record.review!.output!.recommendedFollowUpId, optionB());
   closeParent();
   assert.equal(exercise().followUpChoice!.recommendation!.recommendedInjectId, optionB());

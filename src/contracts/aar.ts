@@ -205,6 +205,13 @@ export type ReviewedAarOutput = Static<typeof ReviewedAarOutputSchema>;
 export type ImprovementAction = ReviewedAarOutput['improvementActions'][number];
 export type AarFinding = AarOutput['objectives'][number]['strengths'][number];
 export type AarRecord = Static<typeof AarRecordSchema>;
+export const closingRepliesAarVersion = 'record-only-aar-15';
+export const timedReviewsAarVersion = 'record-only-aar-16';
+
+// A manual report or manual recovery after a failed draft has no AI proposal to check.
+export function reviewVersion(record: Pick<AarRecord, 'promptVersion' | 'proposal'>) {
+  return record.proposal ? record.promptVersion : undefined;
+}
 export type AarView = Static<typeof AarViewSchema>;
 export type RequestAar = Static<typeof RequestAarSchema>;
 export type ReviewAar = Static<typeof ReviewAarSchema>;

@@ -13,11 +13,11 @@ import {
   type RunActivity,
   type RunList,
 } from '../contracts/exercise.js';
-import { ApiError, request } from './api.js';
+import { ApiError, networkParticipant, request, submissionKey } from './api.js';
 
 type Pending = { schema: TSchema; path: string; body: Record<string, unknown> };
 
-export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void) {
+export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void, runId?: string) {
   const [runs, setRuns] = useState<RunList>([]);
   const [selected, setSelected] = useState('');
   const [review, setReview] = useState<Review | null>(null);
@@ -55,11 +55,20 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
     }
     try {
       const lists = await Promise.all(
-        ['technical', 'operational'].map((track) =>
-          request(RunListSchema, `/api/tracks/${track}/runs`),
-        ),
+        (runId === undefined && !networkParticipant
+          ? ['technical', 'operational']
+          : ['technical']
+        ).map((track) => request(RunListSchema, `/api/tracks/${track}/runs`)),
       );
-      const all = lists.flat();
+      const all = lists
+        .flat()
+        .filter(
+          (item) =>
+            runId === undefined ||
+            (item.id === runId &&
+              item.track === 'technical' &&
+              item.kind === 'generated-five-inject'),
+        );
       if (current !== generation.current) return;
       setRuns(all);
       const run = all.find((item) => `${item.track}/${item.id}` === choice) ?? all[0];
@@ -74,6 +83,7 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
         setBriefing(null);
         setInbox([]);
         setEvents([]);
+        if (runId !== undefined) setError('This exercise is not available to this account.');
         return;
       }
       const root = `/api/tracks/${run.track}/runs/${run.id}`;
@@ -152,7 +162,7 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
       window.removeEventListener('focus', visible);
       document.removeEventListener('visibilitychange', visible);
     };
-  }, []);
+  }, [runId]);
 
   async function perform(command: Pending) {
     const current = ++generation.current;
@@ -162,7 +172,8 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
       await request(command.schema, command.path, command.body);
       if (current !== generation.current) return;
       setPending(null);
-      await reload(selected);
+      // Keep open facilitator notes and questions mounted across a pause.
+      await reload(selected, runId !== undefined && /\/(?:pause|resume)$/.test(command.path));
     } catch (error) {
       if (current !== generation.current) return;
       if (error instanceof ApiError && error.status === 401) {
@@ -195,7 +206,7 @@ export function useExerciseWorkspace(actor: Actor, onSessionExpired: () => void)
       body: {
         ...body,
         expectedRunRevision: review.run.revision,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: submissionKey(),
       },
     };
     setPending(command);

@@ -1,7 +1,7 @@
 import type { ReviewedAarOutput } from './aar.js';
 
 export type AarActionCheck =
-  | { kind: 'outcome'; actionId: string; message: string }
+  | { kind: 'outcome' | 'approval' | 'timing'; actionId: string; message: string }
   | {
       kind: 'link';
       actionId: string;
@@ -36,6 +36,9 @@ const pastChange =
 // Checking permission alone does not establish that a proposed test ran.
 const pastResult =
   /\bwhat (?:the |that )(?:[\w-]+ ){0,5}(?:test|restore|review|check) (?:found|showed|confirmed|established|revealed)\b/;
+// Asking what a request confirmed presupposes a result, even in a question.
+const requestedResult =
+  /(?<!do not assume )(?<!never assume )\bwhat (?:the |that )(?:[\w-]+ ){0,5}(?:request|question) (?:confirmed|proved|established)\b/i;
 const uncertainEvent =
   /\b(?:if|unless|never assume|do not assume|whether .{1,50}(?:acted|occurred|ran|was run|was performed|took place|made any changes))\b/;
 const qualified =
@@ -80,6 +83,33 @@ function assertsOutcome(text: string) {
       tail,
     );
   });
+}
+
+// Flag explicit reuse of a narrower permission, not two approvals in the
+// same question. A refusal or a question about scope is not a transfer.
+const limitedPermission =
+  /\b(?:(?:permission|approval|authori[sz]ation) (?:to (?:restore|test|reconnect)|for (?:a |the )?(?:restore|restoration|test|reconnection))|(?:restore|restoration|test|reconnection) (?:permission|approval|authori[sz]ation))\b/;
+const reusedPermission =
+  /\b(?:(?:rel(?:y|ies|ying)|depend(?:s|ing)?) on|us(?:e|es|ing)) (?:that|this|the same) (?:permission|approval|authori[sz]ation) (?:for (?:a |the )?(?:return to )?|to (?:resume|return to|allow) )normal (?:use|operations?|service)\b/g;
+const separateScope =
+  /\b(?:allowed|scope|sufficient|enough|covers?|includes?|extends?|valid|separate|permission|approval|authori[sz]ation)\b/;
+const uncertainScope = /\b(?:if|whether|may|can|could|should|would)\b/;
+const rejectedUse =
+  /\b(?:not|never|without|cannot|no one|nobody|avoid\w*|refus\w*|reject\w*|declin\w*|prevent\w*|stop\w*|against)\b|n['\u2019]t\b/;
+function transfersApproval(text: string) {
+  const proposal = text.toLowerCase().replace(/\s+/g, ' ');
+  for (const use of proposal.matchAll(reusedPermission)) {
+    const before = proposal.slice(0, use.index).split(/[.!?]/).at(-1)!;
+    const limited = limitedPermission.exec(before);
+    if (!limited) continue;
+    const between = before.slice(limited.index + limited[0].length);
+    if (rejectedUse.test(before) || separateScope.test(between)) continue;
+    // "Can staff with permission to restore rely on it?" asks about scope.
+    // "Check whether a copy is clean before relying on it" assumes reuse.
+    if (!between.trim() && /^\s*(?:may|can|could|should|would)\b/.test(before)) continue;
+    if (/\bbefore $/.test(between) || !uncertainScope.test(between)) return true;
+  }
+  return false;
 }
 
 // Match a distinctive shared phrase, not an isolated word or a general
@@ -134,15 +164,42 @@ function suggestedLink(output: ReviewedAarOutput, findingId: string, proposal: s
   return suggestion;
 }
 
-export function aarActionChecks(output: ReviewedAarOutput): AarActionCheck[] {
+export function aarActionChecks(
+  output: ReviewedAarOutput,
+  checkApproval = false,
+  timingIssues?: ReadonlyMap<string, string>,
+): AarActionCheck[] {
   const checks: AarActionCheck[] = [];
   for (const { id: actionId, proposal, findingIds } of output.improvementActions) {
+    const timing = timingIssues?.get(actionId);
+    if (timing) {
+      checks.push({ kind: 'timing', actionId, message: timing });
+      continue;
+    }
+    if (requestedResult.test(proposal.replace(/\s+/g, ' '))) {
+      checks.push({
+        kind: 'outcome',
+        actionId,
+        message:
+          'A request is not a result. Ask whether anyone replied and what, if anything, they confirmed.',
+      });
+      continue;
+    }
     if (assertsOutcome(proposal)) {
       checks.push({
         kind: 'outcome',
         actionId,
         message:
           'This reads as a completed action, test or recovery. Describe the next check, not a result.',
+      });
+      continue;
+    }
+    if (checkApproval && transfersApproval(proposal)) {
+      checks.push({
+        kind: 'approval',
+        actionId,
+        message:
+          'This question may assume one approval covers both steps. Ask separately who can approve normal use.',
       });
       continue;
     }

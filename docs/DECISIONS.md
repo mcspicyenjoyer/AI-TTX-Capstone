@@ -2,6 +2,64 @@
 
 Accepted means a direction for the user's authorised baseline, not organisation deployment or data approval.
 
+## ADR-067 - Publish a Windows preview for each tested change on main
+
+31 December 2026. The project needs a download after each push without making every development build the version used at a demonstration. A successful [Windows workflow](../.github/workflows/windows-release.yml) publishes the last commit in a push to `main` as a pre-release. A maintainer marks a reviewed commit on `main` with a version tag for a numbered release. Both are public in this repository. Review what can be shared before pushing.
+
+Build and test with read access. Pass only the complete Windows ZIP to the job that publishes it. Use the built-in GitHub token, check the SHA-256 values and preserve earlier downloads. Rebuilding a tagged commit costs another round of checks and can give a different ZIP checksum. Use the checksum from the [specific release](handover/release-draft.md). Distribution does not install an update, sign the application, publish a Docker image or change exercise approvals.
+
+## ADR-066 - Offer AI assistance first on Windows
+
+31 December 2026. The main demonstration uses AI. Opening offline first meant restarting the application to connect ChatGPT, signing out anyone who had joined. It also left the offline draft selected even after a successful connection. This changes the Windows starting point in ADR-061 and the order of setup in ADR-065. It does not change the exercise requirements or the managed Docker configuration.
+
+The [launcher](../launcher/Launcher.cs) starts with **AI assistance with ChatGPT** selected. It waits for **Local network** or **This computer only** before starting the service. The first option requires a separate confirmation of the participant address. Both keep the facilitator on this computer. **Open exercise** opens that facilitator page, not the participant service. No certificate is installed and no firewall setting is changed.
+
+The [AI helper](../src/server/desktop-ai.ts) checks the local Codex installation, ChatGPT sign-in and tool restrictions. Only the facilitator can start browser sign-in from the launcher. A failed check offers a way to try again or **Continue without AI**. Clearing the option before startup skips the check. This costs a startup check for people who want AI, but avoids a restart, an unannounced switch to manual drafting or an automatic request to a provider.
+
+The [guided workspace](../src/ui/guided-workspace.tsx) offers **Prepare a new exercise** first with AI on. **Draft with AI** is selected only when a scenario fits the confirmed profile. The facilitator still checks each request before sending it. Keep the manual choices, separate approval and release, participant access, saved record and human review unchanged. See [startup checks and limits](evaluation/guided-windows.md#ai-assisted-startup).
+
+## ADR-065 - Join by private IP address and port
+
+[ADR-066](#adr-066---offer-ai-assistance-first-on-windows) changes the first screen. It keeps the separate participant address and the choice of HTTP or HTTPS.
+
+30 December 2026. The user chose a direct address for people in the same room because obtaining a certificate and repeatedly handing over a computer both get in the way of the exercise. This replaces the HTTPS requirement in ADR-063, not its role boundaries. The app starts on this computer only. On first use the facilitator can choose **Local network** before opening a browser. The [launcher](../launcher/Launcher.cs) lists active adapters with a private IPv4 address. It preselects a single choice or a unique connection with a private gateway. Otherwise the facilitator chooses from the list. A read-only preview shows the full link with port 8080. **Copy address** appears after the service starts. **Use HTTPS** is optional. A failed certificate check never turns into an HTTP connection.
+
+Direct HTTP does not encrypt a pass, session or exercise message. Use it for fictional practice on a trusted private network, not as a claim of confidentiality against someone on that network. The [participant service](../src/server/network-app.ts) is still separate from the facilitator's port. Each person needs the one-time pass for their role. No QR code, account sharing, router change or change to the approval, reporting or evaluation rules.
+
+## ADR-063 - One private address for participants, not the facilitator
+
+The [later decision](#adr-065---join-by-private-ip-address-and-port) adds direct HTTP for a private network.
+
+30 December 2026. A participant with their own laptop should not have to sign out after every update. Keep the shared computer option from ADR-061 as the default. Offer a separate [HTTPS service](../src/server/network-app.ts) for one locked technical exercise on a private network. Do not change the binding of the facilitator service or accept facilitator credentials at the participant address. No QR code, pass in a link, shared account or public relay. No second copy of the exercise.
+
+The facilitator shares the address, then gives each person a separate one-time pass. Check the person and role in the room. Replacing a pass ends the previous session for that role, not the other two. The [server](../src/server/network-room.ts) checks the exercise, assignments and approved package on each request. The role's released messages stay private. The agreed answer belongs to the whole team. The facilitator retains all review and release decisions. Access is not proof of attendance or identity.
+
+This avoids repeated handovers at the cost of a trusted certificate and a suitable private network. Sharing the normal port or accepting a warning would make sign-in simpler but would not provide the same protection. No automatic firewall, certificate trust or router changes. Use one computer if these arrangements are unavailable. The [launcher](../launcher/Launcher.cs) and [managed setup](handover/operator-guide.md#participant-network) use the same service. ADR-048 and the assessed exercise are unchanged.
+
+## ADR-064 - Keep a review time with the decision it concerns
+
+30 December 2026. In [the earlier discussion](evaluation/off-script-live.md#d-a-discussion-without-a-prepared-answer) the shorter report mixed a review of restrictions with a later review of normal use. The new [hosted report checks](evaluation/report-review-times.md) keep the proposed check, time and subject together. Ask the facilitator to correct or reject a questionable link. Passing a deadline alone does not prove action. Preserve prior versions, drafts, responses and human review duties.
+
+## ADR-062 - Clarify a different answer before choosing a follow-up
+
+30 December 2026. A team that proposes another way to keep a service safe has not necessarily missed a safeguard. A team discussing something unrelated has not chosen to omit one. Previously, marking every condition as omitted could select the second follow-up. For new AI assessments, check the reply against the decision before suggesting an option. Withhold advice when the decision is unclear, the team disagrees, neither option fits, the reply is unrelated or every condition is absent. A specific omitted check in an otherwise clear decision can still match an approved option.
+
+Send the current question and reply with the earlier closing replies from this team's eligible discussions, visible in the same request preview. Do not send earlier private notes, superseded answers, unreleased messages or a full plan for this assessment. Keep the earlier quote separate from current evidence. Show any suggested question privately. The facilitator can ask it aloud, record the clarification and review a revised answer. No extra AI call, new follow-up, automatic release or automatic grade follows from the suggestion. ADR-048 still applies.
+
+The hosted report drafts now distinguish a changed approach, an unanswered point and an explicit decision to bypass a safeguard. Do not count a different approach alone as a weakness. Keep discarded replies in the saved history, not as evidence of the closing decision. Do not assume permission for a technical step covers normal service. The [live checks](evaluation/off-script-live.md) found examples of both errors. Preserve earlier jobs, the original evaluation inputs and the local report version for comparison. The facilitator checks the meaning, evidence and authority for the decision. A software check does not replace independent review.
+
+## ADR-061 - Let the facilitator prepare and lead one exercise
+
+[ADR-066](#adr-066---offer-ai-assistance-first-on-windows) replaces the offline starting point for Windows.
+
+30 December 2026. An SME should not have to start services, move a profile file, restart the app or distribute permanent account codes to practise a decision. Offer a Windows package with a local browser, one guided workspace and an offline starting point. Use the existing server, database, exercise rules and report checks, not a second demonstration engine. Keep the original workspace and fixed installations available. A source checkout is not the packaged application.
+
+The facilitator explicitly selects the confirmed version and source review. A changed selection invalidates earlier AI previews. AI starts off. The optional desktop AI helper requires a supported, signed-in installation and separate approval for every request. The offline shared-files draft requires an applicable service, support relationship and three roles. It does not infer plan requirements from the name of an uploaded document.
+
+On one trusted computer, use temporary, browser-bound passes and sign out between roles. Do not leave the facilitator signed in behind a participant screen. This costs more sign-ins and is not protection against a person who controls the Windows account. Named accounts and a fixed version remain available for managed installations.
+
+Keep all 11 review decisions from ADR-048. A locked package is not a started exercise, and approving an update does not send it. Save the review and closure together only for the exact current team reply, retaining both records. No reply means no attributed team decision. Keep the debrief, saved record, findings, proposed improvements and human review distinct. [Software verification](evaluation/guided-windows.md) is not independent evaluation or permission to publish.
+
 ## ADR-060 - Attach final responses before reviewing the draft
 
 24 December 2026. In the [Orchid comparison](evaluation/orchid-end-to-end.md), accurate excerpts still missed the last condition in all three long decisions. Selecting shorter fields without requiring them lost 29 of 30 open points. For five closed team responses, let the app supply the original fields. Ask the model only to distinguish a proposed step from an open decision and to suggest a question for each recorded issue. A question or a category is not a finding of effectiveness. Keep the full saved record, the subscription's wider draft option and manual review.
@@ -154,6 +212,8 @@ Alternatives: build ten main injects (meets the number plainly, at the cost abov
 ## ADR-047 - One name per thing on screen
 
 10 November 2026: after the Document type correction, the user asked for the remaining wording to be unified so that one thing has one name on every page. A review of every visible label found eight things with two to four names each.
+
+**Current wording, 30 December 2026.** Screens have said **Update** instead of Inject since 18 November. Messages the server shows to users now follow the same word list: update, exercise, participant, AI helper, saved record and locked package. This replaces the table's first row and the decision below to leave server messages alone. AI prompts, stored content, internal errors and past records keep their wording. Use the [word list](writing-for-exercise-teams.md#name-the-work-before-the-technology) for new text.
 
 | On screen now | Replaces | Where it changed |
 | --- | --- | --- |

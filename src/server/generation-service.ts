@@ -13,6 +13,9 @@ import {
   type PackageDraftView,
   type GenerationContext,
   type GeneratePackage,
+  type SelectPackageTarget,
+  type OpenExample,
+  type OpenTemplate,
   type ReviewPosition,
   type ReviewFollowUp,
   type ReviewPreparation,
@@ -28,6 +31,7 @@ import {
   generationPrompt,
   generationWordingFor,
   packageCoverageProblems,
+  releasedPromptStart,
   sameBinding,
   validateGeneratedPlan,
 } from './generation-content.js';
@@ -37,6 +41,7 @@ import { aiInstructions } from './ai-settings.js';
 import { aiPreview, type AiApproval } from './ai-review.js';
 import { merlionProfile } from './merlion-profile.js';
 import { merlionSample } from './merlion-sample.js';
+import { sharedFilesTemplate } from './generation-template.js';
 
 function conflict(message: string): never {
   throw new AppError(409, 'PACKAGE_CONFLICT', message);
@@ -52,6 +57,7 @@ export class GenerationService {
     private readonly store: Store,
     private readonly target: PackageTarget | null,
     private readonly enabled = false,
+    private readonly imagesEnabled = enabled,
   ) {}
 
   private facilitator(actor: Actor): void {
@@ -59,9 +65,7 @@ export class GenerationService {
       throw new AppError(403, 'FORBIDDEN', 'Package drafts are facilitator-only.');
   }
 
-  // No operator selection means a local example, never permission to send a profile to AI.
-  private selectedTarget(): PackageTarget | null {
-    if (this.target) return this.target;
+  private exampleTarget(): PackageTarget | null {
     const { profileId, revisionId, revisionNumber } = merlionProfile;
     const confirmation = this.store.confirmation(profileId, revisionId);
     if (!confirmation) return null;
@@ -74,9 +78,83 @@ export class GenerationService {
     };
   }
 
-  requireTarget(actor: Actor, binding: GeneratePackage | PackageTarget): Profile {
+  // An installation file always wins. Only a technical reviewer with access to the local
+  // example can change the selection on an installation without a file.
+  private selected(
+    actor: Actor,
+  ): Pick<GenerationContext, 'target' | 'example' | 'selectionRevision'> {
     this.facilitator(actor);
-    const target = this.selectedTarget();
+    if (this.target) return { target: this.target };
+    if (!this.store.mayReview(actor.id, merlionProfileId)) return { target: null };
+    const choice = this.store.generation.selection(actor.id);
+    const selectionRevision = choice?.revision ?? 0;
+    return choice?.input.target
+      ? { target: choice.input.target, selectionRevision }
+      : { target: this.exampleTarget(), example: merlionProfileId, selectionRevision };
+  }
+
+  selectedProfileId(actor: Actor): string {
+    return this.selected(actor).target?.profileId ?? merlionProfileId;
+  }
+
+  select(actor: Actor, input: SelectPackageTarget): GenerationContext {
+    return this.store.transaction(() => {
+      const { selectionRevision } = this.selected(actor);
+      if (selectionRevision === undefined)
+        throw new AppError(
+          403,
+          'FORBIDDEN',
+          'This account cannot change the exercise profile on this installation.',
+        );
+      const previous = this.store.generation.selection(actor.id, input.commandId);
+      if (previous) {
+        if (
+          previous.revision !== selectionRevision ||
+          fingerprint(previous.input) !== fingerprint(input)
+        )
+          conflict(
+            'That request belongs to a different selection. Check the current exercise profile.',
+          );
+        return this.currentContext(actor, false);
+      }
+      if (input.expectedSelectionRevision !== selectionRevision)
+        conflict(
+          'The exercise profile has changed. Check the current selection before choosing again.',
+        );
+      if (input.target && this.store.intakes.owner(input.target.profileId) !== actor.id)
+        throw new AppError(
+          403,
+          'FORBIDDEN',
+          'Choose a profile you confirmed or use the local example.',
+        );
+      this.expirePending();
+      if (
+        this.store.generation
+          .list(actor.id)
+          .some((draft) => draft.status === 'queued' || draft.status === 'running') ||
+        this.store.artefactImages
+          .list()
+          .some(
+            (job) =>
+              job.ownerId === actor.id && (job.status === 'queued' || job.status === 'running'),
+          )
+      )
+        conflict(
+          'Wait for the AI helper to finish the exercise or image before changing the profile.',
+        );
+      this.store.generation.select(actor.id, input);
+      // Check the exact profile and review through the normal preparation path. A mismatch
+      // rolls back the selection and its receipt in the same transaction.
+      return this.currentContext(actor, false);
+    });
+  }
+
+  requireTarget(actor: Actor, binding: GeneratePackage | PackageTarget): Profile {
+    return this.checkedTarget(actor, binding).profile;
+  }
+
+  private checkedTarget(actor: Actor, binding: GeneratePackage | PackageTarget) {
+    const { target } = this.selected(actor);
     if (!target || !sameBinding(binding, target))
       conflict('Use the confirmed organisation profile selected for this exercise.');
     if (!this.store.mayReview(actor.id, target.profileId))
@@ -93,9 +171,24 @@ export class GenerationService {
       conflict(
         'Before creating or approving an exercise, confirm that the selected profile is still the current version.',
       );
-    // Built-in profiles have no intake. Existing installations may pin the confirmation
-    // itself, while the operator export pins the review immediately preceding it.
+    // Existing files may pin the confirmation itself. In-app selections always pin
+    // the exact source review immediately before it, including on later helper reads.
     const intake = this.store.intakes.get(target.profileId);
+    if (
+      !this.target &&
+      target.profileId !== merlionProfileId &&
+      (!intake ||
+        this.store.intakes.owner(target.profileId) !== actor.id ||
+        confirmation.confirmedBy.id !== actor.id ||
+        target.reviewRevision !== intake.draft.revision - 1)
+    )
+      conflict('Check the source review and select the confirmed profile again.');
+    if (
+      !this.target &&
+      'reviewHash' in binding &&
+      (binding.reviewRevision !== target.reviewRevision || binding.reviewHash !== target.reviewHash)
+    )
+      conflict('The source review has changed. Choose the reviewed version for this exercise.');
     if (intake) {
       const { confirmedProfile, revision } = intake.draft;
       const review = this.store.intakes.get(target.profileId, revision - 1);
@@ -108,41 +201,68 @@ export class GenerationService {
         !matches(target) ||
         ('reviewHash' in binding && !matches(binding))
       )
-        conflict(
-          'The source review does not match this profile. Ask the operator to check the file.',
-        );
+        conflict('The source review does not match this profile. Check the selected version.');
     }
-    return snapshot.profile;
+    return { profile: snapshot.profile, target };
   }
 
   context(actor: Actor): GenerationContext {
     this.facilitator(actor);
-    const example = !this.target && this.store.mayReview(actor.id, merlionProfileId);
-    const target = example ? this.selectedTarget() : this.target;
+    return this.store.transaction(() => {
+      this.expirePending();
+      return this.currentContext(actor, true);
+    });
+  }
+
+  private expirePending() {
+    this.expire();
+    this.store.artefactImages.expire(false, !this.target);
+  }
+
+  private currentContext(actor: Actor, allowReselection: boolean): GenerationContext {
+    const selected = { ...this.selected(actor), aiEnabled: this.enabled };
+    const { target, example } = selected;
     if (!target)
       return {
-        ...(example ? { example: merlionProfileId } : {}),
-        target: null,
+        ...selected,
         profile: null,
         families: [],
         ready: false,
         reason: example
           ? 'Review and confirm the Merlion Education profile before opening the ClassHub example.'
-          : 'No organisation profile has been selected. Ask the operator to select a confirmed profile.',
+          : 'No exercise profile is available to this account.',
         drafts: [],
       };
-    const profile = this.requireTarget(actor, target);
-    // Like the AAR and interpretation lists, a read shows a stalled worker as failed.
-    this.store.transaction(() => {
-      this.expire();
-      this.store.artefactImages.expire();
-    });
+    let profile: Profile;
+    try {
+      profile = this.requireTarget(actor, target);
+    } catch (error) {
+      if (
+        !allowReselection ||
+        this.target ||
+        example ||
+        !(error instanceof AppError) ||
+        error.status !== 409
+      )
+        throw error;
+      // Do not open the example on behalf of someone whose selection went stale.
+      return {
+        ...selected,
+        target: null,
+        profile: null,
+        families: [],
+        ready: false,
+        drafts: [],
+        reason:
+          'The selected profile has changed. Choose a confirmed version before preparing an exercise.',
+      };
+    }
     return {
-      ...(example ? { example: merlionProfileId } : {}),
-      target,
+      ...selected,
       profile,
       families: example ? [assessFamily(profile, ransomwareFamilyId)] : assessFamilies(profile),
       ready: !example && this.enabled,
+      imageReady: this.imagesAllowed(target),
       reason: example
         ? 'ClassHub is unavailable during student pick-up. This example is prepared locally without AI.'
         : this.enabled
@@ -155,6 +275,10 @@ export class GenerationService {
     };
   }
 
+  imagesAllowed(target: PackageTarget): boolean {
+    return this.imagesEnabled && this.enabled && target.profileId !== merlionProfileId;
+  }
+
   get(actor: Actor, id: string): PackageDraftView {
     this.facilitator(actor);
     const saved = this.store.generation.get(id);
@@ -162,18 +286,28 @@ export class GenerationService {
       throw new AppError(403, 'FORBIDDEN', 'This account cannot read that package draft.');
     const { draft } = saved;
     const profile = this.requireTarget(actor, draft.target);
-    const preview =
+    const locked =
       draft.status === 'frozen'
-        ? this.store.exercises.package(id, `package-${draft.revision}`).definition
-        : draft.plan
-          ? compileGeneratedPackage(draft, profile)
-          : null;
+        ? this.store.exercises.package(id, `package-${draft.revision}`)
+        : null;
+    if (locked && locked.hash !== draft.frozenPackageHash)
+      conflict('The locked package no longer matches the approved content.');
+    const preview =
+      locked?.definition ?? (draft.plan ? compileGeneratedPackage(draft, profile) : null);
+    const promptStarts =
+      preview?.injects.flatMap((inject) =>
+        (inject.roleBodies ?? []).flatMap(({ roleId, body }) => {
+          const start = releasedPromptStart(draft, inject, roleId, body);
+          return start === undefined ? [] : [{ injectId: inject.id, roleId, start }];
+        }),
+      ) ?? [];
     const coverage =
       draft.status !== 'frozen' && draft.plan ? packageCoverageProblems(draft.plan) : [];
     const pathway = draft.plan ? mapPathway(profile, draft.plan) : null;
     return {
       ...saved,
       preview,
+      promptStarts,
       coverage,
       pathway,
       imageRequests: this.store.artefactImages.list(id).map((job) => {
@@ -196,18 +330,25 @@ export class GenerationService {
     return this.get(actor, receipt.id);
   }
 
+  // Switching away from a profile and back requires a fresh review, including for images.
+  approvalCommand(actor: Actor, input: unknown) {
+    return this.target
+      ? input
+      : { input, selectionRevision: this.selected(actor).selectionRevision };
+  }
+
   preview(actor: Actor, input: GeneratePackage) {
-    const profile = this.requireTarget(actor, input);
-    if (!this.enabled || !this.target) conflict('AI drafting is off.');
+    const { profile, target } = this.checkedTarget(actor, input);
+    if (!this.enabled || target.profileId === merlionProfileId) conflict('AI drafting is off.');
     const familyId = input.familyId ?? 'suspected-ransomware-file-unavailability';
     const family = assessFamily(profile, familyId);
     if (!family.reviewed || !family.applicable) conflict('Select an available scenario first.');
     const branchWordingVersion = generationWordingFor(family.targets);
-    return aiPreview(actor, input, () => ({
+    return aiPreview(actor, this.approvalCommand(actor, input), () => ({
       operation: 'exercise',
       instruction: aiInstructions.exercise,
-      prompt: generationPrompt(profile, this.target!, familyId, branchWordingVersion),
-      data: generationPacket(profile, this.target!),
+      prompt: generationPrompt(profile, target, familyId, branchWordingVersion),
+      data: generationPacket(profile, target),
       schema: generationProviderSchema(familyId, profile, {
         schemaVersion: generationSchemaVersion,
         branchWordingVersion,
@@ -215,29 +356,45 @@ export class GenerationService {
     }));
   }
 
-  openExample(actor: Actor, input: GeneratePackage): PackageDraftView {
+  openExample(actor: Actor, input: OpenExample): PackageDraftView {
+    return this.openLocal(actor, input);
+  }
+
+  openTemplate(actor: Actor, input: OpenTemplate): PackageDraftView {
+    return this.openLocal(actor, input);
+  }
+
+  private openLocal(actor: Actor, input: OpenExample | OpenTemplate): PackageDraftView {
     return this.store.transaction(() => {
-      this.facilitator(actor);
-      if (this.target || (input.familyId && input.familyId !== ransomwareFamilyId))
-        conflict(
-          'The ClassHub example is only available in an unconfigured demonstration workspace.',
-        );
-      const profile = this.requireTarget(actor, input);
-      const hash = fingerprint({ action: 'open-example', input });
+      const { profile, target } = this.checkedTarget(actor, input);
+      const template = 'itId' in input;
+      if (
+        !template &&
+        (this.target ||
+          target.profileId !== merlionProfileId ||
+          (input.familyId && input.familyId !== ransomwareFamilyId))
+      )
+        conflict('Choose the ClassHub example before opening it.');
+      if (template && target.profileId === merlionProfileId)
+        conflict('Choose your confirmed profile before preparing a new exercise.');
+      const hash = fingerprint({ action: template ? 'open-template' : 'open-example', input });
       const replay = this.replay(actor, input.commandId, hash);
       if (replay) return replay;
-      const target = this.selectedTarget()!;
       const drafts = this.store.generation.list(actor.id);
-      const existing = drafts.find((d) => sameBinding(d.target, target));
+      const existing =
+        !template && !input.fresh && drafts.findLast((d) => sameBinding(d.target, target));
       if (existing) {
         this.store.generation.record(actor.id, input.commandId, hash, existing.id);
         return this.get(actor, existing.id);
       }
       if (drafts.length >= 10) conflict('You have reached the limit of ten exercise drafts.');
-      const { plan, branchWordingVersion } = merlionSample(profile, target);
+      const { plan, branchWordingVersion } = template
+        ? sharedFilesTemplate(profile, target, input)
+        : merlionSample(profile, target);
       const at = new Date().toISOString();
       const draft: PackageDraft = {
         id: `package-${randomUUID()}`,
+        origin: template ? 'template' : 'example',
         wordingVersion: 'plain-1',
         schemaVersion: generationSchemaVersion,
         branchWordingVersion,
@@ -247,7 +404,11 @@ export class GenerationService {
         target,
         status: 'review',
         plan,
-        preparation: { sharedEvidence: [], exercisedPlanSourceId: 'irp' },
+        ...(template && profile.sources.some(isPlanSource)
+          ? {}
+          : {
+              preparation: { sharedEvidence: [], exercisedPlanSourceId: template ? null : 'irp' },
+            }),
         reviews: plan.positions.map(() => 'pending'),
         followUpReviews: plan.followUps!.map(() => 'pending'),
         error: null,
@@ -258,7 +419,7 @@ export class GenerationService {
         inputTokens: null,
         outputTokens: null,
       };
-      this.store.generation.save(draft, 'example-opened');
+      this.store.generation.save(draft, template ? 'template-opened' : 'example-opened');
       this.store.generation.record(actor.id, input.commandId, hash, draft.id);
       return this.get(actor, draft.id);
     });
@@ -266,11 +427,11 @@ export class GenerationService {
 
   generate(actor: Actor, input: GeneratePackage, approve?: AiApproval): PackageDraftView {
     return this.store.transaction(() => {
-      const profile = this.requireTarget(actor, input);
+      const { profile, target } = this.checkedTarget(actor, input);
       const hash = fingerprint({ action: 'generate', input });
       const replay = this.replay(actor, input.commandId, hash);
       if (replay) return replay;
-      if (!this.enabled || !this.target) conflict('AI drafting is off.');
+      if (!this.enabled || target.profileId === merlionProfileId) conflict('AI drafting is off.');
       const familyId = input.familyId ?? 'suspected-ransomware-file-unavailability';
       const family = assessFamily(profile, familyId);
       // ADR-054: a family is offered for generation only after its wording has been reviewed.
@@ -289,13 +450,14 @@ export class GenerationService {
       const at = new Date().toISOString();
       const draft: PackageDraft = {
         id: `package-${randomUUID()}`,
+        origin: 'ai',
         wordingVersion: 'plain-1',
         schemaVersion: generationSchemaVersion,
         branchWordingVersion: generationWordingFor(family.targets),
         familyId,
         ownerId: actor.id,
         revision: 1,
-        target: this.target!,
+        target,
         status: 'queued',
         plan: null,
         reviews: [],
@@ -315,7 +477,7 @@ export class GenerationService {
   }
 
   claim() {
-    if (!this.enabled || !this.target) return null;
+    if (!this.enabled) return null;
     return this.store.transaction(() => {
       this.expire();
       if (
@@ -326,6 +488,8 @@ export class GenerationService {
       const draft = this.store.generation.list().find((item) => item.status === 'queued');
       if (!draft) return null;
       try {
+        if (draft.target.profileId === merlionProfileId)
+          conflict('The local example does not use AI.');
         const profile = this.requireTarget(this.store.actor(draft.ownerId)!, draft.target);
         const branchWordingVersion = draft.branchWordingVersion ?? 'decision-evidence-2';
         this.store.generation.save(
@@ -418,11 +582,13 @@ export class GenerationService {
     for (const draft of this.store.generation
       .list()
       .filter(
-        (item) => item.status === 'running' && Date.now() - Date.parse(item.updatedAt) > 300_000,
+        (item) =>
+          (item.status === 'running' || (!this.target && item.status === 'queued')) &&
+          Date.now() - Date.parse(item.updatedAt) > 300_000,
       ))
       this.fail(
         draft,
-        'The local generation worker did not finish within five minutes. No automatic retry.',
+        'The AI helper did not finish the draft within five minutes. No automatic retry.',
       );
   }
 
@@ -467,7 +633,7 @@ export class GenerationService {
         throw new AppError(
           400,
           'INVALID_PACKAGE',
-          'The inject edit violates the profile, sequence or content rules.',
+          'The update edit violates the profile, sequence or content rules.',
         );
       }
       this.store.generation.save(next, `inject-${input.position.position}-${input.decision}`);
@@ -526,7 +692,7 @@ export class GenerationService {
         new Set(input.roles.map((role) => role.roleId)).size !== 3 ||
         draft.plan!.roles.some((role) => !input.roles.some((item) => item.roleId === role.roleId))
       )
-        conflict('Preparation must cover each player role exactly once.');
+        conflict('Preparation must cover each participant role exactly once.');
       const next = structuredClone(draft);
       next.preparation = structuredClone(input.preparation);
       // The reviewer may correct which confirmed people represent each function. The plan
@@ -613,7 +779,7 @@ export class GenerationService {
           const player = this.store.actor(actorId);
           if (!player || player.role !== 'participant')
             conflict(
-              'The three participant accounts are not set up. Ask the operator to check them.',
+              'A participant account is missing. Check the three role assignments before locking the package.',
             );
           return { actorId, roleId, displayName: player.displayName, kind: 'participant' as const };
         }),

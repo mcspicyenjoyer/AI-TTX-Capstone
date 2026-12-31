@@ -1,4 +1,6 @@
 import { Activity, Check, CheckCircle2, Pause, Play, Send, ShieldCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { ResponseView } from '../contracts/outcomes.js';
 import { RunSchema, ApprovalSchema, ReleaseSchema } from '../contracts/exercise.js';
 import type { ExerciseWorkspaceModel } from './use-exercise-workspace.js';
 import {
@@ -15,7 +17,17 @@ import { Blocks, RoleMessages, UnassessedActions } from './exercise-blocks.js';
 import { FollowUpChoice } from './follow-up-choice.js';
 import './facilitator.css';
 
-export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
+export function FacilitatorExercise({
+  vm,
+  guided,
+  participantAccess,
+  closingReply,
+}: {
+  vm: ExerciseWorkspaceModel;
+  guided: boolean;
+  participantAccess?: ReactNode;
+  closingReply: ResponseView | null;
+}) {
   const {
     review: current,
     isSkeleton,
@@ -31,7 +43,16 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
   } = vm;
   if (!current) return null;
   const review = current;
+  const roleName = (roleId: string | null) =>
+    demoName(
+      review.package.kind,
+      review.package.roles.find((role) => role.id === roleId)?.name ?? '',
+    );
   const latest = events.at(-1);
+  const showNext =
+    !isSkeleton &&
+    review.run.state !== 'completed' &&
+    (!guided || (review.preparation && (inject || review.followUpChoice)));
   const selectedRoles = new Set(
     review.members
       .filter((member) => recipients.includes(member.actorId))
@@ -42,7 +63,13 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
     .map(({ action }) => action);
   const briefing = (
     <section className="run-section" aria-label="Exercise briefing">
-      <h2>Exercise briefing</h2>
+      <h2>{guided ? 'Read aloud' : 'Exercise briefing'}</h2>
+      {guided && (
+        <p className="guided-read">
+          We will discuss what we would do. Do not make real calls, send notices or change a system.
+          Agree who will record the team's decisions.
+        </p>
+      )}
       <Blocks blocks={parseExerciseText(exerciseText(review.package.briefing.common)).blocks} />
       <ul className="run-references">
         {review.package.briefing.references.map((reference) => (
@@ -51,33 +78,39 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
           </li>
         ))}
       </ul>
-      <h3>Assigned roles</h3>
-      <table className="run-members">
-        <thead>
-          <tr>
-            <th scope="col">Person</th>
-            <th scope="col">Exercise responsibility</th>
-          </tr>
-        </thead>
-        <tbody>
-          {review.members.map((member) => (
-            <tr key={member.actorId}>
-              <td>{member.displayName}</td>
-              <td>
-                <strong>
-                  {member.kind === 'facilitator'
-                    ? 'Facilitator'
-                    : demoName(
-                        review.package.kind,
-                        review.package.roles.find((role) => role.id === member.roleId)?.name ?? '',
-                      )}
-                </strong>
-              </td>
+      {guided && review.run.state !== 'completed' && participantAccess}
+      {guided && <h3>Private role briefings</h3>}
+      {guided &&
+        review.package.roles.map((role) => (
+          <details key={role.id} className="guided-role">
+            <summary>{roleName(role.id)}</summary>
+            <Blocks blocks={parseExerciseText(exerciseText(role.briefing)).blocks} />
+          </details>
+        ))}
+      {!participantAccess && <h3>Assigned roles</h3>}
+      {!participantAccess && (
+        <table className="run-members">
+          <thead>
+            <tr>
+              <th scope="col">Person</th>
+              <th scope="col">Exercise responsibility</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <h3>Assumptions and open questions</h3>
+          </thead>
+          <tbody>
+            {review.members.map((member) => (
+              <tr key={member.actorId}>
+                <td>{member.displayName}</td>
+                <td>
+                  <strong>
+                    {member.kind === 'facilitator' ? 'Facilitator' : roleName(member.roleId)}
+                  </strong>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {!!review.package.briefing.gaps.length && <h3>Assumptions and open questions</h3>}
       {review.package.briefing.gaps.map((gap) => (
         <div className="run-gap" key={gap.id}>
           <strong>{optionLabel(gap.disposition)}</strong>
@@ -237,7 +270,7 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
         </details>
       </div>
       {!review.preparation && briefing}
-      {!isSkeleton && review.run.state !== 'completed' && (
+      {showNext && (
         <section
           aria-label="Review the next update"
           className={inject || review.followUpChoice ? 'run-section next-update' : 'release-status'}
@@ -246,7 +279,13 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
             <>
               <div className="run-columns">
                 <div>
-                  <h2>Review the next update</h2>
+                  <h2>
+                    {guided && inject.position
+                      ? (inject.followUpOf ? 'Follow-up to update ' : 'Update ') +
+                        inject.position +
+                        ' of 5'
+                      : 'Review the next update'}
+                  </h2>
                   <h3>{inject.title}</h3>
                   {inject.roleBodies ? (
                     <RoleMessages roles={review.package.roles} bodies={inject.roleBodies} />
@@ -282,14 +321,14 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                               )
                             }
                           />
-                          {member.displayName}
+                          {guided ? roleName(member.roleId) : member.displayName}
                         </label>
                       ))}
                   </fieldset>
                   {recipients.length > 0 && <UnassessedActions actions={unasked} preview />}
                   <div className="run-actions">
                     <button
-                      className="secondary"
+                      className={guided && !approvalMatches ? 'primary' : 'secondary'}
                       disabled={
                         disabled ||
                         !review.profileConfirmed ||
@@ -310,21 +349,23 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                       <ShieldCheck size={17} />
                       Approve update
                     </button>
-                    <button
-                      className="primary"
-                      disabled={
-                        disabled ||
-                        !review.profileConfirmed ||
-                        !approvalMatches ||
-                        review.run.state !== 'active'
-                      }
-                      onClick={() =>
-                        submit(ReleaseSchema, 'releases', { approvalId: review.approval!.id })
-                      }
-                    >
-                      <Send size={17} />
-                      Send to selected inboxes
-                    </button>
+                    {(!guided || approvalMatches) && (
+                      <button
+                        className="primary"
+                        disabled={
+                          disabled ||
+                          !review.profileConfirmed ||
+                          !approvalMatches ||
+                          review.run.state !== 'active'
+                        }
+                        onClick={() =>
+                          submit(ReleaseSchema, 'releases', { approvalId: review.approval!.id })
+                        }
+                      >
+                        <Send size={17} />
+                        Send to selected inboxes
+                      </button>
+                    )}
                   </div>
                   {approvalMatches && (
                     <p className="run-notice" role="status">
@@ -340,6 +381,8 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
                   <summary>Change the follow-up</summary>
                   <FollowUpChoice
                     review={review}
+                    guided={guided}
+                    reply={closingReply}
                     choice={review.followUpChoice}
                     disabled={disabled}
                     submit={submit}
@@ -350,6 +393,8 @@ export function FacilitatorExercise({ vm }: { vm: ExerciseWorkspaceModel }) {
           ) : review.followUpChoice ? (
             <FollowUpChoice
               review={review}
+              guided={guided}
+              reply={closingReply}
               choice={review.followUpChoice}
               disabled={disabled}
               submit={submit}

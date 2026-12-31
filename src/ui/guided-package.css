@@ -1,0 +1,209 @@
+.guide-main .page-heading.guided-package-heading {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: row;
+  gap: 10px;
+}
+.guided-package-heading .icon-button {
+  flex: none;
+}
+.guided-package-heading h1 {
+  margin-bottom: 4px;
+}
+.guided-package-heading p {
+  margin-bottom: 14px;
+}
+.guide-main :is(.package-preparation, .package-editor-grid) [hidden] {
+  display: none;
+}
+.guide-main .package-editor-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.guide-main .package-review-actions {
+  justify-content: flex-end;
+}
+.guide-main .guided-edit-area {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  color: #215d50;
+  margin: 14px 0;
+}
+.guided-edit-area select {
+  width: 100%;
+  font-weight: 400;
+}
+.guided-draft,
+.guided-overview,
+.guided-entry {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.guided-overview h2,
+.guided-draft h2 {
+  margin: 16px 0 8px;
+}
+.guided-overview ol {
+  padding-inline-start: 20px;
+}
+.guided-overview li + li {
+  margin-top: 4px;
+}
+:is(.guided-overview, .guided-draft, .guided-entry) > details {
+  border-bottom: 1px solid #d4dfdc;
+}
+:is(.guided-overview, .guided-draft, .guided-entry) > details > summary {
+  color: #215d50;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 0;
+}
+:is(.guided-overview, .guided-draft, .guided-entry) > details + p {
+  margin-top: 16px;
+}
+.guided-review-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+.guided-review-actions > button:first-child:not(:only-child) {
+  margin-right: auto;
+}
+.guided-draft fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 16px 0;
+  border: 0;
+}
+.guided-draft legend {
+  padding: 0;
+  font-weight: 600;
+}
+.draft-method label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 24px;
+}
+.draft-method input[type='radio'],
+.guided-draft .threat-family input[type='radio'] {
+  margin: 0;
+  min-height: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: #17624c;
+}
+.draft-roles > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.draft-roles label {
+  margin-top: 12px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.draft-roles select,
+.entry-position select {
+  min-width: 0;
+  width: 100%;
+  font-weight: 400;
+  color: inherit;
+}
+.entry-position,
+.entry-title {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.entry-position {
+  color: #165f52;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.entry-position select {
+  max-width: 320px;
+  color: #202b2d;
+  flex: 1 1 260px;
+}
+.entry-title {
+  color: #485f5b;
+  margin: 12px 0 8px;
+}
+.entry-title h2 {
+  font-size: 20px;
+  color: #202b2d;
+}
+.entry-trigger {
+  color: #205d50;
+}
+.entry-message {
+  border-left: 3px solid #257567;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: #eaf3f0;
+}
+.entry-message span {
+  display: block;
+  font-size: 12px;
+  color: #455d59;
+}
+.entry-message p {
+  margin: 6px 0 0;
+}
+.entry-questions {
+  margin: 6px 0;
+}
+.guided-entry .guided-review-actions {
+  margin-top: 12px;
+}
+.entry-questions > div {
+  display: grid;
+  grid-template-columns: minmax(125px, 22%) minmax(0, 1fr);
+  gap: 6px 14px;
+  padding-block: 5px;
+}
+.entry-questions dt {
+  font-weight: 600;
+  color: #215d50;
+}
+.entry-questions dd {
+  margin: 0;
+  text-align: left;
+}
+.guided-entry h3 {
+  font-size: 14px;
+}
+.guided-entry .role-messages {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 760px) {
+  .draft-roles > div,
+  .entry-questions > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .entry-position select {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 500px) {
+  .guided-review-actions .primary {
+    width: 100%;
+  }
+  .guided-review-actions {
+    justify-content: flex-start;
+  }
+}

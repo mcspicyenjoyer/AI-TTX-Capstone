@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useUnsavedGuard } from './unsaved-guard.js';
 import { Check, Pencil, RefreshCw } from 'lucide-react';
 import type { Run } from '../contracts/exercise.js';
@@ -9,22 +9,34 @@ const maxLength = 3000;
 
 export function OutcomeText({
   label,
+  description,
   value,
   onChange,
 }: {
   label: string;
+  description?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   const hint = useId();
+  const guidance = useId();
   const [blocked, setBlocked] = useState(false);
   const remaining = maxLength - value.length;
   return (
     <label>
       {label}
+      {description && (
+        <small id={guidance} className="muted">
+          {description}
+        </small>
+      )}
       <textarea
         aria-label={label}
-        aria-describedby={blocked || remaining <= 100 ? hint : undefined}
+        aria-describedby={
+          [description && guidance, (blocked || remaining <= 100) && hint]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         value={value}
         maxLength={maxLength}
         onPaste={(event) => {
@@ -79,6 +91,14 @@ export function ResponseForm({
     draft.expectedRunRevision !== run.revision ||
     draft.previousResponseId !== (position.response?.id ?? null);
   const saved = position.response;
+  const submitted = useRef(false);
+  const controls = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (disabled || !submitted.current) return;
+    submitted.current = false;
+    // Reveal the review action after a refused submission, not while someone is typing.
+    if (stale) controls.current?.scrollIntoView({ block: 'nearest' });
+  }, [disabled, stale]);
   useUnsavedGuard(
     !!(draft.actions || draft.rationale || draft.informationRequests) &&
       (!saved ||
@@ -96,6 +116,10 @@ export function ResponseForm({
   return (
     <fieldset className="record-form" disabled={disabled}>
       <legend>Your team decision</legend>
+      <p className="muted">
+        Use fictional details only. The team sees the latest reply and who submitted it. The
+        facilitator can see every version and may share replies with ChatGPT for review.
+      </p>
       {position.response && (
         <button
           className="secondary"
@@ -131,11 +155,12 @@ export function ResponseForm({
       />
       {stale && (
         <p className="run-notice" role="status">
-          The exercise or team response has changed. Your draft is still here. Check the latest
-          response before submitting.
+          {saved && draft.previousResponseId === saved.id
+            ? 'The exercise changed, but the saved team response is unchanged. Check your draft before submitting.'
+            : 'The exercise or team response has changed. Your draft is still here. Check the latest response before submitting.'}
         </p>
       )}
-      <div className="run-actions">
+      <div className="run-actions" ref={controls}>
         {stale && (
           <button className="secondary" onClick={reviewLatest}>
             <RefreshCw size={16} />
@@ -147,12 +172,13 @@ export function ResponseForm({
           disabled={
             stale || run.state !== 'active' || !draft.actions.trim() || !draft.rationale.trim()
           }
-          onClick={() =>
+          onClick={() => {
+            submitted.current = true;
             submit(ResponseViewSchema, 'team-responses', {
               ...draft,
               releaseId: position.releaseId,
-            })
-          }
+            });
+          }}
         >
           <Check size={16} />
           Submit team response

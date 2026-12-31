@@ -690,8 +690,13 @@ test('generation binding rejects every non-pinned profile ID revision and hash',
     { profileRevisionId: 'profile-r1' },
     { profileHash: 'a'.repeat(64) },
   ]) {
-    const response = await query('/api/packages', { ...binding(), ...changed });
-    assert.equal(response.statusCode, 409, response.body);
+    const input = { ...binding(), ...changed };
+    // Missing AI approval also returns 409. Reject the wrong profile before any preview or queue.
+    for (const url of ['/api/packages/preview', '/api/packages']) {
+      const response = await query(url, input);
+      assert.equal(response.statusCode, 409);
+      assert.equal(response.json().error.code, 'PACKAGE_CONFLICT');
+    }
   }
   assert.equal(store.generation.list().length, 0);
   const url = '/api/packages';
@@ -1149,6 +1154,7 @@ test('generation maps a second synthetic profile without Teralqen names through 
 test('generation disabled queue and claim preserve manual review', () => {
   const view = proposed();
   const disabled = new GenerationService(store, generationTarget);
+  assert.throws(() => disabled.preview(actor, binding()), /AI drafting is off/);
   assert.throws(() => disabled.generate(actor, binding()), /AI drafting is off/);
   assert.equal(disabled.claim(), null);
   assert.equal(disabled.context(actor).ready, false);
@@ -1485,9 +1491,14 @@ test('generation engine contract rejects missing fields and mismatched role bodi
   wrongRole.injects[0]!.roleBodies![0]!.roleId = 'another-role';
   assert.throws(() => readPackage(wrongRole), /exact recipient roles/);
 });
-test('generation frozen content hash rejects a rehashed storage edit', async () => {
+test('generation locked package rejects a rehashed storage edit before briefing or review', async () => {
   const accepted = acceptAll(proposed());
   const frozen = service.freeze(actor, accepted.draft.id, command(accepted));
+  const url = `/api/tracks/technical/runs/${frozen.draft.runId}`;
+  const briefing = () => query(url + '/briefing', undefined, 'player-it');
+  const draft = () => query('/api/packages/' + frozen.draft.id);
+  assert.equal((await briefing()).statusCode, 200);
+  assert.equal((await draft()).statusCode, 200);
   const changed = structuredClone(frozen.preview!);
   changed.injects[0]!.title = 'Altered after package approval';
   const payload = JSON.stringify(changed);
@@ -1496,10 +1507,10 @@ test('generation frozen content hash rejects a rehashed storage edit', async () 
       .prepare('UPDATE exercise_packages SET payload=?,content_hash=? WHERE id=?')
       .run(payload, contentHash(payload), changed.id),
   );
-  assert.equal(
-    (await query(`/api/tracks/technical/runs/${frozen.draft.runId}/review`)).statusCode,
-    409,
-  );
+  // Briefing has no later assessment check to mask a missing package integrity check.
+  assert.equal((await briefing()).statusCode, 409);
+  assert.equal((await query(url + '/review')).statusCode, 409);
+  assert.equal((await draft()).statusCode, 409);
 });
 test('legacy inbox derives a reading copy only for the exact released role without changing quoted stories or records', async () => {
   const plan = generationPlan();
@@ -1630,10 +1641,10 @@ test('legacy inbox derives a reading copy only for the exact released role witho
       JSON.stringify(saved),
       released.id,
     );
-    const [item] = await inbox('player-engineering');
-    assert.equal(item!.body, delivery.body);
-    assert.equal(Object.hasOwn(item!, 'readingBody'), false);
-    assert.equal(Object.hasOwn(item!, 'promptStart'), false);
+    const refused = await query(run + '/inbox', undefined, 'player-engineering');
+    assert.equal(refused.statusCode, 409);
+    assert.equal(refused.json().error.code, 'RUN_CONFLICT');
+    assert.doesNotMatch(refused.body, /Different issued story|readingBody|promptStart/);
   } finally {
     db.close();
   }

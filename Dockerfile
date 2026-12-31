@@ -18,6 +18,15 @@ COPY . .
 COPY --from=verify /app/dist ./dist
 CMD ["npm", "run", "test:browser"]
 
+FROM browser-dependencies AS network-dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends openssl libnss3-tools
+
+# Run only on a temporary internal bridge without host port mappings.
+FROM network-dependencies AS network-tests
+COPY . .
+COPY --from=verify /app/dist ./dist
+CMD ["node", "--import", "tsx", "scripts/test-network.ts"]
+
 FROM node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS runtime
 ENV NODE_ENV=production
 WORKDIR /app

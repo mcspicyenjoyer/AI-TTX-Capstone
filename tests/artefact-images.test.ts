@@ -224,10 +224,10 @@ test('PNG proposal is not attached automatically; attachment resets acceptance, 
     reopened.close();
   }
   freeze();
-  assert.throws(() => service.generate(actor, view.draft.id, command()), /frozen/);
+  assert.throws(() => service.generate(actor, view.draft.id, command()), /locked/);
   assert.throws(
     () => service.attach(actor, view.draft.id, { ...command(), imageId: null }),
-    /frozen/,
+    /locked/,
   );
   assert.equal(
     service.complete({
@@ -573,13 +573,13 @@ test('v11 migration preserves existing package and profile bytes and adds no ima
   await app.close();
   db((db) =>
     db.exec(
-      'DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; PRAGMA user_version=11;',
+      'DROP TABLE package_selections; DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; PRAGMA user_version=11;',
     ),
   );
   store = new Store(join(directory, 'ttx.sqlite'));
   assert.equal(
     db((db) => db.prepare('PRAGMA user_version').get()!.user_version),
-    13,
+    14,
   );
   assert.deepEqual(
     db((db) => ({

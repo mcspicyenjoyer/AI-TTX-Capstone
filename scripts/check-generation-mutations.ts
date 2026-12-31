@@ -28,12 +28,16 @@ type Mutation = {
   testFile?: string;
   edit: (source: string) => string;
 };
-function removeRule(message: string) {
+function removeRule(message: string, method?: string) {
   return (source: string) => {
     const tree = ts.createSourceFile('mutation.ts', source, ts.ScriptTarget.Latest, true);
     const matches: ts.IfStatement[] = [];
     const visit = (node: ts.Node) => {
-      if (ts.isIfStatement(node) && node.thenStatement.getText(tree).includes(message))
+      if (
+        ts.isIfStatement(node) &&
+        node.thenStatement.getText(tree).includes(message) &&
+        (!method || ts.findAncestor(node, ts.isMethodDeclaration)?.name.getText(tree) === method)
+      )
         matches.push(node);
       ts.forEachChild(node, visit);
     };
@@ -58,6 +62,10 @@ const composition = 'generation enforces pathway';
 const library = 'generation threat library';
 const secondProfile = 'generation maps a second';
 const privateReview = 'generation proposals stay private';
+const selectionTests = 'tests/package-selection.test.ts';
+const selectionChecks = 'selection checks the reviewer';
+const selectionHelper = 'the helper uses the same confirmed version';
+const templateChecks = 'local template needs matching supported files';
 // ADR-055 follow-up generation, review, play and record.
 const followUpTests = 'tests/follow-up-generation.test.ts';
 const followUpRules = 'follow-up rules';
@@ -98,7 +106,7 @@ const mutations: Mutation[] = [
     name: 'preparation covers all roles',
     file: service,
     test: 'preparation rejects invalid',
-    edit: removeRule('Preparation must cover each player role'),
+    edit: removeRule('Preparation must cover each participant role'),
   },
   {
     name: 'preparation invalidates all inject acceptances',
@@ -131,9 +139,9 @@ const mutations: Mutation[] = [
     edit: removeRule('Role-specific bodies must match'),
   },
   {
-    name: 'frozen package exact content hash',
+    name: 'locked package exact content hash',
     file: 'src/server/generation-store.ts',
-    test: 'generation frozen content hash',
+    test: 'generation locked package rejects',
     edit: replaceOnce(
       "draft?.status === 'frozen' && draft.frozenPackageHash === packageHash",
       "draft?.status === 'frozen'",
@@ -144,6 +152,85 @@ const mutations: Mutation[] = [
     file: service,
     test: 'generation binding rejects',
     edit: removeRule('Use the confirmed organisation profile selected'),
+  },
+  {
+    name: 'locked draft preview matches the approved package',
+    file: service,
+    test: 'generation locked package rejects',
+    edit: removeRule('The locked package no longer matches the approved content'),
+  },
+  {
+    name: 'a configured installation keeps its selected profile',
+    file: service,
+    test: selectionChecks,
+    testFile: selectionTests,
+    edit: replaceOnce('if (this.target) return { target: this.target };', ''),
+  },
+  {
+    name: 'only the technical reviewer can select a profile',
+    file: service,
+    test: selectionChecks,
+    testFile: selectionTests,
+    edit: replaceOnce(
+      'if (!this.store.mayReview(actor.id, merlionProfileId)) return { target: null };',
+      '',
+    ),
+  },
+  {
+    name: 'selection requires the current revision',
+    file: service,
+    test: selectionChecks,
+    testFile: selectionTests,
+    edit: removeRule('The exercise profile has changed. Check the current selection'),
+  },
+  {
+    name: 'selection requires the source review immediately before confirmation',
+    file: service,
+    test: selectionChecks,
+    testFile: selectionTests,
+    edit: removeRule('Check the source review and select the confirmed profile again'),
+  },
+  {
+    name: 'saved selection integrity',
+    file: 'src/server/generation-store.ts',
+    test: 'a stale confirmation fails closed',
+    testFile: selectionTests,
+    edit: replaceOnce('fingerprint({ actorId, input }) !== row.content_hash', 'false'),
+  },
+  {
+    name: 'selecting a profile again needs fresh AI exercise approval',
+    file: service,
+    test: selectionHelper,
+    testFile: selectionTests,
+    edit: replaceOnce('this.approvalCommand(actor, input)', 'input'),
+  },
+  {
+    name: 'selecting a profile again needs fresh AI image approval',
+    file: 'src/server/artefact-image-service.ts',
+    test: selectionHelper,
+    testFile: selectionTests,
+    edit: replaceOnce('this.generation.approvalCommand(actor, { id, input })', '{ id, input }'),
+  },
+  {
+    name: 'selection cannot change while the AI helper is working',
+    file: service,
+    test: selectionHelper,
+    testFile: selectionTests,
+    edit: removeRule('Wait for the AI helper to finish the exercise or image'),
+  },
+  {
+    name: 'local exercise needs matching service and support evidence',
+    file: 'src/server/generation-template.ts',
+    test: templateChecks,
+    testFile: selectionTests,
+    edit: removeRule('Choose a confirmed service, its shared file system and the internal role'),
+  },
+  {
+    name: 'local exercise needs three distinct roles',
+    file: 'src/server/generation-template.ts',
+    test: templateChecks,
+    testFile: selectionTests,
+    edit: removeRule('Choose three different roles from this profile'),
   },
   {
     name: 'current confirmed profile',
@@ -372,7 +459,13 @@ const mutations: Mutation[] = [
     name: 'subscription disabled generation',
     file: service,
     test: 'generation disabled queue',
-    edit: removeRule('AI drafting is off.'),
+    edit: removeRule('AI drafting is off.', 'generate'),
+  },
+  {
+    name: 'subscription disabled preview',
+    file: service,
+    test: 'generation disabled queue',
+    edit: removeRule('AI drafting is off.', 'preview'),
   },
   {
     name: 'unpublished engine package blocked',
@@ -606,6 +699,12 @@ try {
   for (const entry of ['src', 'tests', 'package.json', 'tsconfig.json'])
     cpSync(join(root, entry), join(temporary, entry), { recursive: true });
   symlinkSync(join(root, 'node_modules'), join(temporary, 'node_modules'), 'junction');
+  // Check all targets before running tests so a stale or ambiguous rule fails immediately.
+  const prepared = mutations.map((mutation) => {
+    const path = join(temporary, mutation.file);
+    const original = readFileSync(path, 'utf8');
+    return { mutation, path, original, changed: mutation.edit(original) };
+  });
   const baseline = spawnSync(
     process.execPath,
     [
@@ -614,6 +713,7 @@ try {
       '--test',
       'tests/generation.test.ts',
       'tests/exercise.test.ts',
+      selectionTests,
       followUpTests,
       familyTests,
       chronologyTests,
@@ -624,11 +724,9 @@ try {
     throw new Error(
       `Baseline failed; mutation results would be meaningless.\n${baseline.stdout}\n${baseline.stderr}`,
     );
-  for (const mutation of mutations) {
-    const path = join(temporary, mutation.file),
-      original = readFileSync(path, 'utf8');
+  for (const { mutation, path, original, changed } of prepared) {
     try {
-      writeFileSync(path, mutation.edit(original));
+      writeFileSync(path, changed);
       const file =
         mutation.testFile ??
         (/^(generation|preparation)/.test(mutation.test)

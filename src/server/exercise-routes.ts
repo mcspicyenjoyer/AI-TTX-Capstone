@@ -48,7 +48,12 @@ export function registerExerciseRoutes(
         response: { 200: RunListSchema, ...errors },
       },
     },
-    async (req) => service.list(sessions.actor(req.cookies.ttx_session), req.params.track),
+    async (req) =>
+      service.list(
+        sessions.actor(req.cookies.ttx_session),
+        req.params.track,
+        sessions.room(req.cookies.ttx_session),
+      ),
   );
   app.get<{ Params: Path }>(
     `${root}/review`,

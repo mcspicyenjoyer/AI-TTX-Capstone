@@ -1,6 +1,18 @@
 # Validation and testing report: ClassHub
 
-**Form B | Technical tabletop platform | 13 December 2026, checks through 29 December | Interim results, human review outstanding**
+**Form B | Technical tabletop platform | 13 December 2026, checks through 30 December | Interim results, human review outstanding**
+
+**Main case | [AI-assisted ClassHub](#iteration-7-integrated-rehearsal).** The 14 December service rehearsal, including the rejected proposal, is the demonstration case. Neither the installation checks nor a manually selected follow-up is another live AI result. See the [assessment argument](../handover/report-draft.md#form-b-demonstration-and-fallback).
+
+**31 December | [Direct IP and port](lan-rehearsal.md#direct-http).** The Windows launcher detects the available connections and fills in a participant link. Three browser clients completed the offline example without a certificate. This checks delivery and access, not the quality of AI suggestions or the intended Wi-Fi network.
+
+**30 December | [Separate participant devices](lan-rehearsal.md).** Four sign-ins covered the facilitator and three simulated roles. All 24 deliveries matched and the participant service refused all 120 requests for restricted resources. The facilitator rejected one AI recommendation. A [retest](lan-rehearsal.md#controlled-retest) exposed two assumptions in a draft: a proposed action is not an observed action, and a request is not a result. This was an isolated network on one computer, not a test of an SME's network.
+
+**30 December | [Unexpected replies and live AI](off-script-live.md).** Four additional exercises reached a reviewed report. The final one started with both PDFs and used separate role agents rather than prepared replies. The facilitator clarified a network pause, selected three approved alternatives and edited both reports. The [later build](off-script-live.md#software-checks) passed 467 automated and 79 browser tests on Windows and Docker. These are not independent ratings.
+
+**30 December | [Earlier Windows and Docker comparison](#windows-and-docker-comparison).** All 101 compiled application files in the Windows package matched the corresponding Docker files. A separate browser check completed the exercise with two documents and five answers against the Docker runtime. Its worksheet reopened unchanged after restart.
+
+**30 December | [Guided Windows exercise](guided-windows.md).** Two separate empty data folders reached reviewed reports using the packaged app and scripted decisions. One started with the two example PDFs and five answers. The other used the prepared ClassHub example. A third case checked recovery after an interruption. These checks do not replace the document extraction study or independent evaluation.
 
 **29 December | [Fresh Docker deployment](#fresh-docker-deployment).** A new installation completed the one-update delivery check and the full Merlion exercise. Replacing the container preserved earlier messages but did not carry forward permission to send. The private worksheet was identical after a second restart.
 
@@ -33,6 +45,22 @@
 **Decision:** the prototype can demonstrate a controlled exercise on this fictional case, including manual continuation without AI. It has **not** established that an SME can rely on unreviewed model output, that independent reviewers agree with the recommendations, or that preparation takes less work. The strongest evidence concerns release control. The greatest risk to interpretation is mistaking traceable text for a justified conclusion.
 
 **Evaluator material.** This report discloses the answer key. Give the reviewer one decision at a time. Record all three first judgements and then each judgement with context **before** sharing this report, the rehearsal, the source audits or their links. Do not upload this material as company input. [Research protocol](evaluation-methodology.md) · [Evidence synthesis](exercise-methods-evidence.md) · [Outstanding human observations](human-review-return.md)
+
+## Windows and Docker comparison
+
+**30 December 2026 | Same application code, different installation methods.** This used the local working tree, including uncommitted files, and the [identified Windows ZIP](guided-windows.md#verification-record). It was not a new AI trial, published release or upgrade of the earlier installation.
+
+**Build.** The [Dockerfile](../../Dockerfile) built both the browser test image and the runtime using the restricted [build context](../../.dockerignore). The Linux verification stage passed formatting, lint, types, all 444 automated tests (none skipped) and the application build. The runtime reused the verified output. npm flagged the `esbuild` installation script for review and Vite reported a 674 kB JavaScript file above its 500 kB advisory threshold.
+
+**Browser suite.** All 74 Chromium tests passed in 7.6 minutes using the [browser test image](../../README.md#verification) with networking disabled. These were the same tests as on Windows, not another 74 different cases. This duration measures automated testing, not how long an SME needs to conduct an exercise.
+
+**File comparison.** For every regular file under `TTX Platform/runtime/dist/` in the ZIP, compare the same relative path in `/app/dist/` in the Linux runtime using SHA-256. All 101 matched: 75 server files, 23 shared data contracts and three browser files. The image contained nine more compiled files: the managed server entry point, the account display command, the subscription helper, five connection modules and one additional contract. The check excluded operating systems, the Windows launcher, Node executables, third-party dependencies and saved records. Matching app code does not establish identical setup, AI access or behaviour on every computer.
+
+For repeat comparison, sort the Windows paths relative to `dist/` in ascending character order using forward slashes. For each file append its lower-case SHA-256, two spaces, the path and one line feed. The SHA-256 of the resulting UTF-8 text was `e9a1a5fdafbaf2a8745c2e71597d91c02a27eb965bb18e1feb116f4035506a3a`. This identifies the common compiled files, not the downloadable ZIP.
+
+**Browser against the runtime.** The actual runtime image started with AI off, a read-only application filesystem, no published ports, no external network and an empty disposable data volume. A second container shared only the isolated network and read access to that test volume for sign-in. Headless Chromium used the [document exercise](../../tests/browser/guided-journey.ts) with the two fictional PDFs, five answers and two manually selected links. The script reviewed all eleven entries, chose 2B, 3B and 5B, checked all 24 role messages, entered five replies and acknowledged three follow-ups. It completed the debrief, submitted a manual report review and checked the worksheet and print layout.
+
+After restarting the same container, a new browser signed in, reopened the report and found the same proposal. Downloads before and after restart had the same SHA-256. That comparison was within the Docker exercise, not against a different Windows exercise. The [Windows folder and backup check](guided-windows.md#replacing-the-application-folder) tested those separately. Neither tested a change of software version. No live provider, real participant, production installation or transfer between platforms was involved.
 
 ## Fresh Docker deployment
 

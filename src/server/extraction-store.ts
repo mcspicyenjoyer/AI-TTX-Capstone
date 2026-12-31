@@ -81,7 +81,7 @@ export class ExtractionStore {
       .prepare(
         `INSERT INTO extraction_jobs
       (id,actor_id,intake_id,command_id,request_hash,input_hash,revision,status,created_at,updated_at,message)
-      VALUES (?,?,?,?,?,?,?,'queued',?,?,'Waiting for the local ChatGPT subscription worker.')`,
+      VALUES (?,?,?,?,?,?,?,'queued',?,?,'Waiting for the AI helper.')`,
       )
       .run(
         id,
@@ -136,7 +136,7 @@ export class ExtractionStore {
   expire() {
     this.db
       .prepare(
-        "UPDATE extraction_jobs SET input_tokens=CASE WHEN status='running' THEN -1 ELSE input_tokens END,output_tokens=CASE WHEN status='running' THEN -1 ELSE output_tokens END,status='interrupted',updated_at=?,message='Worker deadline expired. No automatic AI retry; manual review remains available.' WHERE status IN ('queued','running') AND updated_at < ?",
+        "UPDATE extraction_jobs SET input_tokens=CASE WHEN status='running' THEN -1 ELSE input_tokens END,output_tokens=CASE WHEN status='running' THEN -1 ELSE output_tokens END,status='interrupted',updated_at=?,message='The AI helper did not finish in time. It will not try again automatically. You can review the sources yourself.' WHERE status IN ('queued','running') AND updated_at < ?",
       )
       .run(new Date().toISOString(), new Date(Date.now() - 300_000).toISOString());
   }

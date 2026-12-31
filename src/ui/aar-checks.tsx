@@ -61,7 +61,7 @@ export function AarChecks({ issues, output, update, confirm, edit }: Props) {
               <strong>Action {index + 1}:</strong> {action.proposal}
             </p>
             <p>{issue.message}</p>
-            {issue.kind === 'outcome' ? (
+            {issue.kind !== 'link' ? (
               <button type="button" className="secondary" onClick={() => edit(index)}>
                 <Pencil size={16} />
                 Edit action {index + 1}

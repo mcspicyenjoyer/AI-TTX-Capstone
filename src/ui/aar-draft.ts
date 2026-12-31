@@ -46,10 +46,12 @@ export function sourceFits(
   record: ReportRecord,
   category: AarFinding['category'],
   positions: number[],
+  finalReplies?: ReadonlySet<string>,
 ) {
   return (
     (record.position === null || positions.includes(record.position)) &&
     categoryKinds[category].includes(record.kind) &&
+    (record.kind !== 'response' || !finalReplies || finalReplies.has(record.id)) &&
     (record.kind !== 'interpretation' || isReviewedAnalysis(record))
   );
 }

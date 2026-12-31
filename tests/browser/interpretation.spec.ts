@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { approveAi, test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { InterpretationService } from '../../src/server/interpretation-service.js';
+import { interpretationPromptVersionFor } from '../../src/server/interpretation-content.js';
 import {
   familiesProfile,
   familiesTarget,
@@ -9,7 +10,7 @@ import {
   paymentPlan,
   withFollowUps,
 } from '../generation-fixture.js';
-import { prepareInterpretationRun, fakeInterpretation } from '../interpretation-fixture.js';
+import { fakeHostedInterpretation, prepareInterpretationRun } from '../interpretation-fixture.js';
 
 test.use({ subscriptionEnabled: true, generationEnabled: true });
 test('recipient changes preview and limit the actions a facilitator can assess', async ({
@@ -131,7 +132,7 @@ test('facilitator reviews interpretations on a completed run without changing it
       service.complete({
         id: job.id,
         failed: false,
-        output: fakeInterpretation(job.input),
+        output: fakeHostedInterpretation(job.input),
         inputTokens: 100,
         outputTokens: 50,
       }).saved,
@@ -283,8 +284,11 @@ test('contradictory checker credit leaves the facilitator an ungraded manual ass
     await approveAi(page, /If nobody is assigned yet, the checker is omitted/);
     await expect(panel.getByText(/Waiting for the AI assessment/)).toBeVisible();
     const job = service.claim()!;
-    expect(job.promptVersion).toBe('response-interpretation-16');
-    const { actions, summary, risks } = fakeInterpretation(job.input);
+    expect(job.promptVersion).toBe('response-interpretation-20');
+    const earlierInput = { ...job.input };
+    delete earlierInput.previousDecisions;
+    expect(interpretationPromptVersionFor(earlierInput)).toBe('response-interpretation-16');
+    const { actions, summary, risks, responseFit } = fakeHostedInterpretation(job.input);
     // Simulate a provider misreading the hold as a refusal while awarding partial credit.
     const branchChecks = [
       { key: 'service', status: 'omitted', evidence: null },
@@ -299,7 +303,7 @@ test('contradictory checker credit leaves the facilitator an ungraded manual ass
       service.complete({
         id: job.id,
         failed: false,
-        output: { actions, summary, risks, branchChecks },
+        output: { actions, summary, risks, branchChecks, responseFit },
         inputTokens: 2,
         outputTokens: 1,
       }).saved,
@@ -349,9 +353,14 @@ test('the notification review shows whom to update, who owns it and who handles 
       mode: 'ai',
     });
     const job = service.claim()!;
-    expect(job.promptVersion).toBe('response-interpretation-13');
-    const { actions, summary, risks } = fakeInterpretation(job.input);
+    expect(job.promptVersion).toBe('response-interpretation-20');
+    const earlierInput = { ...job.input };
+    delete earlierInput.previousDecisions;
+    expect(interpretationPromptVersionFor(earlierInput)).toBe('response-interpretation-13');
+    const { actions, summary, risks, responseFit } = fakeHostedInterpretation(job.input);
     // The fixture reply addresses a different decision and names no contact.
+    responseFit.kind = 'incomplete';
+    responseFit.question = 'What did the team decide about updates?';
     for (const item of actions) {
       if (item.actionKey === 'record-owner-and-review-time') continue;
       item.label = 'missing';
@@ -366,7 +375,7 @@ test('the notification review shows whom to update, who owns it and who handles 
       service.complete({
         id: job.id,
         failed: false,
-        output: { actions, summary, risks, branchChecks },
+        output: { actions, summary, risks, branchChecks, responseFit },
         inputTokens: 1,
         outputTokens: 1,
       }).saved,
@@ -375,15 +384,20 @@ test('the notification review shows whom to update, who owns it and who handles 
     await page.getByRole('button', { name: 'Exercises', exact: true }).click();
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
     await page.getByRole('heading', { name: 'Update 5', exact: true }).click();
-    const summaryLine = page.getByText(/The response does not say who needs an update/);
-    await expect(summaryLine).toBeVisible();
-    await expect(summaryLine).toContainText('who owns the proposed update');
-    await expect(summaryLine).toContainText('who will contact the bank if money may have moved');
+    const panel = page.getByRole('region', { name: 'Update 5', exact: true });
+    await expect(panel.getByLabel('Recommended follow-up')).toHaveValue('');
+    const summaryLine = panel.getByText('Original AI checks', { exact: true });
     await summaryLine.click();
+    const checks = summaryLine.locator('..');
+    await expect(checks.locator('p')).toHaveText([
+      'Omitted: who needs an update or should wait',
+      'Omitted: who owns the proposed update',
+      'Omitted: who will contact the bank if money may have moved',
+    ]);
     await page.setViewportSize({ width: 390, height: 900 });
     await summaryLine.scrollIntoViewIfNeeded();
     await fits(page);
-    await summaryLine.locator('..').screenshot({ path: info.outputPath('notice-checks.png') });
+    await checks.screenshot({ path: info.outputPath('notice-checks.png') });
     await expect(page.getByRole('option', { name: /Update or bank decision open/ })).toHaveCount(1);
   } finally {
     store.close();
@@ -420,7 +434,11 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
           mode: 'ai',
         });
         const job = service.claim()!;
-        const { actions, summary, risks } = fakeInterpretation(job.input);
+        const { actions, summary, risks, responseFit } = fakeHostedInterpretation(job.input);
+        if (status === 'unclear') {
+          responseFit.kind = 'disagreement';
+          responseFit.question = 'What has the team agreed about disconnecting the server?';
+        }
         for (const action of actions) {
           if (!['preserve-evidence', 'record-owner-and-review-time'].includes(action.actionKey))
             continue;
@@ -439,7 +457,7 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
           service.complete({
             id: job.id,
             failed: false,
-            output: { actions, summary, risks, branchChecks },
+            output: { actions, summary, risks, branchChecks, responseFit },
             inputTokens: 1,
             outputTokens: 1,
           }).saved,
@@ -510,6 +528,7 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
         await expect(panel.locator('.badge')).toHaveText('Edited and saved');
         const saved = service.get(actor, runId, job.id).record;
         expect(saved.branchChecks).toEqual(branchChecks);
+        expect(saved.responseFit).toEqual(responseFit);
         expect(saved.review?.output?.recommendedFollowUpId).toBe(id('b'));
         expect(saved.review?.output?.followUpEvidence).toBe('no supporting text');
         expect(store.exercises.followUpSelections(runId)).toEqual([]);
@@ -538,7 +557,7 @@ test('a revised response disables the old interpretation review', async ({
     service.complete({
       id: job.id,
       failed: false,
-      output: fakeInterpretation(job.input),
+      output: fakeHostedInterpretation(job.input),
       inputTokens: 1,
       outputTokens: 1,
     });

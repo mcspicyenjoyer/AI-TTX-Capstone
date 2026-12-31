@@ -69,11 +69,15 @@ export class AarStore {
       finishedAt: at,
     });
   }
-  recover(): void {
-    for (const record of this.list().filter((r) => r.status === 'running'))
+  recover(includeQueued = false): void {
+    for (const record of this.list().filter(
+      (r) => r.status === 'running' || (includeQueued && r.status === 'queued'),
+    ))
       this.fail(
         record,
-        'AAR attempt interrupted. Usage may be unknown. Continue manually; no automatic retry.',
+        record.status === 'queued'
+          ? 'The app restarted before sending this report request. Review and send it again or write the report yourself.'
+          : 'AAR attempt interrupted. Usage may be unknown. Continue manually; no automatic retry.',
       );
   }
 }

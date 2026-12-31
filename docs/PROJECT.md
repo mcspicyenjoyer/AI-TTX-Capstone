@@ -81,7 +81,7 @@ The app can present an evidence-based suggestion or abstain. The facilitator can
 ### Exercise preparation and review flow
 
 1. Agree the purpose, exercise track, audience and initial scope. Review the source material and identify what is unknown, absent, disputed or assumed.
-2. Confirm a specific profile revision. The operator binds it for package generation. Reviewing a different profile on screen does not change the binding.
+2. Confirm a specific profile revision. The facilitator selects that version and its source review in the app. Viewing a different profile does not select it. A managed installation can still require a fixed version.
 3. Choose an eligible threat and trace a plausible route through a system to a business service and recovery decision. Separate a possible route from observed activity.
 4. Check each objective against the role briefing, questions, expected actions, criteria and alternatives. An optional image must agree with its saved text. Review and lock the package separately from starting play or sending a message.
 5. Facilitate the discussion, review current answers and record what was decided and what remains open. Do not grade a team on information it did not have.
@@ -143,7 +143,7 @@ No cyber range, exploit/malware execution, production-system changes, autonomous
 
 ## Environment and open questions
 
-Use the [operator guide](handover/operator-guide.md) for an isolated, one-laptop demonstration. Keep access codes, private records, backups, model files and school drafts outside Git. A checkout does not include a saved run. LAN publication, production authentication, data sharing and deployment require separate review and authority.
+Lead the [guided exercise](user-guide.md#five-steps-for-the-facilitator) from a trusted Windows computer. [Separate laptops](user-guide.md#separate-laptops) can join using the participant link. Direct HTTP is for fictional practice on a trusted private network. HTTPS is optional. This changes how people take part, not the assessed content, approval or evaluation. The [operator guide](handover/operator-guide.md) covers packaging and managed installations. Keep access codes, certificates, private records, backups, model files and school drafts outside Git. A checkout does not include a saved exercise. Production authentication, real data, deployment and publication require separate review and authority.
 
 The [runtime](architecture.md#system-architecture) supports manual play of prepared content. Hosted tasks send fictional data off the computer. The [local model study](local-aar.md) is complete. Keep it separate from the Form B workflow and handover; it did not establish a replacement for hosted AI.
 
@@ -151,6 +151,6 @@ Outstanding work includes independent decisions, human review of findings and us
 
 ## Terminology and source precedence
 
-An **inject** is a versioned exercise update for named recipients. **Package approval** locks content and alternatives. **Release approval** applies to the exact update and audience in the current run. **Release** means committed inbox availability, not viewing or action. **RTO** and **RPO** are recovery time and data-loss targets, not measured results.
+An **update** is a versioned exercise message for named recipients. Form B calls it an **inject**. **Package approval** locks content and alternatives. **Release approval** applies to the exact update and audience in the current run. **Release** means committed inbox availability, not viewing or action. **RTO** and **RPO** are recovery time and data-loss targets, not measured results.
 
 Use the [exercise wording guide](writing-for-exercise-teams.md) for display text. Keep original titles, quotations, records and stored values intact. [Form B](form-b-alignment.md#source-and-authorised-interpretation) and explicit decisions take precedence over diagrams, earlier plans and illustrative text. Verify source versions before applying standards-derived rules; this baseline does not assert compliance.

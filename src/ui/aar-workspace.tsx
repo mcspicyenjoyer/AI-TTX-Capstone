@@ -19,6 +19,7 @@ import {
   AarViewSchema,
   WorksheetSchema,
   findingCategories,
+  reviewVersion,
   type AarFinding,
   type AarView,
   type ImprovementAction,
@@ -26,6 +27,8 @@ import {
 } from '../contracts/aar.js';
 import type { RecordReportView } from '../contracts/record-report.js';
 import {
+  checksClosingDecisions,
+  checksReviewTiming,
   finalResponses,
   isResponseDraft,
   responseDraftMethod,
@@ -40,6 +43,7 @@ import { useCanLeave, useUnsavedGuard } from './unsaved-guard.js';
 import { Citation } from './record-citation.js';
 import {
   aarReviewChecks,
+  hasOpenPoint,
   openPointLinks,
   pairedFindingLabel,
   relatedReplySource,
@@ -52,6 +56,7 @@ import {
   type ResponseLimit,
 } from '../contracts/aar-review-checks.js';
 import { AarChecks } from './aar-checks.js';
+import { GuidedFindings } from './guided-findings.js';
 import { AarPrint } from './aar-print.js';
 import './report.css';
 
@@ -79,6 +84,7 @@ function Finding({
   move,
   strength,
   earlier,
+  finalReplies,
   editing,
   onChange,
   remove,
@@ -91,12 +97,13 @@ function Finding({
   move?: () => void;
   strength: boolean;
   earlier: ReturnType<typeof supersededEvidence>;
+  finalReplies?: ReadonlySet<string>;
   editing: boolean;
   onChange: (value: AarFinding) => void;
   remove: () => void;
 }) {
   const sources = editing
-    ? snapshot.report.records.filter((r) => sourceFits(r, value.category, positions))
+    ? snapshot.report.records.filter((r) => sourceFits(r, value.category, positions, finalReplies))
     : [];
   const context = pairedFindingLabel(snapshot, value);
   return (
@@ -447,7 +454,11 @@ function ExecutiveSummary({
   return (
     <section className="aar-summary" aria-label="Executive summary">
       <div>
-        <h3>What the team proposed</h3>
+        <h3>
+          {last && coverage.uncited.has(last.response.id)
+            ? 'Latest team reply'
+            : 'What the team proposed'}
+        </h3>
         {decision ?? <p>No team action is cited in this review.</p>}
       </div>
       <div>
@@ -456,7 +467,9 @@ function ExecutiveSummary({
           <p>
             {improvements.length
               ? 'See the open points in the supporting findings.'
-              : 'No areas for improvement selected.'}
+              : responses
+                ? 'No areas for improvement selected. Check the team’s questions and your review notes before ruling out follow-up.'
+                : 'No areas for improvement selected.'}
           </p>
         )}
       </div>
@@ -478,12 +491,16 @@ function AarReview({
   people,
   disabled,
   submit,
+  guided,
+  onFinish,
 }: {
   view: AarView;
   snapshot: RecordReportView;
   people: Person[];
   disabled: boolean;
   submit: (suffix: string, body: Record<string, unknown>) => void;
+  guided: boolean;
+  onFinish?: () => void;
 }) {
   const record = view.record;
   const responses = isResponseDraft(record.promptVersion);
@@ -504,8 +521,16 @@ function AarReview({
     [notes, setNotes] = useState('');
   const savedLinks = record.review?.confirmedLinks ?? [];
   const [confirmedLinks, setLinks] = useState<ConfirmedLink[]>(savedLinks);
+  const [detailed, setDetailed] = useState(false);
+  const quick = guided && editing && record.status === 'manual' && !record.review && !detailed;
   const limits = responseLimits(output, snapshot);
   const coverage = replyCoverage(snapshot, output);
+  const version = reviewVersion(record);
+  const checkDecisions = checksClosingDecisions(version);
+  const checkTimes = checksReviewTiming(version);
+  const finalReplies = checkDecisions
+    ? new Set(coverage.rows.map(({ response }) => response.id))
+    : undefined;
   const available = record.proposal?.decisionContext ?? [];
   const kept = output.decisionContext ?? [];
   const additional = coverage.rows.filter(({ response }) =>
@@ -519,7 +544,7 @@ function AarReview({
     setOutput(next);
   }
   const earlier = supersededEvidence(snapshot);
-  const issues = aarReviewChecks(output, snapshot).filter(
+  const issues = aarReviewChecks(output, snapshot, checkDecisions, checkTimes).filter(
     (issue) => issue.kind !== 'link' || !confirmedLinks.some((link) => sameLink(link, issue)),
   );
   function setOutput(next: ReviewedAarOutput) {
@@ -533,7 +558,7 @@ function AarReview({
       return JSON.stringify([action?.proposal, action?.findingIds, action?.relatedReply, finding]);
     };
     if (confirmedLinks.length) {
-      const checks = aarReviewChecks(next, snapshot);
+      const checks = aarReviewChecks(next, snapshot, checkDecisions, checkTimes);
       setLinks(
         confirmedLinks.filter(
           (link) =>
@@ -593,7 +618,12 @@ function AarReview({
           return (
             !e.quote.trim() ||
             !source ||
-            !sourceFits(source, f.category, snapshot.report.objectives[index]!.positions) ||
+            !sourceFits(
+              source,
+              f.category,
+              snapshot.report.objectives[index]!.positions,
+              finalReplies,
+            ) ||
             !citationFields(source).some(
               (field) => field.label === e.field && field.value.includes(e.quote),
             )
@@ -698,7 +728,16 @@ function AarReview({
           !changed &&
           !notes.trim() &&
           !unresolved &&
-          record.review?.output && <AarPrint view={view} snapshot={snapshot} people={people} />}
+          record.review?.output && (
+            <>
+              <AarPrint view={view} snapshot={snapshot} people={people} />
+              {guided && onFinish && (
+                <button className="primary" type="button" onClick={onFinish}>
+                  <Check size={16} /> Finish
+                </button>
+              )}
+            </>
+          )}
       </header>
       <p className="aar-scope">
         {practice}{' '}
@@ -737,23 +776,37 @@ function AarReview({
           responses={responses}
         />
       )}
-      <QuestionsByUpdate
-        rows={coverage.rows}
-        points={openPointLinks(snapshot, output)}
-        output={output}
-        onFollowUp={editing && !disabled ? addFollowUp : undefined}
-      />
+      {!quick && (
+        <QuestionsByUpdate
+          rows={coverage.rows}
+          points={openPointLinks(snapshot, output)}
+          output={output}
+          onFollowUp={editing && !disabled ? addFollowUp : undefined}
+        />
+      )}
       <fieldset className="aar-editor" disabled={disabled}>
         <AarChecks
           issues={issues}
           output={output}
-          update={setOutput}
+          update={(next) => {
+            setDetailed(true);
+            setOutput(next);
+          }}
           confirm={(link) => setLinks([...confirmedLinks, link])}
           edit={(index) => {
+            setDetailed(true);
             setEditing(true);
             requestAnimationFrame(() => document.getElementById('aar-action-' + index)?.focus());
           }}
         />
+        {quick && (
+          <GuidedFindings
+            snapshot={snapshot}
+            output={output}
+            update={setOutput}
+            details={() => setDetailed(true)}
+          />
+        )}
         {!!additional.length && (
           <details className="aar-context" open={editing}>
             <summary>Decision context ({kept.length})</summary>
@@ -792,13 +845,13 @@ function AarReview({
             ))}
           </details>
         )}
-        <details className="aar-findings" open={editing}>
+        <details className="aar-findings" open={editing} hidden={quick}>
           <summary>Supporting findings ({findingCount}) and evidence</summary>
           <p>
             {boundary?.fields.find((f) => f.label === 'clarificationLimit')?.value}{' '}
             <Citation id={snapshot.report.id} />
           </p>
-          {output.objectives.map((objective, oi) => (
+          {(quick ? [] : output.objectives).map((objective, oi) => (
             <section
               key={objective.objectiveId}
               aria-label={'Review: ' + snapshot.report.objectives[oi]!.text}
@@ -824,6 +877,7 @@ function AarReview({
                       snapshot={snapshot}
                       limits={limits}
                       earlier={earlier}
+                      finalReplies={finalReplies}
                       editing={editing}
                       onChange={(value) =>
                         setOutput({
@@ -891,7 +945,7 @@ function AarReview({
             </section>
           ))}
         </details>
-        <section aria-label="Proposed improvement actions" className="aar-actions">
+        <section aria-label="Proposed improvement actions" className="aar-actions" hidden={quick}>
           <div className="aar-actions-heading">
             <h3>Proposed improvement actions</h3>
             {output.improvementActions.length > 0 && (
@@ -1133,51 +1187,60 @@ function AarReview({
             change will be checked. A draft alone does not show that the review took place.
           </p>
         </details>
-        {!findingCount && (
-          <p role="status">
-            A reviewed report needs at least one cited finding. A facilitator observation can
-            document why a decision was not assessed.
-          </p>
+        {(!guided || editing || changed || notes || !record.review?.output) && (
+          <>
+            {!findingCount && (
+              <p role="status">
+                A reviewed report needs at least one cited finding. A facilitator observation can
+                document why a decision was not assessed.
+              </p>
+            )}
+            {!record.proposal && (
+              <p>
+                Submitting this manual review records your decision as facilitator. It is not a
+                draft-only save.
+              </p>
+            )}
+            <label>
+              Reason for your decision
+              <textarea
+                aria-label="Reason for your report decision"
+                rows={2}
+                maxLength={1500}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </label>
+            <div className="run-actions">
+              {(!guided || !!record.proposal) && (
+                <button
+                  className="primary"
+                  disabled={!notes.trim() || !matchesProposal || unresolved}
+                  onClick={() => review('accept')}
+                >
+                  <Check size={16} />
+                  Accept report
+                </button>
+              )}
+              <button
+                className={guided && !record.proposal ? 'primary' : undefined}
+                disabled={
+                  !notes.trim() || missingDueDate || unresolved || (!changed && !!record.proposal)
+                }
+                onClick={() => review(record.proposal ? 'edit' : 'override')}
+              >
+                <Save size={16} />
+                {record.proposal ? 'Submit edited review' : 'Submit facilitator review'}
+              </button>
+              {(!guided || record.proposal) && (
+                <button disabled={!notes.trim()} onClick={() => review('reject')}>
+                  <X size={16} />
+                  Reject report
+                </button>
+              )}
+            </div>
+          </>
         )}
-        {!record.proposal && (
-          <p>
-            Submitting this manual review records your decision as facilitator. It is not a
-            draft-only save.
-          </p>
-        )}
-        <label>
-          Reason for your decision
-          <textarea
-            aria-label="Reason for your report decision"
-            rows={2}
-            maxLength={1500}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-        </label>
-        <div className="run-actions">
-          <button
-            className="primary"
-            disabled={!notes.trim() || !matchesProposal || unresolved}
-            onClick={() => review('accept')}
-          >
-            <Check size={16} />
-            Accept report
-          </button>
-          <button
-            disabled={
-              !notes.trim() || missingDueDate || unresolved || (!changed && !!record.proposal)
-            }
-            onClick={() => review(record.proposal ? 'edit' : 'override')}
-          >
-            <Save size={16} />
-            {record.proposal ? 'Submit edited review' : 'Submit facilitator review'}
-          </button>
-          <button disabled={!notes.trim()} onClick={() => review('reject')}>
-            <X size={16} />
-            Reject report
-          </button>
-        </div>
       </fieldset>
     </article>
   );
@@ -1187,16 +1250,23 @@ export function AarWorkspace({
   snapshot,
   disabled = false,
   onSessionExpired,
+  guided = false,
+  onFinish,
 }: {
   snapshot: RecordReportView;
   disabled?: boolean;
   onSessionExpired: () => void;
+  guided?: boolean;
+  onFinish?: () => void;
 }) {
   const root = '/api/tracks/technical/runs/' + snapshot.report.runId + '/aars';
   const [list, setList] = useState<Static<typeof AarListSchema> | null>(null),
     [selected, setSelected] = useState('');
   const [whole, setWhole] = useState(false);
-  const eligible = !!finalResponses(snapshot);
+  const eligible = finalResponses(snapshot);
+  const hasOpenPoints = eligible?.some(({ facilitator }) =>
+    hasOpenPoint(facilitator.unresolvedGaps),
+  );
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const ai = useAiReview(onSessionExpired);
@@ -1235,6 +1305,7 @@ export function AarWorkspace({
       setPending(null);
       setSelected(view.record.id);
       await reload();
+      if (guided && view.record.review) window.scrollTo(0, 0);
     } catch (cause) {
       if (cause instanceof ApiError) {
         if (cause.status === 401) onSessionExpired();
@@ -1353,14 +1424,17 @@ export function AarWorkspace({
             </fieldset>
             {fullRecord ? (
               <p className="aar-scope">
-                ChatGPT receives the saved exercise record, including any debrief, and selects
-                quotations.
+                ChatGPT receives the saved exercise record, including earlier replies, facilitator
+                notes and any debrief. Only final replies can be cited as team decisions.
               </p>
             ) : eligible ? (
               <p className="aar-scope">
                 {list.localOnly ? 'Local Qwen' : 'ChatGPT'} receives the objectives, five final
                 replies and their facilitator reviews. The original wording stays attached. Debrief
-                notes and the plan itself are not included.
+                notes and the plan itself are not included.{' '}
+                {hasOpenPoints
+                  ? 'This draft suggests follow-up questions only for points you recorded under “What is still unresolved?”'
+                  : 'No open points were recorded under “What is still unresolved?” This draft will not suggest follow-up questions.'}
               </p>
             ) : (
               <p role="status" className="aar-scope">
@@ -1375,27 +1449,30 @@ export function AarWorkspace({
           <p>AI drafting is off.</p>
         )}
         <div className="run-actions">
+          {(!guided || list?.enabled) && (
+            <button
+              className="primary"
+              disabled={
+                !list?.enabled ||
+                !list.remainingCalls ||
+                !!waiting ||
+                locked ||
+                (!fullRecord && !eligible)
+              }
+              onClick={() =>
+                submit('', {
+                  snapshotId: snapshot.report.id,
+                  snapshotHash: snapshot.hash,
+                  mode: list?.localOnly ? 'local-responses' : fullRecord ? 'ai' : 'responses',
+                })
+              }
+            >
+              <Sparkles size={17} />
+              Draft report with AI
+            </button>
+          )}
           <button
-            className="primary"
-            disabled={
-              !list?.enabled ||
-              !list.remainingCalls ||
-              !!waiting ||
-              locked ||
-              (!fullRecord && !eligible)
-            }
-            onClick={() =>
-              submit('', {
-                snapshotId: snapshot.report.id,
-                snapshotHash: snapshot.hash,
-                mode: list?.localOnly ? 'local-responses' : fullRecord ? 'ai' : 'responses',
-              })
-            }
-          >
-            <Sparkles size={17} />
-            Draft report with AI
-          </button>
-          <button
+            className={guided && !list?.enabled ? 'primary' : undefined}
             disabled={locked}
             onClick={() =>
               submit('', {
@@ -1411,7 +1488,7 @@ export function AarWorkspace({
         </div>
       </details>
       <div className="aar-draft-picker">
-        {!!records.length && (
+        {!!records.length && (!guided || records.length > 1) && (
           <label>
             Report draft
             <select
@@ -1422,25 +1499,39 @@ export function AarWorkspace({
                 if (e.target.value !== view?.record.id && canLeave()) setSelected(e.target.value);
               }}
             >
-              {records.map((v, i) => (
-                <option key={v.record.id} value={v.record.id}>
-                  {i + 1}. {v.record.status === 'ready' ? 'AI draft' : draftStatus[v.record.status]}{' '}
-                  / {date(v.record.createdAt)}
-                </option>
-              ))}
+              {records.map(({ record }, i) => {
+                const source =
+                  record.status === 'manual'
+                    ? 'Manual draft'
+                    : isResponseDraft(record.promptVersion)
+                      ? 'Final responses'
+                      : 'Full record';
+                const status = record.review
+                  ? reviewDecision[record.review.decision]
+                  : record.status === 'ready' || record.status === 'manual'
+                    ? 'Unreviewed'
+                    : draftStatus[record.status];
+                return (
+                  <option key={record.id} value={record.id}>
+                    {i + 1}. {status} / {source} / {date(record.createdAt)}
+                  </option>
+                );
+              })}
             </select>
           </label>
         )}
-        <button
-          className="icon-button"
-          title="Refresh reports"
-          disabled={locked}
-          onClick={() => {
-            if (canLeave()) void reload();
-          }}
-        >
-          <RefreshCw size={17} />
-        </button>
+        {(!guided || error || drafting) && (
+          <button
+            className="icon-button"
+            title="Refresh reports"
+            disabled={locked}
+            onClick={() => {
+              if (canLeave()) void reload();
+            }}
+          >
+            <RefreshCw size={17} />
+          </button>
+        )}
         <button
           type="button"
           className="secondary"
@@ -1475,6 +1566,8 @@ export function AarWorkspace({
               people={list?.people ?? []}
               disabled={locked}
               submit={submit}
+              guided={guided}
+              onFinish={onFinish}
             />
           )}
         </>

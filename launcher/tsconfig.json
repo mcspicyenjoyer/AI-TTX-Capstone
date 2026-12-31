@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.server.json",
+  "include": [
+    "../src/server/desktop.ts",
+    "../src/server/intake-parser-worker.ts",
+    "../src/server/intake-parsers.ts"
+  ]
+}

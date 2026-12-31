@@ -1,0 +1,458 @@
+/* Preview dialogs and the print copy can be mounted outside the normal view. */
+body:has(.private-view[hidden]) :is(.aar-print, dialog) {
+  display: none !important;
+}
+.guide-shell {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  min-height: calc(100dvh - 66px);
+  background: #fff;
+  color: #1c3138;
+}
+.guide-rail {
+  background: #f2f6f5;
+  padding: 30px 15px;
+  border-right: 1px solid #dce5e3;
+}
+.guide-rail ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 7px;
+}
+.guide-rail li,
+.guide-home {
+  display: flex;
+  align-items: center;
+  padding: 11px;
+  gap: 11px;
+  border-radius: 5px;
+  color: #506461;
+  font-size: 13px;
+}
+.guide-rail li b {
+  font-weight: 500;
+}
+.guide-rail li span {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 12px;
+  border: 1px solid #cbd9d6;
+  font-variant-numeric: tabular-nums;
+}
+.guide-rail .done span {
+  color: #0b6d57;
+}
+.guide-rail [aria-current] {
+  color: #035c4a;
+  background: #deede8;
+}
+.guide-rail [aria-current] span {
+  background: #086956;
+  border-color: #086956;
+  color: white;
+}
+.guide-rail [aria-current] b {
+  font-weight: 650;
+}
+.guide-home {
+  margin-top: 28px;
+  display: flex;
+  background: none;
+  border: 0;
+  min-height: 42px;
+}
+.guide-home:hover {
+  background: #e2ecea;
+}
+.main-content.guide-main {
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  padding: 34px 40px 55px;
+  overflow-wrap: anywhere;
+}
+.guide-main h1 {
+  font-size: 24px;
+}
+.guide-main .muted {
+  color: #536965;
+}
+.guide-start {
+  max-width: 780px;
+  margin: 12px auto;
+  line-height: 1.55;
+}
+.guide-start .eyebrow,
+.guide-main .eyebrow {
+  color: #126a5a;
+}
+.guide-options {
+  display: grid;
+  gap: 14px;
+  margin: 26px 0;
+}
+.guide-option,
+.guide-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  width: 100%;
+  text-align: left;
+  color: #163637;
+  min-width: 0;
+}
+.guide-option {
+  padding: 20px;
+  border: 1px solid #c8d9d5;
+  border-radius: 6px;
+  min-height: 90px;
+}
+.guide-option:first-child {
+  background: #edf7f3;
+  border-color: #499281;
+}
+.guide-option:hover,
+.guide-row:hover {
+  background: #e3f2ed;
+  border-color: #348977;
+}
+.guide-option strong {
+  font-size: 16px;
+  font-weight: 620;
+}
+.guide-option > span,
+.guide-row > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guide-option small,
+.guide-row small {
+  display: block;
+  color: #526a68;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.guide-option svg,
+.guide-row svg {
+  color: #0e7964;
+}
+.guide-option:nth-child(2) svg:first-child {
+  color: #315c8d;
+}
+.guide-saved {
+  margin: 24px 0 10px;
+}
+.guide-saved h2 {
+  margin-bottom: 6px;
+}
+.guide-row {
+  padding: 14px 8px;
+  border: none;
+  border-bottom: 1px solid #dce6e2;
+  gap: 10px;
+}
+.guide-row b {
+  font-size: 13px;
+  color: #075d4a;
+}
+.guide-example {
+  margin: 20px 0 4px;
+}
+.guide-example > div {
+  padding: 11px 0;
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 14px;
+  border-bottom: 1px solid #dce6e2;
+}
+.guide-example strong {
+  color: #244d60;
+}
+.guide-evidence summary {
+  color: #175968;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 14px 0;
+}
+.guide-evidence section {
+  padding: 12px 0;
+  border-bottom: 1px solid #dce6e2;
+}
+.guide-evidence h3 {
+  font-size: 14px;
+  margin: 0 0 7px;
+}
+.guide-evidence blockquote {
+  margin: 8px 0;
+  padding: 8px 14px;
+  background: #f3f7f6;
+  border-left: 3px solid #779f98;
+}
+.guide-evidence cite {
+  display: block;
+  color: #45615f;
+  font-size: 12px;
+}
+.guide-start .acknowledgement {
+  font-size: 14px;
+  margin-top: 22px;
+}
+.guide-start .run-actions {
+  margin: 14px 0;
+}
+.guide-claims {
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.guide-login-choice {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 16px;
+  color: #216456;
+}
+.guide-open {
+  text-decoration: none;
+}
+.network-exercise-title {
+  overflow-wrap: anywhere;
+  color: #36565f;
+}
+.participant-access {
+  container-type: inline-size;
+  padding: 14px 16px;
+  margin: 14px 0;
+  background: #f1f6f5;
+  border-left: 3px solid #478779;
+  min-width: 0;
+}
+.participant-access h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 7px;
+  font-size: 15px;
+}
+.participant-access p {
+  font-size: 13px;
+  margin: 7px 0;
+}
+.participant-access ul {
+  padding: 0;
+  margin: 10px 0;
+  list-style: none;
+}
+.participant-access li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid #d8e4e1;
+}
+.participant-access li span {
+  flex: 1 1 150px;
+  overflow-wrap: anywhere;
+}
+.participant-access output {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.participant-access .run-actions {
+  margin: 10px 0 0;
+}
+.participant-access > label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.participant-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+.participant-address input {
+  flex: 1 1 170px;
+  min-width: 0;
+  max-width: 310px;
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 1px solid #cad7cf;
+  border-radius: 4px;
+  color: #1a4855;
+}
+.participant-address .icon-button {
+  width: 38px;
+  height: 38px;
+}
+.participant-address [role='status']:empty {
+  display: none;
+}
+.participant-access .network-seats li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 122px 134px;
+  gap: 8px;
+}
+.network-seats .seat-status {
+  display: block;
+  color: #675326;
+  font-size: 13px;
+}
+.network-seats .joined {
+  color: #1a644c;
+}
+.network-seats .ended {
+  color: #536566;
+}
+.network-seats button {
+  padding: 8px;
+  gap: 5px;
+}
+.network-seats .pass-reveal {
+  grid-column: 3;
+}
+.network-seats button:last-child {
+  grid-column: 4;
+}
+@container (max-width: 530px) {
+  .participant-access .network-seats li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .network-seats .pass-reveal {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .network-seats button:last-child {
+    grid-column: 2;
+  }
+  .network-seats li:has(.pass-reveal) button:last-child {
+    grid-row: 2;
+  }
+}
+@media print {
+  .participant-access {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .guide-shell {
+    display: block;
+  }
+  .guide-rail {
+    display: flex;
+    align-items: center;
+    padding: 8px 20px;
+    border-right: 0;
+    border-bottom: 1px solid #dce5e3;
+    gap: 6px;
+  }
+  .guide-rail ol {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+  }
+  .guide-rail li,
+  .guide-home {
+    padding: 7px;
+    gap: 7px;
+  }
+  .guide-home {
+    margin: 0 0 0 18px;
+  }
+  .main-content.guide-main {
+    padding: 22px;
+  }
+}
+@media (max-width: 760px) {
+  .guide-rail li:not([aria-current]) b,
+  .guide-home span {
+    display: none;
+  }
+  .guide-home {
+    width: 42px;
+    justify-content: center;
+    margin-left: 4px;
+  }
+  .guide-rail {
+    padding: 5px 12px;
+  }
+  .guide-rail li {
+    padding: 5px;
+  }
+  .main-content.guide-main {
+    padding: 18px 14px 38px;
+  }
+  .guide-example > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .guide-example > div > span {
+    font-size: 13px;
+  }
+  .guide-option {
+    padding: 14px;
+    gap: 12px;
+  }
+  .guide-row b {
+    display: none;
+  }
+  .guide-main h1 {
+    font-size: 21px;
+  }
+  .guide-rail ol {
+    gap: 2px;
+  }
+  .guide-start {
+    margin-top: 3px;
+  }
+  .guide-rail li {
+    font-size: 12px;
+  }
+  .guide-main .intake-workspace .source-modes {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 420px) {
+  .guide-rail {
+    padding: 4px 7px;
+    gap: 1px;
+  }
+  .guide-rail li {
+    gap: 4px;
+    padding: 4px;
+  }
+  .guide-rail .guide-home {
+    margin-left: 0;
+  }
+  .app-header:has(.handover) {
+    gap: 6px;
+    padding: 0 12px;
+  }
+  .handover.secondary {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .guide-main .run-actions button {
+    white-space: normal;
+  }
+}
+@media print {
+  .guide-rail,
+  .participant-access {
+    display: none !important;
+  }
+  .guide-shell {
+    display: block;
+  }
+}

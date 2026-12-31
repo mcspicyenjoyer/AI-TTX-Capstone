@@ -17,7 +17,12 @@ import {
   type Login,
 } from '../contracts/profile.js';
 import { Store } from './storage.js';
-import { Sessions, initialiseDemo } from './access.js';
+import { Sessions, initialiseDemo, sessionCookie } from './access.js';
+import { registerRoomAccess } from './room-access.js';
+import { privateHeaders, publicError } from './http-policy.js';
+import { NetworkRoom } from './network-room.js';
+import { startNetwork } from './network-app.js';
+import type { NetworkConfig } from './network-config.js';
 import { ProfileService } from './profile-service.js';
 import { AppError } from './errors.js';
 import { initialiseExercises } from './exercise-demo.js';
@@ -30,7 +35,8 @@ import { registerIntakeRoutes } from './intake-routes.js';
 import { GenerationService } from './generation-service.js';
 import { readPackageTarget, initialisePackagePlayers } from './generation-setup.js';
 import { registerGenerationRoutes } from './generation-routes.js';
-import { merlionProfileId, type PackageTarget } from '../contracts/generation.js';
+import type { PackageTarget } from '../contracts/generation.js';
+import type { DesktopAi } from './desktop-ai.js';
 import { InterpretationService } from './interpretation-service.js';
 import { registerInterpretationRoutes } from './interpretation-routes.js';
 import { RecordReportService } from './record-report-service.js';
@@ -48,12 +54,21 @@ export async function buildApp(options: {
   publicPort: number;
   port?: number;
   staticDirectory?: string;
+  network?: NetworkConfig;
   extractionProvider?: ExtractionProvider;
   subscriptionEnabled?: boolean;
+  desktop?: boolean;
+  desktopAi?: DesktopAi;
   localAar?: LocalAar;
   packageTarget?: PackageTarget;
 }) {
-  if (options.subscriptionEnabled && options.localAar)
+  const subscription = !!(options.subscriptionEnabled || options.desktopAi);
+  if (
+    (subscription && options.localAar) ||
+    (options.desktopAi && !options.desktop) ||
+    (options.desktop &&
+      (options.subscriptionEnabled || options.localAar || options.extractionProvider))
+  )
     throw new Error('Select only one AI destination.');
   const packageTarget = options.packageTarget ?? readPackageTarget(options.dataDirectory);
   const store = new Store(join(options.dataDirectory, 'ttx.sqlite'));
@@ -62,26 +77,44 @@ export async function buildApp(options: {
     initialiseExercises(store, options.dataDirectory);
     initialisePackagePlayers(store, options.dataDirectory, !packageTarget);
     store.extractions.recover();
-    store.transaction(() => store.generation.recover());
-    store.transaction(() => store.interpretations.recover());
-    store.transaction(() => store.aars.recover());
-    store.transaction(() => store.artefactImages.expire(true));
+    // Reopening the desktop app never sends a request left by a previous session.
+    store.transaction(() => {
+      store.generation.recover(!!options.desktop);
+      store.interpretations.recover(!!options.desktop);
+      store.aars.recover(!!options.desktop);
+      store.artefactImages.expire(true, !!options.desktop);
+    });
   } catch (error) {
     store.close();
     throw error;
   }
   const profiles = new ProfileService(store);
   const sessions = new Sessions(store);
+  const exercises = new ExerciseService(store);
+  const outcomes = new OutcomeService(store, exercises);
+  const network = options.network
+    ? new NetworkRoom(options.network.origin + '/', exercises, sessions)
+    : undefined;
+  const images = subscription && !options.desktop;
+  const generation = new GenerationService(store, packageTarget, subscription, images);
+  const artefacts = new ArtefactImageService(store, generation, images);
+  const interpretations = new InterpretationService(store, subscription);
+  const aars = new AarService(store, options.localAar ? 'local' : subscription);
   const app = Fastify({
     logger: false,
     bodyLimit: 131_072,
     requestTimeout: 15_000,
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false, useDefaults: false } },
   });
-  let stopLocal: ReturnType<typeof startLocalAar> | undefined;
+  let stopLocal: (() => Promise<void>) | undefined;
+  let stopNetwork: (() => Promise<void>) | undefined;
   app.addHook('onClose', async () => {
-    await stopLocal?.();
-    store.close();
+    try {
+      await stopNetwork?.();
+      await stopLocal?.();
+    } finally {
+      store.close();
+    }
   });
   await app.register(cookie);
   const origins = new Set([
@@ -102,14 +135,7 @@ export async function buildApp(options: {
   };
 
   app.addHook('onRequest', async (request, reply) => {
-    reply
-      .header('Cache-Control', 'no-store')
-      .header('X-Content-Type-Options', 'nosniff')
-      .header('Referrer-Policy', 'no-referrer')
-      .header(
-        'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-      );
+    reply.headers(privateHeaders);
     if (!hosts.has(request.headers.host ?? ''))
       throw new AppError(
         403,
@@ -126,48 +152,18 @@ export async function buildApp(options: {
     }
   });
   app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof AppError)
-      return reply.code(error.status).send({ error: { code: error.code, message: error.message } });
-    if (error instanceof Error && 'statusCode' in error && error.statusCode === 413)
-      return reply.code(413).send({
-        error: {
-          code: 'PAYLOAD_TOO_LARGE',
-          message: 'This is too large to save. Use a smaller file or shorten your review.',
-        },
-      });
-    if (
-      error instanceof Error &&
-      ('validation' in error ||
-        ('statusCode' in error && [400, 413, 415].includes(Number(error.statusCode))))
-    )
-      return reply.code(400).send({
-        error: {
-          code: 'INVALID_INPUT',
-          message:
-            'Some information is missing or in the wrong format. Check what you entered and try again.',
-        },
-      });
-    return reply.code(500).send({
-      error: {
-        code: 'INTERNAL_ERROR',
-        message: 'The operation could not be completed. Reload to check its status.',
-      },
-    });
+    const { status, code, message } = publicError(error);
+    return reply.code(status).send({ error: { code, message } });
   });
-  app.get('/healthz', async () => ({ status: 'ok', aiEnabled: !!options.subscriptionEnabled }));
+  registerRoomAccess(app, sessions, exercises, errors, network);
+  app.get('/healthz', async () => ({ status: 'ok', aiEnabled: subscription }));
   app.post<{ Body: Login }>(
     '/api/session',
     { schema: { body: LoginSchema, response: { 200: MeSchema, ...errors } } },
     async (request, reply) => {
       const result = sessions.login(request.body.username, request.body.accessCode);
       sessions.logout(request.cookies.ttx_session);
-      reply.setCookie('ttx_session', result.token, {
-        path: '/',
-        httpOnly: true,
-        sameSite: 'strict',
-        secure: false,
-        maxAge: 8 * 60 * 60,
-      });
+      sessionCookie(reply, result.token);
       return { actor: result.actor };
     },
   );
@@ -185,8 +181,7 @@ export async function buildApp(options: {
       const actor = sessions.actor(request.cookies.ttx_session);
       if (actor.role !== 'facilitator')
         throw new AppError(403, 'FORBIDDEN', 'Organisation profiles are restricted to reviewers.');
-      // A later operator selection takes precedence over a previously seeded example.
-      const selected = packageTarget?.profileId ?? merlionProfileId;
+      const selected = generation.selectedProfileId(actor);
       return store
         .listProfiles(actor.id)
         .sort((a, b) => Number(b.profileId === selected) - Number(a.profileId === selected));
@@ -231,31 +226,19 @@ export async function buildApp(options: {
       return store.activity(request.params.profileId);
     },
   );
-  const exercises = new ExerciseService(store);
-  const packageAi = !!packageTarget && !!options.subscriptionEnabled;
-  const generation = new GenerationService(store, packageTarget, packageAi);
   registerGenerationRoutes(app, sessions, generation);
-  registerArtefactImageRoutes(
-    app,
-    sessions,
-    new ArtefactImageService(store, generation, packageAi),
-  );
-  registerInterpretationRoutes(
-    app,
-    sessions,
-    new InterpretationService(store, !!options.subscriptionEnabled),
-  );
+  registerArtefactImageRoutes(app, sessions, artefacts);
+  registerInterpretationRoutes(app, sessions, interpretations);
   registerExerciseRoutes(app, sessions, exercises, errors);
   registerRecordReportRoutes(app, sessions, new RecordReportService(store));
-  const aars = new AarService(store, options.localAar ? 'local' : !!options.subscriptionEnabled);
   registerAarRoutes(app, sessions, aars);
   registerClarificationRoutes(app, sessions, new ClarificationService(store));
   registerDebriefRoutes(app, sessions, new DebriefService(store));
-  registerOutcomeRoutes(app, sessions, new OutcomeService(store, exercises), errors);
+  registerOutcomeRoutes(app, sessions, outcomes, errors);
   registerIntakeRoutes(
     app,
     sessions,
-    new IntakeService(store, options.extractionProvider, 5000, options.subscriptionEnabled),
+    new IntakeService(store, options.extractionProvider, 5000, subscription),
   );
   if (options.staticDirectory)
     await app.register(staticFiles, {
@@ -269,6 +252,24 @@ export async function buildApp(options: {
       .send({ error: { code: 'NOT_FOUND', message: 'This resource is unavailable.' } }),
   );
   await app.ready();
-  if (options.localAar) stopLocal = startLocalAar(aars, options.localAar);
+  try {
+    if (options.network && network) {
+      if (!options.staticDirectory) throw new Error('Participant pages are missing.');
+      stopNetwork = await startNetwork(options.network, options.staticDirectory, {
+        room: network,
+        exercises,
+        outcomes,
+        images: artefacts,
+      });
+    }
+    if (options.localAar) stopLocal = startLocalAar(aars, options.localAar);
+    if (options.desktopAi) {
+      const { startDesktopAi } = await import('./desktop-ai.js');
+      stopLocal = startDesktopAi(options.desktopAi, store, generation, interpretations, aars);
+    }
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
   return app;
 }

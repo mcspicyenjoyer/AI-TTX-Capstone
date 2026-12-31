@@ -9,7 +9,7 @@
 
 ## Engineering
 - Prefer the simplest usable solution for SMEs. Reuse existing contracts and keep application rules separate from UI, storage and provider code.
-- For wording changes, follow `docs/writing-for-exercise-teams.md`. Lead with the business impact and decision, express uncertainty once and keep exact sources available.
+- For any text you write or change, including screens, messages, docs, figures and reports, follow `docs/writing-for-exercise-teams.md`. Use one word for each thing, from its word list. Lead with the business impact and decision, express uncertainty once and keep exact sources available.
 - Make reversible local decisions without asking again. Explain significant trade-offs, especially for major dependencies or infrastructure.
 - Preserve user work and Git history. Avoid unrelated changes.
 - Get explicit authority before destructive migrations, weaker access or approval controls, publication, deployment or paid operations.

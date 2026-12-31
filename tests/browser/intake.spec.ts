@@ -76,6 +76,83 @@ async function reviewBookings(page: Page) {
   await page.getByRole('tab', { name: 'Sources (1)', exact: true }).click();
 }
 
+test('checking the fallback contact preserves the plan wording but requires a new decision', async ({
+  page,
+}, info) => {
+  const contact = 'If the Centre Manager cannot be reached, report to the Director.';
+  await createDraft(page, 'Agree who to contact first.');
+  const original = await upload(
+    page,
+    'irp',
+    'plan.txt',
+    Buffer.from('Bookings must continue during an outage.\n' + contact),
+  );
+  await reviewBookings(page);
+  await page.getByRole('tab', { name: 'Source checks (1)' }).click();
+  await page.getByLabel('Related item').selectOption({ label: 'Bookings' });
+  await page.getByRole('button', { name: 'Add for review' }).click();
+  await page.getByRole('tab', { name: 'Statements (2)' }).click();
+  const summary = page.locator('.intake-claim summary').nth(1);
+  await summary.click();
+  await expect(page.getByLabel('Statement explanation 2')).toHaveAccessibleDescription(
+    'Participants may see this in a briefing or update.',
+  );
+  const status = page.getByLabel('Statement evidence status 2');
+  const value = page.getByLabel('Statement value 2');
+  const quote = page.getByLabel('Quote 1 for statement 2');
+  const decision = page.getByLabel('Statement review decision 2');
+  const accept = decision.locator('option[value="accepted"]');
+  await expect(status).toHaveValue('proposal');
+  await expect(value).toHaveValue(contact);
+  await decision.selectOption('accepted');
+  await status.selectOption('fact');
+  await expect(value).toHaveValue(contact);
+  await expect(quote).toHaveValue(contact);
+  await expect(decision).toHaveValue('pending');
+  const save = page.getByRole('button', { name: 'Save review' });
+  await page
+    .getByLabel('Reason for these changes')
+    .fill('Checked the fallback contact in the plan.');
+  await expect(save).toBeEnabled();
+  await fits(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await value.fill(' ');
+  await expect(accept).toBeDisabled();
+  await expect(summary).toContainText('Details for Bookings.');
+  await summary.click();
+  await expect(save).toBeDisabled();
+  const edit = page.getByRole('button', { name: 'Edit statement 2' });
+  await edit.scrollIntoViewIfNeeded();
+  await fits(page);
+  await page.screenshot({ path: info.outputPath('statement-correction.png') });
+  await edit.click();
+  await expect(value).toBeVisible();
+  const detail = 'The plan names the Director if the Centre Manager cannot be reached.';
+  await value.fill(detail);
+  await quote.fill('');
+  await expect(save).toBeDisabled();
+  await expect(accept).toBeDisabled();
+  await quote.fill(contact);
+  await decision.selectOption('accepted');
+  await status.selectOption('assumption');
+  await expect(value).toHaveValue(detail);
+  await expect(decision).toHaveValue('pending');
+  await status.selectOption('fact');
+  await decision.selectOption('accepted');
+  await save.click();
+  await expect(page.getByText('Revision 4', { exact: true })).toBeVisible();
+  const saved = (await (
+    await page.request.get('/api/intakes/' + original.draft.id)
+  ).json()) as IntakeView;
+  expect(saved.draft.claims[1]).toMatchObject({
+    value: detail,
+    status: 'fact',
+    review: 'accepted',
+    evidence: [{ sourceId: original.draft.sources[0]!.id, locator: 'line 2', excerpt: contact }],
+  });
+  expect(saved.draft.confirmedProfile).toBeNull();
+});
+
 test('Merlion opens as an offline example with all eleven entries awaiting a decision', async ({
   page,
 }, info) => {
@@ -742,23 +819,45 @@ test('network and DOCX evidence become a reviewed typed snapshot, export and sur
   await page.screenshot({ path: info.outputPath('intake-entities-desktop.png'), fullPage: true });
   await page.getByRole('tab', { name: 'Statements (1)', exact: true }).click();
   await page.locator('.intake-claim summary').first().click();
+  const target = page.getByLabel('Statement related item 1', { exact: true });
+  const status = page.getByLabel('Statement evidence status 1', { exact: true });
+  const originalLink = imported.draft.claims[0]!.objectId!;
+  await status.selectOption('assumption');
+  await expect(target).toHaveValue(originalLink);
+  await status.selectOption('conflict');
+  await expect(target).toHaveCount(0);
+  await status.selectOption('proposal');
+  await expect(target).toHaveValue('');
+  await expect(page.getByText('Choose the related person or resource.')).toBeVisible();
+  await target.selectOption(originalLink);
   await page.getByLabel('Statement review decision 1', { exact: true }).selectOption('accepted');
   await page.getByRole('button', { name: 'Add a statement', exact: true }).click();
   await page.locator('.intake-claim summary').nth(1).click();
   await page
     .getByLabel('Statement subject 2', { exact: true })
     .selectOption({ label: 'Engineering service' });
-  await page.getByLabel('Statement topic 2', { exact: true }).selectOption('rto-hours');
-  await page.getByLabel('Statement evidence status 2', { exact: true }).selectOption('proposal');
-  await expect(page.getByLabel('Statement value 2', { exact: true })).toHaveValue('');
-  await page.getByLabel('Statement topic 2', { exact: true }).selectOption('restore-tested');
-  await page.getByLabel('Statement evidence status 2', { exact: true }).selectOption('fact');
-  await expect(page.getByLabel('Statement value 2', { exact: true })).toHaveValue('');
-  await page.getByLabel('Statement value 2', { exact: true }).selectOption('false');
-  await expect(page.getByLabel('Statement value 2', { exact: true })).toHaveValue('false');
-  await page.getByLabel('Statement topic 2', { exact: true }).selectOption('rto-hours');
-  await page.getByLabel('Statement evidence status 2', { exact: true }).selectOption('proposal');
-  await page.getByLabel('Statement value 2', { exact: true }).fill('4');
+  const topic = page.getByLabel('Statement topic 2', { exact: true });
+  const evidenceStatus = page.getByLabel('Statement evidence status 2', { exact: true });
+  const value = page.getByLabel('Statement value 2', { exact: true });
+  await topic.selectOption('rto-hours');
+  await evidenceStatus.selectOption('proposal');
+  await expect(value).toHaveValue('');
+  await topic.selectOption('restore-tested');
+  await evidenceStatus.selectOption('fact');
+  await expect(value).toHaveValue('');
+  await value.selectOption('false');
+  await evidenceStatus.selectOption('assumption');
+  await expect(value).toHaveValue('false');
+  await topic.selectOption('rto-hours');
+  await evidenceStatus.selectOption('proposal');
+  await expect(value).toHaveValue('');
+  await value.fill('0');
+  await evidenceStatus.selectOption('assumption');
+  await expect(value).toHaveValue('0');
+  await evidenceStatus.selectOption('unknown');
+  await evidenceStatus.selectOption('proposal');
+  await expect(value).toHaveValue('');
+  await value.fill('4');
   await page
     .getByLabel('Statement explanation 2', { exact: true })
     .fill('Proposed target from BCP; recovery capability remains unverified.');

@@ -48,9 +48,9 @@ export class RecordReportService {
         mains.length !== 5 ||
         definition.objectives?.length !== 3
       )
-        conflict('A completed frozen five-position run is required.');
+        conflict('A completed exercise from a locked package with five main updates is required.');
       if (this.list(actor, runId).length >= 100)
-        conflict('The report snapshot limit has been reached.');
+        conflict('The limit on saved records for this exercise has been reached.');
       const completion = this.store.outcomes.completion(runId);
       const releases = this.store.exercises.releases(runId);
       const selections = this.store.exercises
@@ -78,11 +78,11 @@ export class RecordReportService {
           );
         })
       )
-        conflict('The completed run record is incomplete.');
+        conflict('The record of the completed exercise is incomplete.');
       // The frozen plan supplies identities; the frozen package supplies historical wording.
       const frozen = this.store.generation.get(definition.id)?.draft;
       const plan = frozen?.plan;
-      if (!frozen || !plan) conflict('The frozen objective mapping is unavailable.');
+      if (!frozen || !plan) conflict('The objective mapping in the locked package is unavailable.');
       const objectiveOrder = plan.objectives;
       // The exact pinned profile renders the plan's reference line; otherwise no exercise time.
       const pinned = this.store.profile(frozen.target.profileId, frozen.target.profileRevisionId);
@@ -166,7 +166,7 @@ export class RecordReportService {
       for (const release of releases) {
         const inject = injectOf(release.injectId);
         if (!inject || release.injectRevisionId !== inject.revisionId)
-          conflict('Released inject binding is inconsistent.');
+          conflict('A released update does not match the locked package.');
         const followUp = inject.followUpOf;
         const parent = followUp ? injectOf(followUp.injectId)! : inject;
         const index = mains.indexOf(parent);
@@ -176,7 +176,7 @@ export class RecordReportService {
             mains.slice(index).find((item) => item.decisionPoint)?.decisionPoint ??
             mains.findLast((item) => item.decisionPoint)?.decisionPoint;
           const objective = report.objectives.find((item) => item.id === decision);
-          if (!objective) conflict('The frozen objective mapping is unavailable.');
+          if (!objective) conflict('The objective mapping in the locked package is unavailable.');
           objective.positions.push(position);
         }
         releasePositions.set(release.id, position);

@@ -1,0 +1,26 @@
+# Opt-in override. The normal facilitator port remains on 127.0.0.1.
+services:
+  app:
+    ports:
+      - target: 8443
+        published: '8443'
+        host_ip: ${TTX_LAN_ADDRESS:?Choose the host computer's private IPv4 address}
+        protocol: tcp
+    environment:
+      TTX_LAN_ADDRESS: ${TTX_LAN_ADDRESS:?Choose the host computer's private IPv4 address}
+      TTX_LAN_NAME: ${TTX_LAN_NAME:-}
+      TTX_LAN_PORT: '8443'
+      TTX_LAN_PFX: /run/secrets/participant.pfx
+      TTX_LAN_PASSWORD_FILE: /run/secrets/password
+      TTX_LAN_CA_FILE: /run/secrets/ca.pem
+    secrets:
+      - participant.pfx
+      - password
+      - ca.pem
+secrets:
+  participant.pfx:
+    file: ${TTX_LAN_PFX:?Choose the certificate file outside the project}
+  password:
+    file: ${TTX_LAN_PASSWORD_FILE:?Choose the private password file}
+  ca.pem:
+    file: ${TTX_LAN_CA_FILE:?Choose the trusted CA certificate bundle}

@@ -39,7 +39,7 @@ export class ArtefactImageService {
       view.draft.revision !== input.expectedRevision ||
       view.hash !== input.expectedHash
     )
-      conflict('The package changed or is frozen. Review its current revision first.');
+      conflict('The package changed or is locked. Review its current revision first.');
     if (!view.draft.plan?.positions[input.position - 1]?.artefacts?.[input.artefactIndex])
       conflict('Select a saved story message first.');
     return view;
@@ -54,9 +54,10 @@ export class ArtefactImageService {
   }
   preview(actor: Actor, id: string, input: GenerateImage) {
     const { draft } = this.editable(actor, id, input);
-    if (!this.enabled) conflict('Subscription image generation is disabled.');
+    if (!this.enabled || !this.generation.imagesAllowed(draft.target))
+      conflict('Subscription image generation is disabled.');
     const position = draft.plan!.positions[input.position - 1]!;
-    return aiPreview(actor, { id, input }, () => ({
+    return aiPreview(actor, this.generation.approvalCommand(actor, { id, input }), () => ({
       operation: 'image',
       instruction: aiInstructions.image,
       prompt: artefactImagePrompt(position, input.artefactIndex),
@@ -69,7 +70,8 @@ export class ArtefactImageService {
       const replay = this.replay(actor, id, input, hash);
       if (replay) return replay;
       const { draft } = this.editable(actor, id, input);
-      if (!this.enabled) conflict('Subscription image generation is disabled.');
+      if (!this.enabled || !this.generation.imagesAllowed(draft.target))
+        conflict('Subscription image generation is disabled.');
       this.store.artefactImages.expire();
       if (
         this.store.artefactImages.list().some((job) => ['queued', 'running'].includes(job.status))
@@ -105,10 +107,13 @@ export class ArtefactImageService {
     });
   }
   private current(job: ImageRequest) {
-    return this.editable(this.store.actor(job.ownerId)!, job.packageId, {
+    const view = this.editable(this.store.actor(job.ownerId)!, job.packageId, {
       ...job,
       commandId: job.id,
     });
+    if (!this.generation.imagesAllowed(view.draft.target))
+      conflict('This profile is not available for image generation.');
+    return view;
   }
   private fail(job: ImageRequest, error: string) {
     this.store.artefactImages.save({

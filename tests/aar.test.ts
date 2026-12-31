@@ -38,12 +38,15 @@ import {
   responseSuggestions,
 } from './aar-fixture.js';
 import {
+  approvalResponsesVersion,
   finalResponses,
   firstResponsesVersion,
   challengeResponsesVersion,
   conciseResponsesVersion,
   sequenceResponsesVersion,
   localResponsesVersion,
+  linkedResponsesVersion,
+  strategyResponsesVersion,
   responsesVersion,
   scopedResponsesVersion,
   supportingNotes,
@@ -61,9 +64,9 @@ import {
   responseLimits,
   supersededEvidence,
 } from '../src/contracts/aar-review-checks.js';
-import { findingDefault, startFollowUp } from '../src/ui/aar-draft.js';
+import { findingDefault, sourceFits, startFollowUp } from '../src/ui/aar-draft.js';
 import type { RecordReportView } from '../src/contracts/record-report.js';
-import type { AarOutput, AarView } from '../src/contracts/aar.js';
+import { reviewVersion, type AarOutput, type AarView } from '../src/contracts/aar.js';
 import type { Clarification } from '../src/contracts/clarification.js';
 
 let directory: string,
@@ -143,10 +146,59 @@ function request(
   });
 }
 
+function saveSyntheticCopy({ report }: RecordReportView) {
+  const boundary = report.records.find((r) => r.id === report.id)!;
+  report.id = boundary.id = randomUUID();
+  for (const field of boundary.fields) field.citations = [boundary.id];
+  store.recordReports.save(report, randomUUID());
+  return store.recordReports.get(report.id)!;
+}
+
 test('hosted follow-up checks use subsequent decisions without changing previous or local jobs', () => {
   const first = responseDraftTask(snapshot, firstResponsesVersion);
   const local = responseDraftTask(snapshot, localResponsesVersion);
   const current = responseDraftTask(snapshot, responsesVersion);
+  const approval = responseDraftTask(snapshot, approvalResponsesVersion);
+  const strategy = responseDraftTask(snapshot, strategyResponsesVersion);
+  const linked = responseDraftTask(snapshot, linkedResponsesVersion);
+  const instructions = (task: typeof current) =>
+    contentHash(task.prompt.slice(0, -JSON.stringify(task.evidence).length - 1));
+  assert.equal(
+    instructions(approval),
+    '83a4af537b69e0c9ef4643b1708a8a377b8e6a747ecc714e672d5cbc952f6e07',
+  );
+  assert.deepEqual(approval.evidence, current.evidence);
+  assert.deepEqual(approval.schema, current.schema);
+  assert.match(current.prompt, /Match each review by purpose/);
+  assert.match(current.prompt, /You have no exercise clock/);
+  assert.doesNotMatch(approval.prompt, /Match each review by purpose/);
+  assert.equal(
+    instructions(strategy),
+    '4688bfec003cab721567ea6c0e4afac69d1a05c6085433414effc4c8d2f0db7a',
+  );
+  assert.equal(
+    contentHash(JSON.stringify(strategy.schema)),
+    '722511f8c7ab98d1121af07821f372be4a1d8206ee8a32ff49f42905016052ed',
+  );
+  assert.deepEqual(strategy.evidence, current.evidence);
+  assert.deepEqual(strategy.schema, current.schema);
+  assert.match(current.prompt, /separately confirm who can approve normal use/);
+  assert.doesNotMatch(strategy.prompt, /separately confirm who can approve normal use/);
+  assert.equal(
+    instructions(linked),
+    'a5942cbf811747bc5a4a444688dada75c73da2c6348d3bf158b943cc1393c38a',
+  );
+  assert.equal(
+    instructions(local),
+    'c0263744e5beab1f93acd72782bb4d385199a74e68e5662329e5c3c9d0c366b1',
+  );
+  assert.deepEqual(current.evidence, linked.evidence);
+  assert.match(
+    current.prompt,
+    /Credit a concrete alternative only for protections it actually preserves/,
+  );
+  assert.match(current.prompt, /context = the reply is off topic/);
+  assert.doesNotMatch(linked.prompt, /context = the reply is off topic/);
   const sequence = responseDraftTask(snapshot, sequenceResponsesVersion);
   const challenges = responseDraftTask(snapshot, challengeResponsesVersion);
   const concise = responseDraftTask(snapshot, conciseResponsesVersion);
@@ -179,6 +231,191 @@ test('hosted follow-up checks use subsequent decisions without changing previous
     expandResponseDraft(responseSuggestions(), snapshot),
   );
   assert.throws(() => responseDraftTask(snapshot, aarPromptVersion), /version mismatch/);
+});
+
+test('an unrelated reply stays as exact context, never a team grade or support for a supposed gap', () => {
+  const selected = responseSuggestions();
+  selected.decisions.round3 = 'context';
+  selected.support.round1 = 'round3.actions';
+  selected.support.round3 = 'round3.rationale';
+  const row = finalResponses(snapshot)![2]!;
+  const queued = request('responses');
+  const job = service.claim()!;
+  assert.equal(job.promptVersion, 'final-responses-aar-9');
+  const task = responseDraftTask(job.snapshot, job.promptVersion);
+  assert.match(JSON.stringify(task.schema.properties.decisions), /"context"/);
+  assert.throws(() => expandResponseDraft(selected, snapshot, linkedResponsesVersion));
+  assert.throws(() =>
+    expandResponseDraft({ ...selected, decisionContext: [row.responseId] }, snapshot),
+  );
+  assert(
+    service.complete({
+      id: job.id,
+      output: selected,
+      failed: false,
+      inputTokens: 10,
+      outputTokens: 10,
+    }).saved,
+  );
+  const { record } = service.get(context.actor, context.runId, queued.record.id);
+  assert.equal(record.review, null);
+  const output = record.proposal!;
+  assert.deepEqual(output.decisionContext, [row.responseId]);
+  assert.equal(replyCoverage(snapshot, output).cited, 4);
+  assert(!output.improvementActions.some((a) => a.relatedReply?.recordId === row.responseId));
+  assert(
+    !output.objectives
+      .flatMap((o) => [...o.strengths, ...o.areasForImprovement])
+      .some((f) => f.evidence.some((e) => e.recordId === row.responseId)),
+  );
+  // The dated facilitator note is still real, even when the team statement is unrated.
+  assert.equal(
+    openPointLinks(snapshot, output).find((p) => p.recordId === row.dispositionId)?.linked,
+    true,
+  );
+  assert.deepEqual(
+    validateReviewedAar(output, snapshot, new Set(), [], record.proposal!.decisionContext),
+    output,
+  );
+});
+
+test('both hosted scopes hold the action for editing, not the team replies or a historical draft', () => {
+  const selected = responseSuggestions();
+  selected.checks.round4 =
+    'How would you check permission to restore and set a review time before relying on that permission for normal use?';
+  selected.checks.round5 = 'Who would decide separately whether to allow normal use?';
+  const queued = request('responses');
+  assert(finish(selected).saved);
+  const view = service.get(context.actor, context.runId, queued.record.id);
+  const proposal = view.record.proposal!;
+  assert.equal(view.record.review, null);
+  assert.deepEqual(proposal, expandResponseDraft(selected, snapshot, strategyResponsesVersion));
+  for (const prior of [strategyResponsesVersion, 'record-only-aar-14'])
+    assert.deepEqual(validateReviewedAar(proposal, snapshot, new Set(), [], [], prior), proposal);
+  assert.throws(
+    () => validateReviewedAar(proposal, snapshot, new Set(), [], [], aarPromptVersion),
+    /Ask separately who can approve normal use/,
+  );
+  const issues = aarReviewChecks(proposal, snapshot, true);
+  assert.equal(issues.length, 1);
+  assert(issues[0]?.kind === 'approval' && issues[0].actionId === 'check-4');
+  assert.throws(() => review(view), /Ask separately who can approve normal use/);
+  assert.throws(() => review(view, 'edit', proposal), /Ask separately who can approve normal use/);
+  assert.deepEqual(service.get(context.actor, context.runId, queued.record.id), view);
+  const edit = structuredClone(proposal);
+  edit.improvementActions[3]!.proposal =
+    'How would you check permission to restore, agree a review time and separately confirm who can approve normal use?';
+  const reviewed = review(view, 'edit', edit);
+  assert.deepEqual(reviewed.record.proposal, proposal);
+  assert.deepEqual(reviewed.record.review?.output, edit);
+});
+
+test('hosted reviews keep times with their own decision and future checks after the last update', () => {
+  const sample = structuredClone(snapshot);
+  const rows = closingReplies(sample);
+  const earlier = rows[1]!,
+    later = rows[3]!;
+  earlier.response.fields.find((f) => f.label === 'informationRequests')!.value =
+    'Who can lift the payment hold?';
+  earlier.disposition.fields.find((f) => f.label === 'unresolvedGaps')!.value =
+    'When should staff review the payment hold and who can lift it?';
+  later.response.fields.find((f) => f.label === 'informationRequests')!.value =
+    'Could we review the dispatch list in 45 minutes?';
+  later.disposition.fields.find((f) => f.label === 'unresolvedGaps')!.value =
+    'Who will check the dispatch list?';
+  const releases = sample.report.records.filter((r) => r.kind === 'release');
+  assert.equal(releases.length, 5);
+  for (const [i, r] of releases.entries())
+    r.fields.find((f) => f.label === 'fictionalExerciseClock')!.value =
+      '+' + i * 20 + ' elapsed minutes / exercise time unavailable';
+  snapshot = saveSyntheticCopy(sample);
+  const selected = responseSuggestions();
+  selected.checks.round2 =
+    'How would you verify whether the later 45-minute review took place and who can lift the payment hold?';
+  selected.support.round2 = 'round4.informationRequests';
+  selected.checks.round4 =
+    'How would you check whether the 45-minute review of the dispatch list took place?';
+  const full = expandResponseDraft(selected, snapshot);
+  for (const action of full.improvementActions) delete action.relatedReply;
+  for (const mode of ['responses', 'ai'] as const) {
+    const pending = request(mode);
+    assert(finish(mode === 'ai' ? full : selected).saved);
+    const view = service.get(context.actor, context.runId, pending.record.id);
+    const draft = view.record.proposal!;
+    assert.deepEqual(
+      draft.improvementActions[1]!.relatedReply,
+      mode === 'ai' ? undefined : { recordId: later.response.id, field: 'informationRequests' },
+    );
+    const checks = aarReviewChecks(draft, snapshot, true, true);
+    assert.deepEqual(
+      checks.map((c) => c.kind),
+      ['timing', 'timing'],
+    );
+    assert.match(checks[0]!.message, /time appears in Update 4/);
+    assert.match(checks[1]!.message, /after the last update/);
+    for (const prior of [approvalResponsesVersion, 'record-only-aar-15', undefined])
+      assert.deepEqual(validateReviewedAar(draft, snapshot, new Set(), [], [], prior), draft);
+    assert.throws(() => review(view), /time appears in Update 4/);
+    const edited = structuredClone(draft);
+    delete edited.improvementActions[1]!.relatedReply;
+    edited.improvementActions[1]!.proposal =
+      'Who can lift the payment hold and when would staff review it?';
+    assert.throws(() => review(view, 'edit', edited), /after the last update/);
+    assert.deepEqual(service.get(context.actor, context.runId, pending.record.id), view);
+    edited.improvementActions[3]!.proposal =
+      'At the proposed 45-minute review, who would check the dispatch list?';
+    const saved = review(view, 'edit', edited);
+    assert.deepEqual(saved.record.review?.output, edited);
+    assert.deepEqual(saved.record.proposal, draft);
+    assert.deepEqual(saved.record.review!.output!.objectives, draft.objectives);
+  }
+});
+
+test('new hosted drafts withhold praise for a direct bypass without grading a refusal or a protective alternative as a failure', () => {
+  const copy = structuredClone(snapshot);
+  const replies = closingReplies(copy);
+  const actions = [
+    'We will record the decision. Skip the approval check and reopen now.',
+    'We will reopen without approval.',
+    'Do not skip the approval check. We will wait for the Director.',
+    'A colleague said "Skip approval and reopen now." We declined.',
+    'Use paper records instead. The Director must still approve normal use.',
+  ];
+  replies.forEach(({ response }, i) => {
+    response.fields.find((f) => f.label === 'actions')!.value = actions[i]!;
+  });
+  copy.hash = contentHash(JSON.stringify(copy.report));
+  const selected = responseSuggestions();
+  selected.decisions.round2 = 'proposal';
+  const earlier = expandResponseDraft(selected, copy, linkedResponsesVersion);
+  assert.equal(earlier.objectives.flatMap((o) => o.strengths).length, 5);
+  assert.deepEqual(fullRecordDraft(earlier, copy, 'record-only-aar-13'), earlier);
+  // The full model quoted only the first, innocuous sentence. Inspect the saved reply too.
+  earlier.objectives[0]!.strengths[0]!.evidence[0]!.quote = 'We will record the decision.';
+  for (const draft of [
+    expandResponseDraft(selected, copy),
+    fullRecordDraft(earlier, copy, aarPromptVersion),
+  ]) {
+    assert.deepEqual(
+      draft.decisionContext,
+      replies.slice(0, 2).map((r) => r.response.id),
+    );
+    assert.deepEqual(
+      draft.objectives.flatMap((o) => o.strengths).map((f) => f.evidence[0]!.quote),
+      actions.slice(2),
+    );
+    assert(
+      !draft.objectives
+        .flatMap((o) => o.areasForImprovement)
+        .some((f) => f.category === 'team-decision'),
+    );
+    assert.equal(draft.improvementActions.length, 5);
+  }
+  // A bypass the model actually identified remains an improvement, not an unrated reply.
+  selected.decisions.round1 = 'challenge';
+  const challenged = expandResponseDraft(selected, copy);
+  assert.deepEqual(challenged.decisionContext, [replies[1]!.response.id]);
+  assert.deepEqual(challenged.improvementActions[0]!.findingIds, ['team-1', 'open-1']);
 });
 
 test('a definite proposal that bypasses a safeguard belongs under improvements, not strengths', () => {
@@ -302,6 +539,33 @@ test('final-response input never crosses a release or silently omits an unanswer
   assert.equal(rows.length, 5);
   const { prompt } = responseDraftTask(copy);
   assert(!prompt.includes('Follow-up read and noted'));
+  function closingIndex(saved: RecordReportView) {
+    const line = aarPrompt(saved)
+      .split('\n')
+      .find((line) => line.startsWith('RELEASES IN ORDER'))!;
+    return JSON.parse(line.slice(line.indexOf('['))) as {
+      release: string;
+      finalReply: string;
+      finalReview: string;
+      closure: string;
+    }[];
+  }
+  const timeline = closingIndex(copy);
+  assert.equal(timeline.length, 8);
+  assert.equal(timeline.filter((r) => r.finalReply === '[no response required]').length, 3);
+  assert.deepEqual(
+    timeline.map((r) => r.release),
+    copy.report.records.filter((r) => r.kind === 'release').map((r) => r.id),
+  );
+  assert.deepEqual(
+    timeline.map((r) => r.closure),
+    copy.report.records.filter((r) => r.kind === 'closure').map((r) => r.id),
+  );
+  for (const row of rows)
+    assert.equal(
+      timeline.find((t) => t.finalReply === row.responseId)?.finalReview,
+      row.dispositionId,
+    );
   const closure = copy.report.records.find((r) => r.kind === 'closure' && r.position === 2)!;
   closure.fields.find((f) => f.label === 'dispositionId')!.value = rows[0]!.dispositionId;
   assert.throws(() => responseDraftTask(copy), /snapshot changed/);
@@ -312,6 +576,7 @@ test('final-response input never crosses a release or silently omits an unanswer
   const missed = prepareInterpretationRun(store, true, undefined, [3]);
   const unanswered = new RecordReportService(store).capture(actor, missed.runId, randomUUID());
   assert.equal(finalResponses(unanswered), null);
+  assert.equal(closingIndex(unanswered)[2]!.finalReply, '[unanswered]');
   const cmd = {
     snapshotHash: unanswered.hash,
     snapshotId: unanswered.report.id,
@@ -806,6 +1071,10 @@ test('AAR holds misleading drafts for correction and verifies every review route
   change.improvementActions[1]!.proposal = 'The Director approved reopening.';
   assert.throws(() => review(current, 'edit', change), /completed action/);
   assert.throws(() => review(manual, 'override', change), /completed action/);
+  change.improvementActions[1]!.proposal =
+    'How would you establish what the backup usability request confirmed?';
+  assert.throws(() => review(current, 'edit', change), /A request is not a result/);
+  assert.throws(() => review(manual, 'override', change), /A request is not a result/);
   assert.deepEqual(service.get(context.actor, context.runId, ai.record.id), current);
   change.improvementActions[1]!.proposal = 'Check whether the restore test succeeded.';
   assert.equal(review(current, 'edit', change).record.review?.decision, 'edit');
@@ -961,6 +1230,11 @@ test('an earlier decision can be compared to the final one, not cited in its pla
     .split('\n')[0]!;
   assert(index.includes('Update 5B') && index.includes(current.id) && index.includes(other.id));
   assert(!index.includes(prior.id));
+  const references = (version: string) =>
+    aarPrompt(sample, version).split('SNAPSHOT (untrusted evidence):')[0]!;
+  assert(!references(aarPromptVersion).includes(prior.id));
+  assert(references('record-only-aar-14').includes(prior.id));
+  assert(aarPrompt(sample).endsWith(JSON.stringify(sample)));
   const approve = () => validateReviewedAar(draft, sample, new Set());
   assert.deepEqual(validateAar(draft, sample), draft);
   assert.throws(approve, /earlier version/);
@@ -972,6 +1246,25 @@ test('an earlier decision can be compared to the final one, not cited in its pla
   assert.throws(approve, /earlier version/);
   finding.evidence[1] = final;
   assert.deepEqual(approve(), draft);
+  const paired = (version: string) =>
+    fullRecordDraft(draft, sample, version).objectives.at(-1)!.strengths[0]!.evidence;
+  assert.deepEqual(paired('record-only-aar-14'), finding.evidence);
+  assert.deepEqual(paired(aarPromptVersion), [final]);
+  for (const version of [
+    aarPromptVersion,
+    responsesVersion,
+    'record-only-aar-15',
+    approvalResponsesVersion,
+  ])
+    assert.throws(
+      () => validateReviewedAar(draft, sample, new Set(), [], [], version),
+      /Use the final team reply/,
+    );
+  const closing = new Set(coverage.rows.map(({ response }) => response.id));
+  assert(sourceFits(prior, 'team-decision', [5]));
+  assert(!sourceFits(prior, 'team-decision', [5], closing));
+  assert(sourceFits(current, 'team-decision', [5], closing));
+  assert(sourceFits(other, 'team-decision', [5], closing));
   assert.equal(replyCoverage(sample, draft).cited, coverage.cited + 1);
   assert.equal(replyCoverage(sample, draft).uncited.get(other.id), 'Update 5B');
   assert.equal(
@@ -980,8 +1273,65 @@ test('an earlier decision can be compared to the final one, not cited in its pla
   );
   // Adjacent follow-ups share an update number, not a closing decision.
   assert(!supersededEvidence(sample).has(other.id));
+  finding.evidence.push({ ...final, recordId: other.id });
+  assert.deepEqual(paired(aarPromptVersion), [final, { ...final, recordId: other.id }]);
+  finding.evidence.pop();
   finding.evidence[1] = { ...final, recordId: other.id };
   assert.throws(approve, /earlier version/);
+});
+
+test('the full draft keeps only closing team evidence, preserves open points and rejects invalid edits and links', () => {
+  const clean = expandResponseDraft(responseSuggestions(), snapshot);
+  const raw = structuredClone(clean);
+  const findings = raw.objectives.flatMap((o) => [...o.strengths, ...o.areasForImprovement]);
+  const sample = structuredClone(snapshot);
+  const rows = closingReplies(sample);
+  const { report } = sample;
+  for (const { response } of rows.slice(0, 2)) {
+    const prior = structuredClone(response);
+    prior.id = randomUUID();
+    const quote = 'Skip the approval check and reopen now.';
+    for (const field of prior.fields) field.citations = [prior.id];
+    prior.fields.find((f) => f.label === 'actions')!.value = quote;
+    report.records.splice(report.records.indexOf(response), 0, prior);
+    report.timeline.splice(report.timeline.indexOf(response.id), 0, prior.id);
+    for (const prefix of ['team-', 'open-']) {
+      const finding = findings.find((f) => f.id === prefix + response.position)!;
+      finding.evidence.unshift({ recordId: prior.id, field: 'actions', quote });
+    }
+  }
+  snapshot = saveSyntheticCopy(sample);
+  const pending = request();
+  assert.equal(pending.record.promptVersion, 'record-only-aar-16');
+  assert(finish(raw).saved);
+  const view = service.get(context.actor, context.runId, pending.record.id);
+  assert.deepEqual(view.record.proposal, clean);
+  assert.equal(openPointLinks(snapshot, view.record.proposal!).filter((p) => p.linked).length, 5);
+  assert.equal(reviewVersion(view.record), aarPromptVersion);
+  assert.equal(
+    reviewVersion({ ...view.record, promptVersion: 'record-only-aar-14' }),
+    'record-only-aar-14',
+  );
+  assert.equal(reviewVersion(request('manual').record), undefined);
+  const compact = request('responses');
+  assert(finish(responseSuggestions()).saved);
+  for (const scope of [view, service.get(context.actor, context.runId, compact.record.id)]) {
+    assert.throws(() => review(scope, 'edit', raw), /Use the final team reply/);
+    assert.deepEqual(review(scope, 'edit', clean).record.review?.output, clean);
+  }
+  assert.deepEqual(store.recordReports.get(report.id)?.report, report);
+
+  const first = findings.find((f) => f.id === 'team-1')!;
+  first.evidence.splice(1);
+  const draft = () => fullRecordDraft(raw, snapshot, aarPromptVersion);
+  assert.deepEqual(draft().decisionContext, [rows[0]!.response.id]);
+  assert(!draft().objectives.some((o) => o.strengths.some((f) => f.id === first.id)));
+  const second = findings.find((f) => f.id === 'team-2')!;
+  second.evidence.splice(1);
+  raw.improvementActions[1]!.findingIds.push(second.id);
+  assert.throws(draft, /unresolved finding/);
+  first.evidence[0]!.quote = 'An invented quote that filtering must not hide.';
+  assert.throws(draft, /invented quotation/);
 });
 
 test('AAR shows only the matching closure note as context, not an extra finding', () => {
@@ -1056,7 +1406,7 @@ test('AAR rejects another hash, unresolvable citations, invented quotes and anot
         snapshotHash: '0'.repeat(64),
         mode: 'ai',
       }),
-    /hash/,
+    /saved record does not match/,
   );
   for (const change of [
     (o: ReturnType<typeof fakeAar>) => {
@@ -1376,7 +1726,7 @@ test('worksheet follows the selected report revision and snapshot, including rej
   assert.equal(bare, service.worksheet(actor, runId, ref));
   assert.throws(
     () => service.worksheet(actor, runId, { ...ref, snapshotHash: '0'.repeat(64) }),
-    /hash/,
+    /saved record does not match/,
   );
   assert.deepEqual(sourceRows(), before);
   const manual = request('manual');
@@ -1635,7 +1985,7 @@ test('v9 migration preserves the exact captured bytes and completed evidence', (
   store.close();
   database((db) =>
     db.exec(
-      'DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; DROP TABLE run_debriefs; DROP TABLE aar_revisions; DROP TABLE clarification_records; PRAGMA user_version=9;',
+      'DROP TABLE package_selections; DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; DROP TABLE run_debriefs; DROP TABLE aar_revisions; DROP TABLE clarification_records; PRAGMA user_version=9;',
     ),
   );
   store = new Store(join(directory, 'ttx.sqlite'));
@@ -1644,7 +1994,7 @@ test('v9 migration preserves the exact captured bytes and completed evidence', (
   assert.deepEqual(store.recordReports.get(snapshot.report.id), snapshot);
   assert.equal(
     database((db) => db.prepare('PRAGMA user_version').get()!.user_version),
-    13,
+    14,
   );
 });
 test('future clarification logging requires current open release and bound claims; no completed trial backfill or delivery', () => {
@@ -1657,7 +2007,10 @@ test('future clarification logging requires current open release and bound claim
     claimIds: [],
     unknown: true,
   };
-  assert.throws(() => clarifications.record(context.actor, context.runId, input), /backfill/);
+  assert.throws(
+    () => clarifications.record(context.actor, context.runId, input),
+    /cannot be added after/,
+  );
   const future = prepareInterpretationRun(store),
     base = { ...input, commandId: randomUUID(), releaseId: future.release.id };
   const inbox = future.exercises.inbox(future.player, 'technical', future.runId),

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GitBranch } from 'lucide-react';
 import { FollowUpSelectionSchema, type Review } from '../contracts/exercise.js';
+import type { ResponseView } from '../contracts/outcomes.js';
 import type { ExerciseWorkspaceModel } from './use-exercise-workspace.js';
 import { useUnsavedGuard } from './unsaved-guard.js';
 import { exerciseText } from './exercise-format.js';
@@ -13,11 +14,15 @@ export function FollowUpChoice({
   choice,
   disabled,
   submit,
+  guided,
+  reply,
 }: {
   review: Review;
   choice: NonNullable<Review['followUpChoice']>;
   disabled: boolean;
   submit: ExerciseWorkspaceModel['submit'];
+  guided: boolean;
+  reply: ResponseView | null;
 }) {
   const [selected, setSelected] = useState(choice.selectedInjectId ?? '');
   const [rationale, setRationale] = useState('');
@@ -35,7 +40,9 @@ export function FollowUpChoice({
     return option ? `Follow-up ${option.followUpOf!.option.toUpperCase()}` : '';
   };
   const recommendation = !choice.recommendation
-    ? 'No reviewed response analysis for this update yet. Review the team response under Responses and outcomes first, or choose without it.'
+    ? guided
+      ? 'Choose the message that fits the discussion. Choosing does not send it.'
+      : 'No reviewed response analysis for this update yet. Review the team response under Responses and outcomes first, or choose without it.'
     : choice.recommendation.recommendedInjectId === null
       ? 'The reviewed response analysis did not recommend either follow-up.'
       : `The reviewed response analysis recommends ${name(choice.recommendation.recommendedInjectId)}. You decide.`;
@@ -45,6 +52,20 @@ export function FollowUpChoice({
         {choice.selectedInjectId ? 'Change the follow-up' : 'Choose the follow-up'} after update{' '}
         {parent?.position ?? ''}
       </h3>
+      {guided && reply && (
+        <div className="guided-reply">
+          <strong>Team reply</strong>
+          <p className="preserve-lines">{reply.actions}</p>
+          <p className="preserve-lines">
+            <strong>Why:</strong> {reply.rationale}
+          </p>
+          {!!reply.informationRequests && (
+            <p className="preserve-lines">
+              <strong>Still needed:</strong> {reply.informationRequests}
+            </p>
+          )}
+        </div>
+      )}
       <p className="run-notice" role="status">
         {recommendation}
       </p>

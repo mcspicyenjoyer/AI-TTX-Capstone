@@ -95,6 +95,38 @@ export function useInterpretations(enabled: boolean, root: string, onSessionExpi
   return { view, error, busy, pending, submit, reload, perform, dialog: ai.dialog };
 }
 type Model = ReturnType<typeof useInterpretations>;
+
+// Keep a fresh request visible, including a manual one. Once reviewed, use
+// the latest review for this reply, even if another tab requested it first.
+function currentAssessment(records: InterpretationView[], responseId: string) {
+  const latest = records.at(-1);
+  if (!latest?.record.review || latest.record.responseId !== responseId) return latest;
+  return records
+    .filter(({ record }) => record.responseId === responseId && record.review)
+    .sort((a, b) => a.record.review!.recordedAt.localeCompare(b.record.review!.recordedAt))
+    .at(-1);
+}
+
+// Outcomes and assessments refresh separately. A replacement reply can arrive
+// before the server's stale flag, or a new manual assessment can replace the AI.
+export function currentResponseFit(model: Model, releaseId: string, responseId: string) {
+  if (!model.view?.supported || model.error || model.pending || model.busy) return;
+  const latest = currentAssessment(
+    model.view.records.filter((item) => item.record.releaseId === releaseId),
+    responseId,
+  );
+  if (!latest || latest.stale) return;
+  const record = latest.record;
+  if (
+    record.responseId !== responseId ||
+    (record.review && record.review.decision !== 'accept') ||
+    !record.proposal ||
+    record.status !== 'ready'
+  )
+    return;
+  return record.responseFit;
+}
+
 const reviewWords: Record<string, string> = {
   accept: 'Accepted',
   edit: 'Edited and saved',
@@ -219,8 +251,8 @@ const branchLabels = new Map([
 
 function BranchEvidence({ view, unchanged }: { view: InterpretationView; unchanged: boolean }) {
   const { branchChecks, proposal, review } = view.record;
-  if (!branchChecks || !proposal) return null;
-  const current = unchanged && !review && !view.stale;
+  if (!branchChecks || !proposal || view.stale) return null;
+  const current = unchanged && !review;
   const questions = (status: BranchCheck['status']) =>
     new Intl.ListFormat('en-GB').format(
       branchChecks
@@ -286,14 +318,16 @@ function AssessmentReview({
   view,
   disabled,
   submit,
+  onEditing,
 }: {
   view: InterpretationView;
   disabled: boolean;
   submit: Model['submit'];
+  onEditing?: ((editing: boolean) => void) | undefined;
 }) {
   const record = view.record;
   const initial: AssessmentDraft = record.review?.output ??
-    record.proposal ?? {
+    (record.review ? null : record.proposal) ?? {
       actions: record.input.expectedActions.map((action) => ({
         actionKey: action.key,
         label: '',
@@ -308,6 +342,11 @@ function AssessmentReview({
   const [output, setOutput] = useState<AssessmentDraft>(structuredClone(initial));
   const [notes, setNotes] = useState('');
   const changed = JSON.stringify(output) !== JSON.stringify(initial);
+  useEffect(() => {
+    if (!changed || !onEditing) return;
+    onEditing(true);
+    return () => onEditing(false);
+  }, [changed, onEditing]);
   useUnsavedGuard(changed || !!notes.trim());
   const matchesProposal = JSON.stringify(output) === JSON.stringify(record.proposal);
   const assessed = output.actions.every((action) => action.label !== '');
@@ -396,7 +435,7 @@ function AssessmentReview({
           />
         </div>
       ))}
-      {record.input.followUps && (
+      {record.input.followUps && !view.stale && (
         // ADR-051/055: the analysis may recommend one approved follow-up, or neither. The
         // facilitator still chooses on the Exercise tab after closing the update.
         <div className="interpretation-action">
@@ -574,21 +613,29 @@ function AssessmentReview({
   );
 }
 
-export function InterpretationStatus({ model }: { model: Model }) {
+export function InterpretationStatus({
+  model,
+  guided = false,
+}: {
+  model: Model;
+  guided?: boolean;
+}) {
   if (!model.view?.supported && !model.error) return null;
   return (
     <div className="interpretation-status">
       {model.dialog}
-      <button
-        className="icon-button"
-        title="Refresh assessments"
-        aria-label="Refresh assessments"
-        disabled={model.busy || !!model.pending}
-        onClick={() => void model.reload()}
-      >
-        <RefreshCw size={16} />
-      </button>
-      {model.view?.supported && (
+      {(!guided || model.error) && (
+        <button
+          className="icon-button"
+          title="Refresh assessments"
+          aria-label="Refresh assessments"
+          disabled={model.busy || !!model.pending}
+          onClick={() => void model.reload()}
+        >
+          <RefreshCw size={16} />
+        </button>
+      )}
+      {model.view?.supported && (!guided || model.view.enabled) && (
         <span className="muted">AI assessments remaining: {model.view.remainingCalls}</span>
       )}
       {model.error && (
@@ -605,35 +652,63 @@ export function InterpretationStatus({ model }: { model: Model }) {
     </div>
   );
 }
-export function InterpretationPanel({
-  model,
-  review,
-  releaseId,
-  responseId,
-  blocked,
-}: {
+type AssessmentTarget = {
   model: Model;
   review: Review | null;
   releaseId: string;
   responseId: string;
   blocked: boolean;
-}) {
-  if (!model.view?.supported) return null;
+  guided?: boolean;
+};
+
+function assessmentScope({ model, review, releaseId, blocked }: AssessmentTarget) {
   const release = review?.releases.find((item) => item.id === releaseId);
   const unassessed = release?.unassessedActions ?? [];
   const inject = review?.package.injects.find((item) => item.id === release?.injectId);
   const assessable = (inject?.expectedActions?.length ?? 0) > unassessed.length;
+  return { unassessed, disabled: blocked || model.busy || !!model.pending || !assessable };
+}
+
+export function AskForAssessment(target: AssessmentTarget) {
+  const { model, releaseId, responseId, guided } = target;
+  if (!model.view?.supported || (guided && !model.view.enabled)) return null;
+  const waiting = model.view.records.some(
+    ({ record }) => record.releaseId === releaseId && ['queued', 'running'].includes(record.status),
+  );
+  const { disabled } = assessmentScope(target);
+  return (
+    <button
+      className="secondary"
+      disabled={disabled || !model.view.enabled || !model.view.remainingCalls || waiting}
+      onClick={() => model.submit('', { releaseId, responseId, mode: 'ai' })}
+    >
+      <Sparkles size={16} />
+      {guided && waiting ? 'Waiting for the AI assessment' : 'Ask AI to assess the response'}
+    </button>
+  );
+}
+
+export function InterpretationPanel({
+  requestAbove,
+  onEditing,
+  ...target
+}: AssessmentTarget & {
+  requestAbove: boolean;
+  onEditing?: ((editing: boolean) => void) | undefined;
+}) {
+  const { model, releaseId, responseId } = target;
+  if (!model.view?.supported) return null;
+  const { unassessed, disabled } = assessmentScope(target);
   const records = model.view.records.filter((item) => item.record.releaseId === releaseId);
-  const current = records.at(-1);
-  const waiting = records.some((item) => ['queued', 'running'].includes(item.record.status));
-  const disabled = blocked || model.busy || !!model.pending || !assessable;
+  const current = currentAssessment(records, responseId);
+  const stale = current && (current.stale || current.record.responseId !== responseId);
   return (
     <section className="interpretation-panel" aria-label="Assessment of the team response">
       <div className="section-heading">
         <h3>Assessment of the team response</h3>
         {current && (
           <span className="badge">
-            {current.stale || current.record.responseId !== responseId
+            {stale
               ? 'Earlier response'
               : reviewWords[current.record.review?.decision ?? current.record.status]}
           </span>
@@ -641,14 +716,7 @@ export function InterpretationPanel({
       </div>
       <UnassessedActions actions={unassessed} />
       <div className="run-actions">
-        <button
-          className="secondary"
-          disabled={disabled || !model.view.enabled || !model.view.remainingCalls || waiting}
-          onClick={() => model.submit('', { releaseId, responseId, mode: 'ai' })}
-        >
-          <Sparkles size={16} />
-          Ask AI to assess the response
-        </button>
+        {!requestAbove && <AskForAssessment {...target} />}
         <button
           className="secondary"
           disabled={disabled}
@@ -674,9 +742,10 @@ export function InterpretationPanel({
           ) : (
             <AssessmentReview
               key={current.record.id + '/' + current.record.revision}
-              view={current}
-              disabled={disabled || current.record.responseId !== responseId}
+              view={stale ? { ...current, stale: true } : current}
+              disabled={disabled}
               submit={model.submit}
+              onEditing={onEditing}
             />
           )}
           <details>
@@ -685,8 +754,11 @@ export function InterpretationPanel({
               <p key={item.record.id}>
                 {reviewWords[item.record.status]} /{' '}
                 {item.record.review ? reviewWords[item.record.review.decision] : 'not yet reviewed'}{' '}
-                / {item.stale ? 'earlier response' : 'current response'} /{' '}
-                {date(item.record.createdAt)}
+                /{' '}
+                {item.stale || item.record.responseId !== responseId
+                  ? 'earlier response'
+                  : 'current response'}{' '}
+                / {date(item.record.createdAt)}
               </p>
             ))}
           </details>

@@ -20,7 +20,22 @@ test('the facilitator can review and move a final decision without retyping any 
 }, info) => {
   const store = new Store(join(exerciseServer, 'ttx.sqlite'));
   try {
-    const { actor, runId } = prepareInterpretationRun(store, true);
+    const outcomes = new OutcomeService(store, new ExerciseService(store));
+    let earlier = '';
+    const { actor, runId } = prepareInterpretationRun(store, true, (id, releaseId) => {
+      if (earlier) return;
+      const first = store.outcomes.responses(releaseId)[0]!;
+      earlier = first.id;
+      outcomes.respond(store.actor('player-it')!, 'technical', id, {
+        expectedRunRevision: store.exercises.run(id)!.revision,
+        idempotencyKey: randomUUID(),
+        releaseId,
+        previousResponseId: first.id,
+        actions: 'Keep the service offline and review the checks at 14:00.',
+        rationale: first.rationale,
+        informationRequests: first.informationRequests,
+      });
+    });
     const snapshot = new RecordReportService(store).capture(actor, runId, randomUUID());
     const service = new AarService(store, true);
     await login(page, 'facilitator');
@@ -30,6 +45,7 @@ test('the facilitator can review and move a final decision without retyping any 
     const workspace = page.getByRole('region', { name: 'After-action review workspace' });
     await expect(workspace.getByRole('radio', { name: 'Final responses' })).toBeChecked();
     await expect(workspace).toContainText('ChatGPT receives the objectives');
+    await expect(workspace).toContainText('only for points you recorded');
     const worksheet = async () => {
       const pending = page.waitForEvent('download');
       await workspace.getByRole('button', { name: 'Private worksheet' }).click();
@@ -84,13 +100,34 @@ test('the facilitator can review and move a final decision without retyping any 
     }
     await fits(page);
     await questions.screenshot({ path: info.outputPath('questions-desktop.png') });
-    await expect(workspace).toContainText('proposals that conflict with a safeguard');
+    await expect(workspace).toContainText('The draft checks what each proposal protects');
+    await expect(workspace).toContainText('stays separate and unrated');
+    const selected = workspace
+      .getByLabel('Report draft', { exact: true })
+      .locator('option:checked');
+    await expect(selected).toContainText('Unreviewed / Final responses');
     await expect(workspace).toContainText('Final team replies cited: 5 of 5');
     await expect(workspace.getByRole('region', { name: 'Executive summary' })).toContainText(
       'Test evidence absent.',
     );
     await expect(workspace.getByRole('button', { name: 'Print reviewed report' })).toHaveCount(0);
     await workspace.getByRole('button', { name: 'Edit draft' }).click();
+    const question = workspace.getByLabel('Improvement proposal 2', { exact: true });
+    await question.fill('How would you check whether the 14:00 review took place?');
+    const timing = workspace.getByText(/This review time appears in Update 1/);
+    await expect(timing).toBeVisible();
+    await workspace
+      .getByLabel('Reason for your report decision')
+      .fill('Check the time of this review.');
+    await expect(workspace.getByRole('button', { name: 'Submit edited review' })).toBeDisabled();
+    await workspace.getByRole('button', { name: 'Edit action 2', exact: true }).click();
+    await expect(question).toBeFocused();
+    await question.fill(suggestions.checks.round2);
+    await expect(timing).toHaveCount(0);
+    expect(snapshot.report.records.some((r) => r.id === earlier)).toBe(true);
+    const choices = workspace.locator('[data-finding-id="team-1"] .aar-evidence select').first();
+    await expect(choices.locator('option[value="' + rows[0]!.responseId + '"]')).toHaveCount(1);
+    await expect(choices.locator('option[value="' + earlier + '"]')).toHaveCount(0);
     const request = workspace
       .locator('[data-finding-id="team-3"]')
       .getByLabel('Exact excerpt')
@@ -122,6 +159,7 @@ test('the facilitator can review and move a final decision without retyping any 
       .fill('A conditional hold is a proposal in this example.');
     await workspace.getByRole('button', { name: 'Submit edited review' }).click();
     await expect(workspace).toContainText('Facilitator review:');
+    await expect(selected).toContainText('Edited and saved / Final responses');
     const saved = service.get(actor, runId, job.id).record;
     expect(saved.review?.decision).toBe('edit');
     const moved = saved
@@ -247,6 +285,11 @@ test('facilitator resolves only material evidence questions and prints the revie
     await action.fill('The Director approved reopening.');
     await expect(issues).toContainText('The Director approved reopening.');
     await expect(submit).toBeDisabled();
+    await action.fill(
+      'Check permission to restore before relying on that permission for normal use.',
+    );
+    await expect(issues).toContainText('Ask separately who can approve normal use.');
+    await expect(submit).toBeDisabled();
     await action.fill('Check whether the Director approved reopening.');
     await expect(issues).toHaveCount(0);
     await expect(submit).toBeEnabled();
@@ -368,6 +411,8 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
       const draft = workspace.getByLabel('Report draft', { exact: true });
       const snapshots = page.getByLabel('Saved exercise record', { exact: true });
       await expect(draft).toHaveValue(ready.record.id);
+      await expect(draft.locator('option:checked')).toContainText('Unreviewed / Full record');
+      await expect(draft.locator('option').first()).toContainText('Unreviewed / Manual draft');
       await workspace.getByRole('button', { name: 'Edit draft', exact: true }).click();
       const proposal = workspace.getByLabel('Improvement proposal 1', { exact: true });
       const owner = workspace.getByLabel('Improvement owner 1', { exact: true });
@@ -496,6 +541,7 @@ for (const action of ['draft', 'snapshot', 'manual', 'ai', 'capture', 'refresh']
         );
       } else if (action === 'refresh') {
         await expect(draft).toHaveValue(ready.record.id);
+        await expect(draft.locator('option:checked')).toContainText('Accepted / Full record');
         await expect(rationale).toHaveValue('');
         await expect(workspace).toContainText('Facilitator review: Accepted');
       } else {
@@ -852,6 +898,49 @@ test('manual AAR adds a cited finding for an objective whose positions closed un
     await workspace.getByRole('button', { name: 'Submit facilitator review', exact: true }).click();
     await expect(workspace).toContainText('Facilitator review: Manual report submitted');
     expect(errors).toEqual([]);
+  } finally {
+    store.close();
+  }
+});
+
+test('a short draft without open points distinguishes team questions from findings', async ({
+  page,
+  exerciseServer,
+}) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const { actor, runId } = prepareInterpretationRun(store, { unresolvedGaps: '' });
+    const service = new AarService(store, true);
+    new RecordReportService(store).capture(actor, runId, randomUUID());
+    await login(page, 'facilitator');
+    await page.getByRole('button', { name: 'Exercises', exact: true }).click();
+    await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
+    await page.getByRole('tab', { name: 'Exercise record', exact: true }).click();
+    const workspace = page.getByRole('region', { name: 'After-action review workspace' });
+    const warning = workspace.getByText(/This draft will not suggest follow-up questions/);
+    await expect(warning).toBeVisible();
+    await workspace.getByRole('radio', { name: 'Full exercise record' }).check();
+    await expect(warning).toHaveCount(0);
+    await expect(workspace.getByText(/including earlier replies, facilitator notes/)).toBeVisible();
+    await workspace.getByRole('radio', { name: 'Final responses' }).check();
+    await workspace.getByRole('button', { name: 'Draft report with AI' }).click();
+    await approveAi(page, /Evidence \(untrusted\)/);
+    await expect(workspace).toContainText('Status: Waiting to start');
+    const job = service.claim()!;
+    const output = responseSuggestions();
+    output.decisions.round2 = 'proposal';
+    for (const round of Object.keys(output.checks) as (keyof typeof output.checks)[])
+      output.checks[round] = '';
+    expect(
+      service.complete({ id: job.id, failed: false, output, inputTokens: 10, outputTokens: 20 })
+        .saved,
+    ).toBe(true);
+    await workspace.getByRole('button', { name: 'Refresh reports' }).click();
+    await expect(workspace.getByText(/before ruling out follow-up/)).toBeVisible();
+    await workspace.getByText('Team requests and open points by update').click();
+    await expect(workspace.locator('.aar-questions .aar-quote')).toHaveCount(5);
+    await expect(workspace.getByText('No improvement proposal selected.')).toBeVisible();
+    await fits(page);
   } finally {
     store.close();
   }

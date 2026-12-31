@@ -36,7 +36,7 @@ export const threatFamilies = {
       'Knowing who has access does not tell us how the incident started. Possible explanations stay with the facilitator.',
     ],
     entry:
-      'How this started is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.',
+      'How this started is not known. These access arrangements suggest questions for the facilitator, not findings to share with participants.',
     reviewed: true,
   },
   'payment-request-fraud': {
@@ -57,7 +57,7 @@ export const threatFamilies = {
       shared.people,
     ],
     entry:
-      'Whether an account was taken over is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.',
+      'Whether an account was taken over is not known. These access arrangements suggest questions for the facilitator, not findings to share with participants.',
     reviewed: true,
   },
   'supplier-access-data-theft': {
@@ -77,7 +77,7 @@ export const threatFamilies = {
       shared.people,
     ],
     entry:
-      "How the supplier's access was used, and what was taken, is not known. These access arrangements suggest questions for the facilitator, not findings to share with players.",
+      "How the supplier's access was used, and what was taken, is not known. These access arrangements suggest questions for the facilitator, not findings to share with participants.",
     reviewed: true,
   },
 } as const satisfies Record<
@@ -460,6 +460,7 @@ export function mapPathway(profile: Profile, plan: GeneratedPlan): ThreatPathway
       'mfa',
     ]),
   );
+  const serviceTargets = ['rto-hours', 'rpo-hours', 'recovery-priority'] as const;
   const services = claims
     .filter(
       (claim) =>
@@ -471,26 +472,43 @@ export function mapPathway(profile: Profile, plan: GeneratedPlan): ThreatPathway
     .map((link) => ({
       ...node(link.subjectId, [
         link,
-        ...about(link.subjectId, ['rto-hours', 'rpo-hours', 'recovery-priority', 'owned-by']),
+        ...about(link.subjectId, [...serviceTargets, 'owned-by']),
         ...(plan.scenario.family === 'payment-request-fraud'
           ? about(link.subjectId, ['payment-request-via']).filter((c) => c.objectId === systemId)
           : []),
       ]),
       selected: link.subjectId === serviceId,
     }));
-  const backupTargets = about(systemId, ['backup-to']).flatMap((claim) =>
-    claim.objectId ? [claim.objectId] : [],
+  // Keep each record's own subject. A dependency's backup is not a backup of the target.
+  const confirmedLinks = (id: string, predicate: 'depends-on' | 'backup-to') =>
+    hasConflict(profile, id, predicate)
+      ? []
+      : about(id, [predicate]).filter(
+          (claim): claim is Claim & { objectId: string } =>
+            claim.status === 'fact' && claim.objectId !== null,
+        );
+  const dependencies = confirmedLinks(systemId, 'depends-on').filter(
+    (link) => known.get(link.objectId)?.kind === 'system',
   );
-  const recovery = [systemId, ...backupTargets]
-    .flatMap((id) =>
-      about(id, [
+  const systems = [systemId, ...dependencies.map((link) => link.objectId)];
+  const backupTargets = systems.flatMap((id) =>
+    confirmedLinks(id, 'backup-to').map((link) => link.objectId),
+  );
+  const recoverySubjects = new Set([...systems, ...backupTargets]);
+  const recovery = [
+    ...about(serviceId, serviceTargets),
+    ...[...recoverySubjects].flatMap((id) => {
+      const records = about(id, [
         'backup-to',
         'backup-isolation',
         'restore-tested',
         'backup-frequency',
         'backup-retention-days',
-      ]),
-    )
+      ]);
+      const dependency = dependencies.find((link) => link.objectId === id);
+      return dependency && records.length ? [dependency, ...records] : records;
+    }),
+  ]
     .slice(0, 30)
     .map(line);
   const people = [...plan.roles.flatMap((role) => role.personIds), ...plan.facilitatorSupplierIds];

@@ -124,6 +124,7 @@
 .aar-summary .record-citation,
 .aar-questions .record-citation,
 .aar-actions .record-citation,
+.guided-findings .record-citation,
 .aar-scope .record-citation {
   color: #205e54;
   font: inherit;
@@ -202,6 +203,43 @@
   font: inherit;
   resize: vertical;
 }
+.guided-findings summary {
+  padding: 8px 0;
+  cursor: pointer;
+  color: #215f50;
+  font-weight: 600;
+}
+.guided-finding {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: 8px 26px;
+  padding: 16px 0;
+  border-top: 1px solid #d8e0de;
+}
+.guided-finding h4 {
+  margin: 0 0 12px;
+}
+.guided-finding p {
+  margin: 6px 0;
+  line-height: 1.5;
+}
+.guided-finding label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.guided-finding label + label {
+  margin-top: 14px;
+}
+.guided-finding label :is(.muted, textarea) {
+  font-weight: 400;
+}
+.guided-findings > button {
+  margin-bottom: 14px;
+}
+.guided-exercise .aar-heading button + button {
+  margin-left: 0;
+}
 .aar-actions .aar-table {
   min-width: 0;
 }
@@ -269,7 +307,8 @@
   }
 }
 @container (max-width: 660px) {
-  .aar-summary {
+  .aar-summary,
+  .guided-finding {
     grid-template-columns: minmax(0, 1fr);
   }
   .aar-options {

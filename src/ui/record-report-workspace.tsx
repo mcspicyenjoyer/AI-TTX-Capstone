@@ -286,10 +286,14 @@ export function RecordReportWorkspace({
   runId,
   participants,
   onSessionExpired,
+  guided = false,
+  onFinish,
 }: {
   runId: string;
   participants: { actorId: string; displayName: string }[];
   onSessionExpired: () => void;
+  guided?: boolean;
+  onFinish?: () => void;
 }) {
   const root = '/api/tracks/technical/runs/' + runId + '/record-reports';
   const [list, setList] = useState<Static<typeof RecordReportListSchema>>([]);
@@ -300,6 +304,7 @@ export function RecordReportWorkspace({
   const generation = useRef(0);
   const first = useRef(true);
   const [section, setSection] = useState<Section>('aar');
+  const [debriefDraft, setDebriefDraft] = useState(false);
   // A citation opens its record in the Records section, wherever it was clicked.
   const reveal = useCallback((id: string) => {
     setSection('records');
@@ -327,6 +332,10 @@ export function RecordReportWorkspace({
         if (current !== generation.current) return;
         setPending(null);
         setView(next);
+        if (guided) {
+          setSection('aar');
+          window.scrollTo(0, 0);
+        }
       }
       const snapshots = await request(RecordReportListSchema, root);
       if (current !== generation.current) return;
@@ -363,10 +372,28 @@ export function RecordReportWorkspace({
     };
   }, []);
 
+  const capture = (
+    <button
+      className={list.length && (!guided || section !== 'debrief') ? 'secondary' : 'primary'}
+      aria-label={guided ? undefined : 'Save a copy of the exercise record'}
+      disabled={busy || !!pending || (guided && debriefDraft)}
+      onClick={() => {
+        if (aarGuard.canLeave()) void load(undefined, crypto.randomUUID());
+      }}
+    >
+      <Camera size={18} />
+      {guided && section === 'debrief'
+        ? 'Save record and open report'
+        : list.length
+          ? 'Save a new copy'
+          : 'Save a copy of the exercise record'}
+    </button>
+  );
+
   return (
     <section className="record-report-workspace" aria-label="Exercise record workspace">
       <div className="report-controls">
-        {!!list.length && (
+        {!!list.length && (!guided || list.length > 1 || section === 'records') && (
           <label>
             Saved exercise record
             <select
@@ -387,26 +414,18 @@ export function RecordReportWorkspace({
             </select>
           </label>
         )}
-        <button
-          className={list.length ? 'secondary' : 'primary'}
-          aria-label="Save a copy of the exercise record"
-          disabled={busy || !!pending}
-          onClick={() => {
-            if (aarGuard.canLeave()) void load(undefined, crypto.randomUUID());
-          }}
-        >
-          <Camera size={18} />
-          {list.length ? 'Save a new copy' : 'Save a copy of the exercise record'}
-        </button>
-        <button
-          className="icon-button"
-          title="Refresh saved records"
-          aria-label="Refresh saved records"
-          disabled={busy || !!pending}
-          onClick={() => void load(view?.report.id)}
-        >
-          <RefreshCw size={18} />
-        </button>
+        {(!guided || section === 'records') && capture}
+        {(!guided || section === 'records' || error) && (
+          <button
+            className="icon-button"
+            title="Refresh saved records"
+            aria-label="Refresh saved records"
+            disabled={busy || !!pending}
+            onClick={() => void load(view?.report.id)}
+          >
+            <RefreshCw size={18} />
+          </button>
+        )}
         {pending && (
           <button
             className="secondary"
@@ -424,7 +443,7 @@ export function RecordReportWorkspace({
         </p>
       )}
       {busy && <p role="status">Loading the saved exercise record...</p>}
-      {!busy && !list.length && !error && (
+      {!guided && !busy && !list.length && !error && (
         <p className="muted">No exercise record has been saved yet.</p>
       )}
       <div className="workspace-tabs report-sections" role="tablist" aria-label="Report sections">
@@ -433,6 +452,7 @@ export function RecordReportWorkspace({
             key={id}
             role="tab"
             id={'report-tab-' + id}
+            disabled={guided && id !== 'debrief' && !view}
             aria-selected={section === id}
             aria-controls={'report-panel-' + id}
             onClick={() => setSection(id)}
@@ -454,7 +474,17 @@ export function RecordReportWorkspace({
             runId={runId}
             participants={participants}
             onSessionExpired={onSessionExpired}
+            onDraftChange={guided ? setDebriefDraft : undefined}
+            blocked={guided && (busy || !!pending)}
           />
+          {guided && (
+            <div className="run-actions">
+              {capture}
+              {debriefDraft && (
+                <span className="muted">Record the debrief before saving a copy.</span>
+              )}
+            </div>
+          )}
         </div>
         <div
           role="tabpanel"
@@ -480,6 +510,8 @@ export function RecordReportWorkspace({
             <GuardProvider registry={aarGuard}>
               <AarWorkspace
                 key={'aar-' + view.report.id}
+                guided={guided}
+                onFinish={onFinish}
                 snapshot={view}
                 disabled={busy || !!pending}
                 onSessionExpired={onSessionExpired}

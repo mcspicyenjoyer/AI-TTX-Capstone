@@ -22,6 +22,7 @@ export async function runCodexGeneration(
     directory,
     generationProviderSchema(job.familyId, job.profile, job),
     aiInstructions.exercise,
+    signal,
   );
   return runCodexStructured(
     executable,

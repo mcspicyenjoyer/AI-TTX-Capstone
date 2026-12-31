@@ -2,19 +2,37 @@
 
 A facilitator runs a technical tabletop exercise (TTX) with a small or medium-sized business. The team discusses what it would do during a cyber incident. The platform records the decisions, not changes to live systems.
 
+## First Exercise on Windows
+
+On the facilitator's 64-bit Windows computer, open [GitHub Releases](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/releases). Under **Assets**, choose **TTX-Platform-Windows.zip**, not **Source code**. Choose the version agreed for your session. **Pre-release** identifies a development preview rather than a numbered handover. For a private pilot, use the approved file sent to you.
+
+1. Choose **Extract All**, then open **TTX Platform.exe**. Keep the extracted files together. **AI assistance with ChatGPT** is selected. No Docker, terminal or operator is needed.
+2. For separate laptops, choose **Local network**. Check the detected Wi-Fi or wired connection and participant address, keep port **8080** and choose **Start on network**. For private practice, choose **This computer only** instead.
+3. The app checks Codex on the facilitator's computer. If asked, choose **Sign in with ChatGPT** and use an approved account in your browser. If Codex is missing, follow **Windows setup guide**, then **Check again**. To work offline, choose **Continue without AI** or clear the AI option before starting.
+4. On first use, save your facilitator code privately, tick the box and choose **Open exercise**. Sign in with that code in your browser. Keep the TTX Platform window open. Choose **Prepare a new exercise** for AI assistance or **Try the ClassHub example** to practise without AI.
+5. Follow the [five steps](docs/user-guide.md#five-steps-for-the-facilitator). At **Brief the team**, choose **Create network passes**. Use **Copy address** in the TTX Platform window to share the link. Give each person just their own pass.
+
+**Joining from your own laptop?** On the same private network, open the [participant address](docs/user-guide.md#separate-laptops) the facilitator shows, for example `http://192.168.1.20:8080/`. Enter your one-time pass. No installation, ChatGPT account, certificate or QR code is needed for this link. HTTP is not encrypted. Use fictional material only. **Use HTTPS** remains available for a team with a trusted certificate.
+
+The app is unsigned. Follow your organisation's software policy. See [Start here](<launcher/Start here.txt>) for access, recovery and the ChatGPT checks. For an update, [protect the saved work first](docs/handover/operator-guide.md#updating-an-installation). For a source checkout, see [build the Windows package](docs/handover/operator-guide.md#build-the-windows-package) or [Docker setup](#setup).
+
 | Your task | Start here |
 | --- | --- |
-| Take part | [Participant instructions](docs/user-guide.md#participant-instructions). You need a separate browser session and your own access code. |
+| Take part | [Participant instructions](docs/user-guide.md#participant-instructions). Use the participant address and your own pass. |
 | Lead the exercise | [Facilitator walkthrough](docs/user-guide.md), [evaluation guide](docs/evaluation/tabletop-evaluation-guide.md) and [after-action template](docs/evaluation/aar-template.md). |
-| Set up one laptop | [Quick start](#setup) or the [operator guide](docs/handover/operator-guide.md) for a separate installation and delivery check. |
+| Set up one laptop | [First exercise](#first-exercise-on-windows) or the [operator guide](docs/handover/operator-guide.md) for a managed installation and delivery check. |
 | Present or assess the project | [Form B evidence map](docs/form-b-alignment.md), [Circular F2 assessment review](docs/handover/circular-f2.md) and [handover pack](docs/handover/README.md), including an offline presentation. Keep outcomes away from reviewers until they return both judgements. |
 | Understand the design | [Architecture](docs/architecture.md), [report figure](AI_TTX_Architecture.html) ([Figma](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=24-632)) and [ClassHub storyboard](https://www.figma.com/design/4oCPzxBPHnEpsp4qRz2YV3?node-id=13-3). Open the HTML locally for SVG and PNG export. |
 
 ## Current state
 
-**A prepared exercise can run without AI.** For a new generated package, the facilitator reviews the sources and the operator selects the confirmed profile version. The facilitator checks the scenario, roles, questions and follow-ups before locking the package. Locking does not start play. Approving an update does not send it.
+**AI-assisted exercise.** On Windows, the facilitator starts with AI selected, checks the sources and confirms the organisation profile. **Draft with AI** is selected when a scenario fits. The facilitator reviews each request before sending anything to ChatGPT and can continue manually. The [managed Docker setup](#setup) requires separate approval and helper setup.
+
+**Without AI.** Use ClassHub or a service that depends on shared files with internal IT support. This is not a general scenario generator. Both routes require the facilitator to check the scenario, roles, questions and follow-ups before locking the package. Locking does not start the discussion. Approving an update does not send it.
 
 The [ClassHub example](docs/handover/README.md#example-inputs) has **11 prepared entries, 8 deliveries and 5 team responses**. Five main updates include three decisions with two alternatives each. At each decision the facilitator selects one follow-up, then approves and releases it separately. The three follow-ups in this example are for information. AI cannot choose or send an update.
+
+If a reply does not fit, keep the discussion open. The AI helper can suggest a private question and cite an earlier team decision. It cannot add a new update to the locked package. Review the earlier replies in the request before sending them, or continue manually. See the [live browser checks](docs/evaluation/off-script-live.md).
 
 After play, the facilitator can [check the rubric and download a private worksheet](docs/evaluation/tabletop-evaluation-guide.md#check-each-run) from the saved record without AI. The [repeatability study](docs/evaluation/classhub-repeat.md) shows why correct labels and complete quotations still need human review.
 
@@ -26,6 +44,8 @@ The [screen examples](docs/diagrams/current-storyboard.md) illustrate the workfl
 
 ## Setup
 
+This section is for Docker installations. For the Windows application, use the [first exercise](#first-exercise-on-windows) instead.
+
 Use a local machine with Git and Docker Desktop (Linux engine) or Docker Engine with Compose on Linux. Check that `TTX_AI_ENABLED` is unset or `false`. From the repository root, start the app with AI off. The first build downloads dependencies and runs the verification stage.
 
 ```sh
@@ -33,9 +53,9 @@ docker compose up --build -d --wait
 docker compose exec app node dist/server/show-access.js
 ```
 
-Open [localhost:3000](http://localhost:3000). Read access codes privately. If the port is busy set `TTX_PORT=3002` in an ignored `.env` and open [localhost:3002](http://localhost:3002) instead. Do not expose the prototype on a LAN.
+Open [localhost:3000](http://localhost:3000). Read access codes privately. If the port is busy set `TTX_PORT=3002` in an ignored `.env` and open [localhost:3002](http://localhost:3002) instead. Keep the facilitator port local. For a separate participant address, follow the [managed network setup](docs/handover/operator-guide.md#participant-network).
 
-**Fresh installation:** unless the operator has selected a different package profile, the facilitator starts with **Merlion Education Tampines**. Review the sources, confirm the profile and open the [ClassHub example](docs/user-guide.md#1-check-the-organisation). This is an editable, offline draft with no team replies or prior approvals. It does not replay the historical demonstration. Use the separate [one-update delivery check](docs/handover/operator-guide.md#check-delivery) to test the inbox. Use separate browser profiles, not two tabs sharing a login.
+**Fresh installation:** choose [Open the guided exercise](http://localhost:3000/?guided=1) on the sign-in page to use the same five steps. In the original workspace, the default example is **Merlion Education Tampines**. The editable [ClassHub draft](docs/user-guide.md#1-check-the-organisation) has no team replies or prior approvals. It does not replay the historical demonstration. For the separate [one-update delivery check](docs/handover/operator-guide.md#check-delivery) use different browser profiles, not two tabs sharing a login.
 
 | Account | Access |
 | --- | --- |
@@ -61,7 +81,9 @@ One app owns its data directory. Back it up before upgrading. A restart ends ses
 
 **Use fictional material only.** Do not upload real plans, diagrams or extracts, even after redaction. A diagram with the names removed can still reveal which services depend on the same system. For private plans, use a fictional case and [compare the discussion with the plan privately](docs/user-guide.md#before-you-begin).
 
-The operator starts the exercise with AI off or configures the hosted service for an authorised trial. The facilitator requests each task. The app never switches to another AI service or retries by itself.
+**Windows application:** AI is selected at startup. The facilitator needs an approved Codex installation and ChatGPT sign-in for source suggestions, exercise drafts, interpretation and reports. Images are not available. Startup checks send no exercise material. Review the destination and information before each request. Changing the AI setting after startup restarts the app and ends sessions and passes.
+
+**Managed installations:** the table and commands below apply to the separate service. The app never switches providers or sends a second AI request automatically.
 
 | `TTX_AI_ENABLED` | Where it runs | Available tasks |
 | --- | --- | --- |
@@ -98,9 +120,9 @@ For another task, change `$mode` to `packages`, `images`, `interpretations` or `
 
 ### Create an exercise
 
-1. **Operator:** confirm the service, dependent system, three roles and scenario prerequisites. For ClassHub, a confirmed internal role supports the system and elapsed minutes suffice. Supplier-led routes need two linked suppliers and a dated reference with a time zone.
-2. **Bind the version:** the facilitator chooses **Organisation sources > Review > Export operator file** for the confirmed organisation. This downloads `package-target.json`, not the full profile. The [five fields](src/contracts/generation.ts) identify the profile and the source review accepted at confirmation. The [operator](docs/handover/operator-guide.md#select-a-custom-profile) checks the intended version and installs the file in the same database's external data directory before restarting. Exporting a file does not switch exercises or enable AI.
-3. **Check access:** use `show-access` in the verified container for `player-business`, `player-engineering` and `player-it`. Keep their codes private.
+1. **Check the situation:** confirm the service, dependent system, three roles and scenario prerequisites. For ClassHub, a confirmed internal role supports the system and elapsed minutes suffice. Supplier-led routes need two linked suppliers and a dated reference with a time zone.
+2. **Choose the version:** in the guided exercise use **Confirm and use this version** or reopen a confirmed organisation and choose **Use this version for the exercise**. The [five fields](src/contracts/generation.ts) identify the exact profile and source review. No file transfer or restart is needed. Only installations that deliberately pin a version use the [operator file](docs/handover/operator-guide.md#select-a-custom-profile).
+3. **Check access:** for [separate laptops](docs/handover/operator-guide.md#participant-network), use **Create network passes**. Use **Create participant passes** for practice on one computer. For separate named accounts use `show-access` in the verified container for `player-business`, `player-engineering` and `player-it`. Keep their codes private.
 
 **Facilitator:** with the `packages` helper running, open **Prepare the exercise** and verify the selected version and scenario fit. Check the business impact, briefings and role messages. Ensure each assessed action has a question and a criterion on the same update. Review the five main updates and all six follow-up alternatives before **Approve and lock package**. See [package review](docs/user-guide.md#2-prepare-the-exercise).
 
@@ -132,6 +154,12 @@ node --import tsx src/server/subscription-worker.ts auto "$root\runtime" ttx-tri
 Each database allows three started AI attempts for reports, including failures and timeouts. **Write report yourself** does not need the AI helper. Check citations, qualifications, proposed actions and unassigned owners before making a review decision. Print the reviewed version, not a draft. [Report walkthrough](docs/user-guide.md#5-debrief-and-review-the-report).
 
 ## Verification
+
+**For maintainers:** a push to `main` starts the [Windows release workflow](.github/workflows/windows-release.yml). After the checks pass, GitHub publishes a preview for the last commit in the push. Push a tag such as `v1.0.0` on a reviewed commit on `main` for a numbered release. Both include the complete ZIP and its SHA-256 checksum. See [release steps and troubleshooting](docs/handover/release-draft.md). Existing installations do not update themselves.
+
+For Windows, [build the package](docs/handover/operator-guide.md#build-the-windows-package) and check the extracted application with `npm run test:windows -- --launcher --exercise`. The [guided exercise results](docs/evaluation/guided-windows.md) distinguish the two completed reports from the separate restart case and the remaining human checks.
+
+For separate laptops, see the [HTTP and HTTPS checks](docs/handover/operator-guide.md#participant-network) and [live AI rehearsal over HTTPS](docs/evaluation/lan-rehearsal.md). The rehearsal used three browser clients on one computer. Check the intended laptops and private network before a meeting.
 
 With the [project Node version](package.json), dependencies and Playwright Chromium installed, run `npm run check` then `npm run test:browser`. The tests use temporary fictional data, not live AI or saved exercises. Docker alternative:
 

@@ -3,6 +3,7 @@ import type { Actor } from '../contracts/profile.js';
 import {
   AarResultSchema,
   AarOutputSchema,
+  reviewVersion,
   type AarRecord,
   type RequestAar,
   type ReviewAar,
@@ -52,7 +53,8 @@ export class AarService {
   }
   private source(actor: Actor, record: Pick<AarRecord, 'runId' | 'snapshotId' | 'snapshotHash'>) {
     const view = this.reports.get(actor, record.runId, record.snapshotId);
-    if (view.hash !== record.snapshotHash) conflict('The selected snapshot hash does not match.');
+    if (view.hash !== record.snapshotHash)
+      conflict('The saved record does not match the version you selected.');
     return view;
   }
   get(actor: Actor, runId: string, id: string) {
@@ -190,7 +192,7 @@ export class AarService {
           conflict('The three-call AAR budget is exhausted. Continue manually.');
       }
       if (!snapshot.report.records.some((r) => r.kind === 'completion'))
-        conflict('A completed run snapshot is required.');
+        conflict('A saved record of the completed exercise is required.');
       const at = new Date().toISOString();
       const record: AarRecord = {
         id: 'aar-' + randomUUID(),
@@ -292,7 +294,7 @@ export class AarService {
           { ...record, ...usage },
           this.enabled === 'local' && localContextLimit
             ? 'The final responses and space for a reply exceed the local model limit. No draft was generated. The original record is intact. Continue manually.'
-            : 'AAR failed or contained invalid snapshot evidence. Continue manually; no automatic retry.',
+            : 'The report draft failed or its evidence did not match the saved record. Continue manually; no automatic retry.',
         );
         return { saved: false };
       }
@@ -308,7 +310,7 @@ export class AarService {
       ))
       this.store.aars.fail(
         record,
-        'AAR worker did not finish within five minutes. Usage may be unknown. Continue manually; no automatic retry.',
+        'The AI helper did not finish the report within five minutes. Usage may be unknown. Continue manually; no automatic retry.',
       );
   }
   review(actor: Actor, runId: string, id: string, input: ReviewAar) {
@@ -342,6 +344,7 @@ export class AarService {
             new Set(this.people(actor, runId).map((person) => person.id)),
             input.confirmedLinks,
             record.proposal?.decisionContext,
+            reviewVersion(record),
           );
         } catch (error) {
           throw new AppError(

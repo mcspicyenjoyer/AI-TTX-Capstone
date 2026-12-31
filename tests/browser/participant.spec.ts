@@ -25,6 +25,9 @@ test('participant keeps an unsaved response after a failed exercise refresh', as
     const actions = participant.getByLabel('What will the team do, and who will do it?', {
       exact: true,
     });
+    await expect(participant.getByText(/The team sees the latest reply/)).toContainText(
+      'may share replies with ChatGPT for review',
+    );
     await actions.fill('Keep this unsaved response while the connection recovers.');
     await participant.route('**/briefing', (route) =>
       route.fulfill({

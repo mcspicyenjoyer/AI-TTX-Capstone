@@ -70,12 +70,27 @@ export class InterpretationService {
     };
   }
   preview(actor: Actor, runId: string, input: RequestInterpretation) {
-    const source = interpretationSource(this.store, this.exercises, actor, runId, input.releaseId);
+    const source = interpretationSource(
+      this.store,
+      this.exercises,
+      actor,
+      runId,
+      input.releaseId,
+      input.mode === 'ai',
+    );
     if (!this.enabled || input.mode !== 'ai') conflict('No AI interpretation is selected.');
     if (source.response.id !== input.responseId)
       conflict('The team response changed. Review its current revision.');
+    return this.previewSource(actor, runId, input, source);
+  }
+  private previewSource(
+    actor: Actor,
+    runId: string,
+    input: RequestInterpretation,
+    source: ReturnType<typeof interpretationSource>,
+  ) {
     const version = interpretationPromptVersionFor(source.input);
-    return aiPreview(actor, { runId, input }, () => ({
+    return aiPreview(actor, { runId, input, sourceHash: source.sourceHash }, () => ({
       operation: 'interpretation',
       instruction: aiInstructions.interpretation,
       prompt: interpretationPrompt(source.input, version),
@@ -91,13 +106,6 @@ export class InterpretationService {
     approve?: AiApproval,
   ): InterpretationView {
     return this.store.transaction(() => {
-      const source = interpretationSource(
-        this.store,
-        this.exercises,
-        actor,
-        runId,
-        input.releaseId,
-      );
       const requestHash = fingerprint({
         operation: 'interpretation-request',
         actorId: actor.id,
@@ -106,12 +114,22 @@ export class InterpretationService {
       });
       const previous = this.store.exercises.command(runId, input.commandId);
       if (previous) {
+        // Replays return the original packet, including requests made before history existed.
+        this.exercises.context(actor, 'technical', runId, true);
         if (previous.hash !== requestHash)
           conflict('This interpretation request key was already used for different content.');
         return this.get(actor, runId, (previous.result as { id: string }).id);
       }
+      const source = interpretationSource(
+        this.store,
+        this.exercises,
+        actor,
+        runId,
+        input.releaseId,
+        input.mode === 'ai' && !evaluation,
+      );
       if (!['active', 'completed'].includes(source.context.run.state))
-        conflict('Resume the run before requesting an interpretation.');
+        conflict('Resume the exercise before requesting an interpretation.');
       if (source.response.id !== input.responseId)
         conflict('The team response changed. Review its current revision.');
       const all = this.store.interpretations.list();
@@ -141,8 +159,8 @@ export class InterpretationService {
           conflict('A held-out case may be scored only once.');
       }
       if (approve && input.mode === 'ai') {
-        if (evaluation) conflict('Evaluation cases are separate from run reviews.');
-        approve(this.preview(actor, runId, input));
+        if (evaluation) conflict('Evaluation cases are separate from exercise reviews.');
+        approve(this.previewSource(actor, runId, input, source));
       }
       const packet = structuredClone(source.input);
       if (evaluation) packet.response = structuredClone(evaluation.response);
@@ -200,7 +218,7 @@ export class InterpretationService {
       ) {
         this.fail(
           record,
-          'The source response, run state or call budget changed before interpretation.',
+          'The source response, exercise state or call budget changed before interpretation.',
         );
         return null;
       }
@@ -270,7 +288,7 @@ export class InterpretationService {
       ))
       this.fail(
         record,
-        'The interpretation worker did not finish within five minutes. Continue manually; no automatic retry.',
+        'The AI helper did not finish the interpretation within five minutes. Continue manually; no automatic retry.',
       );
   }
   review(actor: Actor, runId: string, id: string, input: ReviewInterpretation): InterpretationView {
@@ -294,7 +312,7 @@ export class InterpretationService {
       if (record.revision !== input.expectedRevision || view.hash !== input.expectedHash)
         conflict('The interpretation changed. Review the current revision.');
       if (!['active', 'completed'].includes(this.store.exercises.run(runId)!.state))
-        conflict('Resume the run before reviewing an interpretation.');
+        conflict('Resume the exercise before reviewing an interpretation.');
       if (['queued', 'running'].includes(record.status))
         conflict('Wait for the attempt or create a separate manual assessment.');
       let output = input.output;

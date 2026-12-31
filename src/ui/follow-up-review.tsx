@@ -26,6 +26,7 @@ export function FollowUpReview({
   disabled,
   send,
   onDirty,
+  guided,
 }: {
   view: PackageDraftView;
   parent: number;
@@ -38,11 +39,13 @@ export function FollowUpReview({
   disabled: boolean;
   send: (command: Pending) => void;
   onDirty: (dirty: boolean) => void;
+  guided?: { index: number; cancel: () => void; area: string } | undefined;
 }) {
   const followUps = view.draft.plan?.followUps ?? [];
   const family = draftContent(view.draft);
   const indexes = followUps.flatMap((item, index) => (item.parent === parent ? [index] : []));
-  const [open, setOpen] = useState<number | null>(null);
+  const [selected, setOpen] = useState<number | null>(null);
+  const open = guided?.index ?? selected;
   const [edit, setEdit] = useState<GeneratedFollowUp | null>(null);
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
@@ -58,6 +61,7 @@ export function FollowUpReview({
   const inject =
     edit && view.preview?.injects.find((item) => item.id === `position-${parent}-${edit.option}`);
   const prefix = edit ? `Follow-up ${edit.option.toUpperCase()}` : '';
+  const hideArea = (name: string) => !!guided && guided.area !== name;
   function change(patch: Partial<GeneratedFollowUp>) {
     if (!edit) return;
     setEdit({ ...edit, ...patch });
@@ -101,53 +105,61 @@ export function FollowUpReview({
       className="run-section follow-up-review"
       aria-label={`Follow-ups after update ${parent}`}
     >
-      <div className="section-heading">
-        <h3>Follow-ups after this decision</h3>
-        <span className="muted">{accepted}/2 accepted</span>
-      </div>
-      <p className="muted">
-        After the team answers this update and you close it, you choose one of these to send next.
-        The other is never shown to the team.
-      </p>
-      <div
-        className="follow-up-options"
-        role="tablist"
-        aria-label={`Follow-ups for update ${parent}`}
-      >
-        {indexes.map((index) => {
-          const item = followUps[index]!;
-          const card = view.preview!.injects.find(
-            (entry) => entry.id === `position-${parent}-${item.option}`,
-          )!;
-          return (
-            <button
-              key={index}
-              role="tab"
-              aria-selected={open === index}
-              disabled={disabled || dirty}
-              onClick={() => setOpen(open === index ? null : index)}
-            >
-              <strong>
-                Follow-up {item.option.toUpperCase()}: {card.title}
-              </strong>
-              <span>{card.followUpOf!.trigger}</span>
-              <span>
-                {item.response === 'information-only'
-                  ? 'Information only'
-                  : 'Needs a team response'}
-                {' / '}
-                {label(reviews[index] ?? 'pending')}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {guided ? (
+        <h2>
+          {prefix}: {inject?.title}
+        </h2>
+      ) : (
+        <>
+          <div className="section-heading">
+            <h3>Follow-ups after this decision</h3>
+            <span className="muted">{accepted}/2 accepted</span>
+          </div>
+          <p className="muted">
+            After the team answers this update and you close it, you choose one of these to send
+            next. The other is never shown to the team.
+          </p>
+          <div
+            className="follow-up-options"
+            role="tablist"
+            aria-label={`Follow-ups for update ${parent}`}
+          >
+            {indexes.map((index) => {
+              const item = followUps[index]!;
+              const card = view.preview!.injects.find(
+                (entry) => entry.id === `position-${parent}-${item.option}`,
+              )!;
+              return (
+                <button
+                  key={index}
+                  role="tab"
+                  aria-selected={open === index}
+                  disabled={disabled || dirty}
+                  onClick={() => setOpen(open === index ? null : index)}
+                >
+                  <strong>
+                    Follow-up {item.option.toUpperCase()}: {card.title}
+                  </strong>
+                  <span>{card.followUpOf!.trigger}</span>
+                  <span>
+                    {item.response === 'information-only'
+                      ? 'Information only'
+                      : 'Needs a team response'}
+                    {' / '}
+                    {label(reviews[index] ?? 'pending')}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
       {edit && inject && (
         <div className={editable ? 'package-editor-grid' : 'approved-update'}>
           {!editable && <p className="muted">{edit.elapsedMinutes} min after the first report</p>}
           <DraftFields editable={editable} disabled={disabled}>
             <legend>{prefix} details</legend>
-            <label>
+            <label hidden={hideArea('timing')}>
               Team response
               <select
                 aria-label={`${prefix} team response`}
@@ -160,7 +172,7 @@ export function FollowUpReview({
                 <option value="required">Needs a team response: brings a new action</option>
               </select>
             </label>
-            <label>
+            <label hidden={hideArea('timing')}>
               Minutes from the start of the story
               <input
                 aria-label={`${prefix} minutes from the start of the story`}
@@ -172,7 +184,7 @@ export function FollowUpReview({
               />
             </label>
             {edit.messages.map((message, index) => (
-              <div className="package-role-edit" key={message.roleId}>
+              <div className="package-role-edit" key={message.roleId} hidden={hideArea('evidence')}>
                 <h4>{roleName(message.roleId)}</h4>
                 <label>
                   Evidence from the organisation profile
@@ -243,7 +255,11 @@ export function FollowUpReview({
               </div>
             ))}
             {edit.artefacts.map((artefact, index) => (
-              <div className="package-artefact-edit" key={'artefact-' + index}>
+              <div
+                className="package-artefact-edit"
+                key={'artefact-' + index}
+                hidden={hideArea('messages')}
+              >
                 <h4>Story message {index + 1}</h4>
                 <label>
                   Message type
@@ -320,7 +336,7 @@ export function FollowUpReview({
               ? (['expectedActions', 'evaluationCriteria', 'facilitatorNotes'] as const)
               : (['facilitatorNotes'] as const)
             ).map((field) => (
-              <label key={field}>
+              <label key={field} hidden={hideArea('assessment')}>
                 {field === 'expectedActions'
                   ? 'Actions to look for'
                   : field === 'evaluationCriteria'
@@ -346,7 +362,7 @@ export function FollowUpReview({
               </label>
             ))}
           </DraftFields>
-          <div>
+          <div hidden={!!guided}>
             <h4>What each role will see if you choose it</h4>
             <RoleMessages roles={view.preview!.roles} bodies={inject.roleBodies!} />
             {inject.expectedActions && (
@@ -366,27 +382,43 @@ export function FollowUpReview({
       )}
       {edit && editable && (
         <div className="package-review-actions">
+          {guided && (
+            <button
+              className="secondary"
+              disabled={disabled}
+              onClick={() => {
+                if (!dirty || window.confirm('Discard your unsaved follow-up changes?'))
+                  guided.cancel();
+              }}
+            >
+              Cancel
+            </button>
+          )}
           <button
-            className="secondary"
+            className={guided ? 'primary' : 'secondary'}
             disabled={disabled || !dirty}
             onClick={() => review('pending')}
           >
             <Save size={17} />
             Save follow-up edit
           </button>
-          <button
-            className="primary"
-            disabled={disabled || dirty}
-            onClick={() => review('accepted')}
-          >
-            <Check size={17} />
-            Accept follow-up
-          </button>
-          <button className="secondary" disabled={disabled} onClick={() => review('rejected')}>
-            <X size={17} />
-            Reject follow-up
-          </button>
-          {dirty && (
+          {!guided && (
+            <button
+              className="primary"
+              disabled={disabled || dirty}
+              onClick={() => review('accepted')}
+            >
+              <Check size={17} />
+              Accept follow-up
+            </button>
+          )}
+          {!guided && (
+            <button className="secondary" disabled={disabled} onClick={() => review('rejected')}>
+              <X size={17} />
+              Reject follow-up
+            </button>
+          )}
+          {!guided && dirty && (
             <button
               className="icon-button"
               aria-label="Discard follow-up edits"

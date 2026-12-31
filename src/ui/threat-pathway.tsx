@@ -4,7 +4,7 @@ import { optionLabel } from './exercise-format.js';
 type DescribeClaim = ((id: string) => string | undefined) | undefined;
 
 function ClaimLines({ claims, describe }: { claims: PathwayClaim[]; describe: DescribeClaim }) {
-  if (!claims.length) return <p className="muted">None recorded in the confirmed profile.</p>;
+  if (!claims.length) return <p className="muted">No matching records are shown here.</p>;
   return (
     <ul className="pathway-claims">
       {claims.map((claim) => {
@@ -115,7 +115,7 @@ export function ThreatPathwayView({
 }) {
   const scenarioServices = pathway.services.filter((service) => service.selected);
   const count = (claims: PathwayClaim[]) =>
-    `${claims.length} ${claims.length === 1 ? 'claim' : 'claims'}`;
+    claims.length ? `${claims.length} ${claims.length === 1 ? 'record' : 'records'}` : '';
   return (
     <section className="run-section threat-pathway" aria-label="Business impact">
       <h2>What could be affected?</h2>
@@ -130,12 +130,16 @@ export function ThreatPathwayView({
           {pathway.target.name}
         </li>
         <li>
-          <span>Unconfirmed details</span>
-          {pathway.gaps.length}
+          <span>Details to check</span>
+          {pathway.gaps.length || 'None shown'}
         </li>
       </ol>
-      <h3>What is still uncertain?</h3>
-      <ClaimLines claims={pathway.gaps} describe={describeClaim} />
+      {pathway.gaps.length > 0 && (
+        <>
+          <h3>What is still uncertain?</h3>
+          <ClaimLines claims={pathway.gaps} describe={describeClaim} />
+        </>
+      )}
       <h3>How might someone have gained access?</h3>
       {pathway.entryHypotheses.length ? (
         <>
@@ -172,8 +176,14 @@ export function ThreatPathwayView({
       ))}
       <details>
         <summary>
-          What we know about recovery <span className="muted">{count(pathway.recovery)}</span>
+          Recovery targets and backups <span className="muted">{count(pathway.recovery)}</span>
         </summary>
+        {pathway.recovery.length > 0 && (
+          <p>
+            A target does not tell us how long recovery will take. A backup of another system does
+            not by itself confirm that it includes {pathway.target.name}.
+          </p>
+        )}
         <ClaimLines claims={pathway.recovery} describe={describeClaim} />
       </details>
       <details>

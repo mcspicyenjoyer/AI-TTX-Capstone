@@ -8,7 +8,11 @@ import { ExerciseStore, migrateExercises, migrateFollowUps } from './exercise-st
 import { OutcomeStore, migrateOutcomes } from './outcome-store.js';
 import { IntakeStore, migrateIntakes } from './intake-store.js';
 import { ExtractionStore, migrateExtractions } from './extraction-store.js';
-import { GenerationStore, migrateGeneration } from './generation-store.js';
+import {
+  GenerationStore,
+  migrateGeneration,
+  migratePackageSelections,
+} from './generation-store.js';
 import { InterpretationStore, migrateInterpretations } from './interpretation-store.js';
 import { RecordReportStore, migrateRecordReports } from './record-report-store.js';
 import { AarStore, migrateAar } from './aar-store.js';
@@ -35,7 +39,7 @@ export class Store {
     this.db = new DatabaseSync(path, { timeout: 5000 });
     this.db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
     const version = Number(this.db.prepare('PRAGMA user_version').get()?.user_version);
-    if (![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(Number(version))) {
+    if (![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].includes(Number(version))) {
       this.db.close();
       throw new Error('Unsupported database version. No migration was performed.');
     }
@@ -66,6 +70,7 @@ export class Store {
     if (version < 11) this.transaction(() => migrateDebriefs(this.db));
     if (version < 12) this.transaction(() => migrateArtefactImages(this.db));
     if (version < 13) this.transaction(() => migrateFollowUps(this.db));
+    if (version < 14) this.transaction(() => migratePackageSelections(this.db));
     this.exercises = new ExerciseStore(this.db);
     this.outcomes = new OutcomeStore(this.db);
     this.intakes = new IntakeStore(this.db);

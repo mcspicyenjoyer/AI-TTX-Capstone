@@ -1,5 +1,5 @@
 import { closedReleases, hasOpenPoint } from './aar-review-checks.js';
-import type { ReviewedAarOutput } from './aar.js';
+import { closingRepliesAarVersion, timedReviewsAarVersion, type ReviewedAarOutput } from './aar.js';
 import type { RecordReportView, ReportRecord } from './record-report.js';
 
 export const firstResponsesVersion = 'final-responses-aar-1';
@@ -7,8 +7,24 @@ export const sequenceResponsesVersion = 'final-responses-aar-2';
 export const challengeResponsesVersion = 'final-responses-aar-3';
 export const conciseResponsesVersion = 'final-responses-aar-4';
 export const scopedResponsesVersion = 'final-responses-aar-5';
-export const responsesVersion = 'final-responses-aar-6';
+export const linkedResponsesVersion = 'final-responses-aar-6';
+export const strategyResponsesVersion = 'final-responses-aar-7';
+export const approvalResponsesVersion = 'final-responses-aar-8';
+export const responsesVersion = 'final-responses-aar-9';
 export const localResponsesVersion = 'local-final-responses-aar-1';
+
+export function checksReviewTiming(version?: string) {
+  return version === timedReviewsAarVersion || version === responsesVersion;
+}
+
+export function checksClosingDecisions(version?: string) {
+  return (
+    version === closingRepliesAarVersion ||
+    version === approvalResponsesVersion ||
+    checksReviewTiming(version)
+  );
+}
+
 export function isHostedResponseDraft(version: string) {
   return (
     distinguishesChallenges(version) ||
@@ -20,9 +36,18 @@ export function isResponseDraft(version: string) {
   return isHostedResponseDraft(version) || version === localResponsesVersion;
 }
 
+export function usesResponseContext(version: string) {
+  return (
+    version === strategyResponsesVersion ||
+    version === approvalResponsesVersion ||
+    version === responsesVersion
+  );
+}
+
 export function distinguishesChallenges(version: string) {
   return (
-    version === responsesVersion ||
+    usesResponseContext(version) ||
+    version === linkedResponsesVersion ||
     version === scopedResponsesVersion ||
     version === conciseResponsesVersion ||
     version === challengeResponsesVersion
@@ -30,6 +55,14 @@ export function distinguishesChallenges(version: string) {
 }
 
 export function responseDraftMethod(version: string) {
+  if (usesResponseContext(version)) {
+    const method =
+      'The draft checks what each proposal protects, not whether it follows one approach. A reply without enough evidence for a finding stays separate and unrated.';
+    return version !== strategyResponsesVersion
+      ? method +
+          ' This is not a score. Check who can approve each step. The wording checks can miss mistakes.'
+      : method;
+  }
   return distinguishesChallenges(version)
     ? 'The draft separates useful proposals from open decisions and proposals that conflict with a safeguard.'
     : 'The draft groups proposed steps as strengths and open decisions as areas for improvement.';

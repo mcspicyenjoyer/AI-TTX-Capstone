@@ -58,13 +58,31 @@ const mutations: {
     rule: 'exact snapshot hash',
     file: service,
     test: 'AAR rejects another hash',
-    edit: removeRule('selected snapshot hash'),
+    edit: removeRule('saved record does not match the version'),
   },
   {
     rule: 'worksheet matches the selected saved report and record',
     file: service,
     test: 'worksheet follows the selected report',
     edit: removeRule('saved report or its exercise record changed'),
+  },
+  {
+    rule: 'do not borrow a review time from another decision',
+    file: 'src/contracts/aar-review-timing.ts',
+    test: 'hosted reviews keep times',
+    edit: removeRule('This review time appears in'),
+  },
+  {
+    rule: 'do not treat a check due after the last update as a past event',
+    file: 'src/contracts/aar-review-timing.ts',
+    test: 'hosted reviews keep times',
+    edit: removeRule('The proposed check falls after the last update'),
+  },
+  {
+    rule: 'do not treat a request for evidence as confirmation',
+    file: 'src/contracts/aar-action-checks.ts',
+    test: 'AAR holds misleading drafts',
+    edit: removeRule('A request is not a result'),
   },
   {
     rule: 'reviewed report has a cited finding',
@@ -199,7 +217,7 @@ const mutations: {
     rule: 'no completed-run clarification backfill',
     file: clarification,
     test: 'future clarification logging requires',
-    edit: removeRule('No completed-run backfill'),
+    edit: removeRule('cannot be added after it is completed'),
   },
   {
     rule: 'confirmed clarification claim existence',
@@ -212,7 +230,7 @@ const mutations: {
     file: debrief,
     test: 'debrief is facilitator-only',
     tests: debriefTests,
-    edit: removeRule('Record the debrief after the run is completed'),
+    edit: removeRule('Record the debrief after the exercise is completed'),
   },
   {
     rule: 'debrief respondents are run participants',

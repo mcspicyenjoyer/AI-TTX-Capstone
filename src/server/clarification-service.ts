@@ -40,11 +40,11 @@ export class ClarificationService {
       }
       if (context.run.state !== 'active' || context.definition.kind !== 'generated-five-inject')
         conflict(
-          'Clarifications may be logged only during an active generated run. No completed-run backfill.',
+          'Log clarifications only while an exercise from a locked package is active. They cannot be added after it is completed.',
         );
       const release = this.store.exercises.releases(runId).at(-1);
       if (!release || release.id !== input.releaseId || this.store.outcomes.closure(release.id))
-        conflict('Log the answer against the current open released position.');
+        conflict('Log the answer against the update that is currently open.');
       if (this.store.clarifications.list(runId).length >= 100)
         conflict('The clarification record limit is reached.');
       const definition = context.definition;

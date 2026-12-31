@@ -19,8 +19,9 @@ type Props = {
 
 export function statementText(draft: Intake, claim: Intake['claims'][number]) {
   const name = (id: string) => draft.entities.find((item) => item.id === id)?.name ?? '';
+  const value = typeof claim.value === 'string' && !claim.value.trim() ? null : claim.value;
   return claimWording(
-    { ...claim, explanation: '' },
+    { ...claim, value, explanation: '' },
     name(claim.subjectId),
     claim.objectId ? name(claim.objectId) : null,
   );

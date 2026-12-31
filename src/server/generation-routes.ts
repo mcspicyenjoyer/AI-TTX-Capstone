@@ -6,12 +6,18 @@ import { ErrorSchema, IdSchema } from '../contracts/profile.js';
 import {
   GenerationContextSchema,
   PackageDraftViewSchema,
+  SelectPackageTargetSchema,
+  OpenExampleSchema,
+  OpenTemplateSchema,
   GeneratePackageSchema,
   ReviewPositionSchema,
   ReviewFollowUpSchema,
   ReviewPreparationSchema,
   FreezePackageSchema,
   type GeneratePackage,
+  type SelectPackageTarget,
+  type OpenExample,
+  type OpenTemplate,
   type ReviewPosition,
   type ReviewFollowUp,
   type ReviewPreparation,
@@ -34,13 +40,31 @@ export function registerGenerationRoutes(
     { schema: { response: { 200: GenerationContextSchema, ...errors } } },
     async (request) => service.context(sessions.actor(request.cookies.ttx_session)),
   );
-  app.post<{ Body: GeneratePackage }>(
+  app.post<{ Body: SelectPackageTarget }>(
+    '/api/packages/selection',
+    {
+      schema: {
+        body: SelectPackageTargetSchema,
+        response: { 200: GenerationContextSchema, ...errors },
+      },
+    },
+    async (request) => service.select(sessions.actor(request.cookies.ttx_session), request.body),
+  );
+  app.post<{ Body: OpenExample }>(
     '/api/packages/example',
     {
-      schema: { body: GeneratePackageSchema, response: { 200: PackageDraftViewSchema, ...errors } },
+      schema: { body: OpenExampleSchema, response: { 200: PackageDraftViewSchema, ...errors } },
     },
     async (request) =>
       service.openExample(sessions.actor(request.cookies.ttx_session), request.body),
+  );
+  app.post<{ Body: OpenTemplate }>(
+    '/api/packages/template',
+    {
+      schema: { body: OpenTemplateSchema, response: { 200: PackageDraftViewSchema, ...errors } },
+    },
+    async (request) =>
+      service.openTemplate(sessions.actor(request.cookies.ttx_session), request.body),
   );
   app.post<{ Body: GeneratePackage }>(
     '/api/packages/preview',

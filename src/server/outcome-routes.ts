@@ -8,6 +8,7 @@ import {
   DispositionRequestSchema,
   DispositionSchema,
   ClosureRequestSchema,
+  ReviewAndCloseRequestSchema,
   ClosureSchema,
   CompletionRequestSchema,
   CompletionSchema,
@@ -70,6 +71,12 @@ export function registerOutcomeRoutes(
     service.disposition.bind(service),
   );
   post('closures', ClosureRequestSchema, ClosureSchema, service.close.bind(service));
+  post(
+    'review-and-close',
+    ReviewAndCloseRequestSchema,
+    ClosureSchema,
+    service.reviewAndClose.bind(service),
+  );
   post(
     'acknowledgements',
     AcknowledgeRequestSchema,

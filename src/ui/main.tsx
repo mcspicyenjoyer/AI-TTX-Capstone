@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity as ActivityIcon,
@@ -25,7 +25,6 @@ import {
 import {
   ActivitySchema,
   ConfirmationSchema,
-  MeSchema,
   ProfileListSchema,
   ProfileViewSchema,
   type Activity,
@@ -33,7 +32,14 @@ import {
   type ProfileList,
   type ProfileView,
 } from '../contracts/profile.js';
-import { ApiError, request, signOut } from './api.js';
+import {
+  ApiError,
+  loadSession,
+  networkParticipant,
+  pinNetworkSeat,
+  request,
+  signOut,
+} from './api.js';
 import { merlionProfileId } from '../contracts/generation.js';
 import './style.css';
 import { ExerciseWorkspace } from './exercise-workspace.js';
@@ -41,6 +47,11 @@ import { IntakeWorkspace } from './intake-workspace.js';
 import { PackageWorkspace } from './package-workspace.js';
 import { documentTypeLabel, optionLabel, sourceTitle } from './exercise-format.js';
 import { GuardProvider, useGuardRegistry, type GuardState } from './unsaved-guard.js';
+import { GuidedWorkspace } from './guided-workspace.js';
+import { PrivateView } from './session-privacy.js';
+import './guided.css';
+
+const guided = networkParticipant || new URLSearchParams(location.search).get('guided') === '1';
 
 type Status = ProfileView['profile']['statements'][number]['status'];
 const statusLabels: Record<Status, string> = {
@@ -69,6 +80,12 @@ function App() {
   const [activity, setActivity] = useState<Activity>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [joiningShared, setJoining] = useState(false);
+  const joining = networkParticipant || joiningShared;
+  const [sharing, setSharing] = useState(false);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const sessionVersion = useRef(0);
+  const [loginVersion, setLoginVersion] = useState(0);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'profile' | 'activity' | 'exercises' | 'intake' | 'packages'>(
     'profile',
@@ -86,14 +103,37 @@ function App() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [acknowledged, setAcknowledged] = useState(false);
 
-  const expireSession = useCallback(() => {
-    setActor(null);
-    setView(null);
-    setActivity([]);
-    setAcknowledged(false);
-    guard.clear();
-    setError('Your session expired. Sign in again to check saved state.');
-  }, [guard]);
+  const lock = useCallback(
+    (reason: string, resumeExercise = false) => {
+      sessionVersion.current++;
+      pinNetworkSeat();
+      setLoginVersion((n) => n + 1);
+      setActor(null);
+      setView(null);
+      setProfiles([]);
+      setActivity([]);
+      setLoading(false);
+      setSaving(false);
+      setJoining(false);
+      setSharing(false);
+      // On expiry return to the exercise list after sign-in, never retain its data.
+      setTab((previous) => (resumeExercise && previous === 'exercises' ? 'exercises' : 'profile'));
+      setAcknowledged(false);
+      guard.clear();
+      setError(reason);
+    },
+    [guard],
+  );
+  const expireSession = useCallback(
+    () =>
+      lock(
+        networkParticipant
+          ? 'Your access has ended. Ask the facilitator for a new pass to return.'
+          : 'Your session expired. Sign in again to check saved state.',
+        true,
+      ),
+    [lock],
+  );
 
   function navigate(next: typeof tab, profileId?: string) {
     if (next === tab || !guard.canLeave()) return;
@@ -107,6 +147,7 @@ function App() {
   }
 
   async function loadProfile(currentActor: Actor, profileId?: string) {
+    const version = sessionVersion.current;
     setView(null);
     setProfiles([]);
     setActivity([]);
@@ -116,11 +157,13 @@ function App() {
     setCategory('all');
     setStatus('all');
     setSource('all');
+    if (guided) return;
     if (currentActor.role !== 'facilitator') {
       setTab('exercises');
       return;
     }
     const available = await request(ProfileListSchema, '/api/profiles');
+    if (version !== sessionVersion.current) return;
     const selected = profileId ? available.find((p) => p.profileId === profileId) : available[0];
     if (!selected) {
       setTab('exercises');
@@ -134,70 +177,98 @@ function App() {
       ),
       request(ActivitySchema, `/api/profiles/${selected.profileId}/activity`),
     ]);
+    if (version !== sessionVersion.current) return;
     setProfiles(available);
     setView(snapshot);
     setActivity(events);
   }
 
   async function changeProfile(currentActor: Actor, profileId?: string) {
+    const version = sessionVersion.current;
     setLoading(true);
     setError('');
     try {
       await loadProfile(currentActor, profileId);
     } catch (error) {
+      if (version !== sessionVersion.current) return;
       if (error instanceof ApiError && error.status === 401) expireSession();
       else setError(message(error));
     } finally {
-      setLoading(false);
+      if (version === sessionVersion.current) setLoading(false);
     }
   }
 
   async function restoreSession() {
     if (!guard.canLeave()) return;
+    const version = ++sessionVersion.current;
     guard.clear();
     setLoading(true);
     setError('');
     try {
-      const session = await request(MeSchema, '/api/me');
+      const session = await loadSession();
+      if (version !== sessionVersion.current) return;
+      pinNetworkSeat(session.revision);
       setActor(session.actor);
       await loadProfile(session.actor);
     } catch (error) {
+      if (version !== sessionVersion.current) return;
       if (error instanceof ApiError && error.status === 401) {
-        setActor(null);
-        setView(null);
-        setActivity([]);
-        setAcknowledged(false);
+        lock('');
       } else setError(message(error));
     } finally {
-      setLoading(false);
+      if (version === sessionVersion.current) setLoading(false);
     }
   }
 
   useEffect(() => {
     void restoreSession();
+    // Lock other open views on the same computer before changing hands.
+    const shared = new BroadcastChannel('ttx-handover');
+    shared.onmessage = (event) =>
+      lock(
+        networkParticipant
+          ? event.data === 'signed-out'
+            ? 'You signed out in another tab. Ask the facilitator for a new pass to return.'
+            : 'Your sign-in changed in another tab. Continue there.'
+          : 'This browser was handed over. Sign in again to continue.',
+      );
+    channel.current = shared;
+    return () => {
+      shared.close();
+      channel.current = null;
+    };
   }, []);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
+    const version = ++sessionVersion.current;
     setSaving(true);
     setError('');
     const form = new FormData(event.currentTarget);
+    if (networkParticipant) event.currentTarget.reset();
     try {
-      const session = await request(MeSchema, '/api/session', {
-        username: String(form.get('username')).trim(),
-        accessCode: String(form.get('accessCode')),
-      });
+      const session = joining
+        ? await loadSession('/api/room/join', { pass: String(form.get('pass')).trim() })
+        : await loadSession('/api/session', {
+            username: guided ? 'facilitator' : String(form.get('username')).trim(),
+            accessCode: String(form.get('accessCode')),
+          });
+      if (version !== sessionVersion.current) return;
+      channel.current?.postMessage('lock');
+      pinNetworkSeat(session.revision);
       setActor(session.actor);
       await loadProfile(session.actor);
     } catch (error) {
-      setError(message(error));
+      if (version === sessionVersion.current) setError(message(error));
     } finally {
-      setSaving(false);
+      if (version === sessionVersion.current) setSaving(false);
     }
   }
 
   async function confirm() {
     if (!view || !acknowledged) return;
+    const version = sessionVersion.current;
     setSaving(true);
     setError('');
     try {
@@ -207,38 +278,48 @@ function App() {
         contentHash: view.contentHash,
         acknowledgeUncertainties: true,
       });
+      if (version !== sessionVersion.current) return;
       setView({ ...view, confirmation });
-      setActivity(
-        await request(ActivitySchema, `/api/profiles/${view.profile.profileId}/activity`),
+      const events = await request(
+        ActivitySchema,
+        `/api/profiles/${view.profile.profileId}/activity`,
       );
+      if (version === sessionVersion.current) setActivity(events);
     } catch (error) {
+      if (version !== sessionVersion.current) return;
       setError(message(error));
       if (error instanceof ApiError && error.status === 401) {
         expireSession();
       }
     } finally {
-      setSaving(false);
+      if (version === sessionVersion.current) setSaving(false);
     }
   }
 
   async function logout() {
     if (!guard.canLeave()) return;
+    const version = ++sessionVersion.current;
     setSaving(true);
     setError('');
     try {
       await signOut();
-      setActor(null);
-      setView(null);
-      setActivity([]);
-      setTab('profile');
-      guard.clear();
+      if (version !== sessionVersion.current) return;
+      channel.current?.postMessage(networkParticipant ? 'signed-out' : 'lock');
+      lock('');
+      setJoining(sharing && actor?.role === 'facilitator');
     } catch (error) {
-      setError(message(error));
+      if (version !== sessionVersion.current) return;
+      if (error instanceof ApiError && error.status === 401) expireSession();
+      else setError(message(error));
     } finally {
-      setSaving(false);
+      if (version === sessionVersion.current) setSaving(false);
     }
   }
 
+  const signOutLabel =
+    !networkParticipant && guided && (sharing || actor?.role === 'participant')
+      ? 'Hand over'
+      : 'Sign out';
   const profile = view?.profile;
   const isExample = profile?.profileId === 'example-sme-01' && profile.revisionId === 'profile-r1';
   const typed = new Map(profile?.environment?.claims.map((claim) => [claim.id, claim]));
@@ -283,25 +364,32 @@ function App() {
           .includes(search.toLowerCase()),
     ) ?? [];
 
-  return (
-    <GuardProvider registry={guard}>
+  const content = (
+    <>
       <header className="app-header">
         <div className="brand">
           <Network size={23} strokeWidth={1.7} />
           <span>TTX Platform</span>
-          <span className="environment">Local demo</span>
+          <span className="environment">{guided ? 'Fictional practice' : 'Local demo'}</span>
         </div>
         {actor && (
           <div className="account">
-            {actor.role !== 'participant' && <span>{actor.displayName}</span>}
+            {actor.role !== 'participant' && (
+              <span>{guided ? 'Facilitator' : actor.displayName}</span>
+            )}
             <button
-              className="icon-button"
-              aria-label="Sign out"
-              title={`Sign out (${actor.displayName})`}
+              className={guided ? 'secondary handover' : 'icon-button'}
+              aria-label={signOutLabel}
+              title={
+                networkParticipant
+                  ? 'Signing out ends this pass'
+                  : `Sign out (${actor.displayName})`
+              }
               onClick={() => void logout()}
               disabled={saving}
             >
               <LogOut size={18} />
+              {guided && signOutLabel}
             </button>
           </div>
         )}
@@ -313,43 +401,118 @@ function App() {
         </main>
       ) : !actor ? (
         <main className="login-layout">
-          <form className="login-form" onSubmit={(event) => void login(event)}>
+          <form
+            key={loginVersion + (joining ? 'participant' : 'organiser')}
+            className="login-form"
+            method="post"
+            autoComplete={guided ? 'off' : undefined}
+            onSubmit={(event) => void login(event)}
+          >
             <div className="login-mark">
               <LockKeyhole size={28} />
             </div>
-            <p className="eyebrow">EXERCISE WORKSPACE</p>
-            <h1>Workspace sign-in</h1>
-            <p className="muted">Tabletop exercise for business teams</p>
+            <p className="eyebrow">{guided ? 'TABLETOP EXERCISE' : 'EXERCISE WORKSPACE'}</p>
+            <h1>
+              {joining
+                ? 'Participant sign-in'
+                : guided
+                  ? 'Facilitator sign-in'
+                  : 'Workspace sign-in'}
+            </h1>
+            <p className="muted">
+              {networkParticipant
+                ? 'Use the eight-digit pass for your role. ' +
+                  (location.protocol === 'http:'
+                    ? 'This connection is not encrypted. Use fictional material only.'
+                    : 'Signing out ends your pass.')
+                : joining
+                  ? 'Use your private pass on the browser where the facilitator created it.'
+                  : guided
+                    ? 'Use the private code from the first time you opened TTX Platform.'
+                    : 'Tabletop exercise for business teams'}
+            </p>
             {error && (
               <div className="error" role="alert">
                 <TriangleAlert size={18} />
                 <span>{error}</span>
               </div>
             )}
-            <label htmlFor="username">Username</label>
-            <input
-              id="username"
-              name="username"
-              autoComplete="username"
-              required
-              maxLength={80}
-              autoFocus
-            />
-            <label htmlFor="accessCode">Access code</label>
-            <input
-              id="accessCode"
-              name="accessCode"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={200}
-            />
+            {!guided && (
+              <>
+                <label htmlFor="username">Username</label>
+                <input
+                  id="username"
+                  name="username"
+                  autoComplete="username"
+                  required
+                  maxLength={80}
+                  autoFocus
+                />
+              </>
+            )}
+            {joining ? (
+              <>
+                <label htmlFor="pass">Participant pass</label>
+                <input
+                  id="pass"
+                  name="pass"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  pattern="[0-9]{8}"
+                  required
+                  autoFocus
+                  maxLength={8}
+                />
+              </>
+            ) : (
+              <>
+                <label htmlFor="accessCode">Access code</label>
+                <input
+                  id="accessCode"
+                  name="accessCode"
+                  type="password"
+                  autoComplete={guided ? 'off' : 'current-password'}
+                  autoFocus={guided}
+                  required
+                  maxLength={200}
+                />
+              </>
+            )}
             <button className="primary login-submit" disabled={saving}>
               {saving ? <LoaderCircle className="spinner" size={18} /> : <ArrowRight size={18} />}
               Sign in
             </button>
+            {!networkParticipant &&
+              (guided ? (
+                <button
+                  className="secondary guide-login-choice"
+                  disabled={saving}
+                  type="button"
+                  onClick={() => {
+                    setJoining(!joining);
+                    setError('');
+                  }}
+                >
+                  {joining ? 'Facilitator sign-in' : 'Join as a participant'}
+                </button>
+              ) : (
+                <a href="?guided=1" className="guide-login-choice">
+                  Open the guided exercise
+                </a>
+              ))}
           </form>
         </main>
+      ) : guided && actor.role === 'facilitator' ? (
+        <GuidedWorkspace
+          actor={actor}
+          onSharing={setSharing}
+          onSessionExpired={expireSession}
+          guard={guard}
+          onGuardChange={reportPreparation}
+          error={error}
+          clearError={() => setError('')}
+        />
       ) : (
         <div className={actor.role === 'participant' ? 'workspace participant-shell' : 'workspace'}>
           {actor.role !== 'participant' && (
@@ -834,6 +997,17 @@ function App() {
             )}
           </main>
         </div>
+      )}
+    </>
+  );
+  return (
+    <GuardProvider registry={guard}>
+      {actor ? (
+        <PrivateView actor={actor} onLock={expireSession}>
+          {content}
+        </PrivateView>
+      ) : (
+        content
       )}
     </GuardProvider>
   );

@@ -47,6 +47,35 @@ const shortQuote = Type.Object(
   },
   strict,
 );
+const decisionRef = {
+  update: Type.Integer({ minimum: 1, maximum: 5 }),
+  followUp: Type.Boolean(),
+};
+// A reference to earlier discussion explains wording; it is not evidence of
+// a new decision. Keep it separate from the current reply's assessment.
+export const ResponseFitSchema = Type.Object(
+  {
+    kind: choice([
+      'expected',
+      'alternative',
+      'incomplete',
+      'disagreement',
+      'off-topic',
+      'no-fit',
+    ] as const),
+    evidence: Type.Union([shortQuote, Type.Null()]),
+    context: Type.Union([
+      Type.Object({ ...decisionRef, ...shortQuote.properties }, strict),
+      Type.Null(),
+    ]),
+    question: Type.Union([
+      Type.String({ minLength: 1, maxLength: 240, pattern: '\\S' }),
+      Type.Null(),
+    ]),
+  },
+  strict,
+);
+export type ResponseFit = Static<typeof ResponseFitSchema>;
 const shortEvidence = (maxItems: number) =>
   Type.Union([
     Type.Array(shortQuote, { minItems: 1, maxItems, uniqueItems: true }),
@@ -162,6 +191,14 @@ export const InterpretationInputSchema = Type.Object(
       maxItems: 6,
     }),
     response: InterpretationResponseSchema,
+    // Present only on new assisted exercise requests, including an empty
+    // history for the first update. Old and evaluation inputs keep their shape.
+    previousDecisions: Type.Optional(
+      Type.Array(
+        Type.Object({ ...decisionRef, ...InterpretationResponseSchema.properties }, strict),
+        { maxItems: 7 },
+      ),
+    ),
     // The inject's two approved follow-ups, by id and trigger only; never their content.
     followUps: Type.Optional(
       Type.Array(
@@ -209,6 +246,7 @@ export const InterpretationRecordSchema = Type.Object(
     outputTokens: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
     proposal: nullableOutput,
     branchChecks: Type.Optional(branchChecks),
+    responseFit: Type.Optional(ResponseFitSchema),
     review: Type.Union([
       Type.Object(
         {

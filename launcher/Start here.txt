@@ -1,0 +1,165 @@
+TTX Platform | Start on the facilitator's Windows computer
+
+Use fictional material only. This is a discussion exercise. Do not change a real
+system, send a real notice or ask participants to act on a simulated incident.
+
+First time
+
+1. In File Explorer, choose Extract All on the ZIP. Keep the extracted files
+   together. Open TTX Platform.exe on your 64-bit Windows computer.
+2. AI assistance with ChatGPT is selected. For separate laptops, choose
+   Local network, check the address and choose Start on network (below).
+   For private practice, choose This computer only instead.
+3. The app checks the facilitator's Codex installation and ChatGPT sign-in.
+   If asked, choose Sign in with ChatGPT and finish in your browser using
+   an approved account. A ChatGPT browser tab alone is not enough.
+   If no browser opens, sign in through Codex, then choose Check again.
+   If Codex is missing, use Windows setup guide, then Check again.
+   To work offline, choose Continue without AI or clear the AI option
+   before starting. The check sends no exercise material.
+4. Privately choose Show code. Save the facilitator code in a private
+   password manager. It appears here only on first use. Do not share it.
+   Tick I have saved my code privately and choose Open exercise.
+5. Enter that code under Facilitator sign-in in your browser. Keep the
+   TTX Platform window open. Open exercise reopens the facilitator page,
+   not the participant page. It does not restart the exercise.
+
+Local network | One sign-in per person
+
+Everyone joins the same private network. Only the facilitator installs the
+app. The others use a browser on their own laptops. HTTP is not encrypted.
+Use fictional material only. No certificate is needed for this option.
+
+1. The app finds your active network adapters and fills in the participant
+   address. Check Network adapter shows the Wi-Fi or wired connection
+   everyone is using. Choose it from the list if needed. Keep port 8080,
+   leave Use HTTPS off and choose Start on network. Finish the checks and
+   sign in as facilitator as described above.
+2. After locking the package, choose Brief the team, then Create network
+   passes. Choose Copy address in the TTX Platform window. Share that link,
+   for example http://192.168.1.20:8080/. Use your link, not this example.
+   Choose Show pass for one person at a time. On their laptop they open
+   the link, enter their eight-digit pass and choose Sign in.
+   Participants do not need your facilitator code, Codex or ChatGPT.
+3. A pass works once within 15 minutes. Check that each role shows Joined.
+   Replace pass signs out only that person. Nobody needs to sign in again
+   between updates. If the page will not open, check the full address,
+   including http:// and the port. Guest Wi-Fi may keep laptops apart.
+   The app does not change the firewall.
+4. Choose Confirm briefing and start when the team understands the briefing.
+   Each person sees their own briefing and released updates.
+   The team sees the shared reply and its author's role. Keep passwords,
+   real names and private details out of it.
+5. Complete exercise ends access. To stop sooner, use End network access
+   under Briefing and roles. Save before choosing This computer only in the
+   launcher. It stops network access but does not turn off ChatGPT. Closing
+   the launcher stops the service. Old passes do not work after a restart.
+
+Optional encrypted connection: in Local network, tick Use HTTPS. The port
+changes to 8443. This does not create a certificate or make laptops trust it.
+Choose a .pfx or .p12 file (up to 1 MB) on this computer with a valid server
+certificate and its private key. All laptops must trust the certificate.
+Leave Name on certificate blank if it covers the selected IP address.
+Otherwise enter its full name, which must point to that address. Enter the
+password if needed. Never share the file or password or ignore a warning.
+If the check fails, the app does not switch to HTTP.
+
+Lead your first exercise
+
+Choose one person to lead the discussion. Three people take the roles of
+business leadership, service operations and IT. Keep the facilitator screen
+private. Only the facilitator approves and sends updates.
+
+1. Set up. For an AI draft, see Use your own fictional details below.
+   For an offline example, choose Try the ClassHub example. Staff cannot
+   open the student pick-up list. Check the organisation, sources and open
+   questions. Choose Confirm and use this version.
+2. Review. Check what each role will know. Choose Review updates. Accept and
+   next records one decision. Edit or reject anything unsuitable. There are
+   five main updates and two possible follow-ups at each of three decisions.
+   Approve and lock package fixes all 11 entries. Nothing has been sent.
+3. Brief team. Use the participant address and passes as described above.
+   With network access off, you can practise on this computer instead.
+   Choose Create participant passes, keep each pass private and use Hand
+   over between roles. Use Facilitator sign-in to return.
+4. Discuss. Check the recipients. Choose Approve update, then Send to selected
+   inboxes. Everyone reads the update on their own screen.
+   Discuss what to do and why. One participant submits the agreed answer.
+   Check the reply as facilitator. Under What is still unresolved? note any
+   checks or decisions still open. Give your reason and choose Record review
+   and close. If asked, choose one follow-up and explain why. Approve
+   and send it separately. If it asks for a reply, review that answer too.
+   For information only, record what the team noted and choose Acknowledge
+   and close. After eight deliveries give your reason and choose Complete
+   exercise.
+5. Report. Record feedback, observations and limits. Choose Record debrief,
+   then Save record and open report. Choose Draft report with AI (below)
+   or Write report yourself. Check each finding against the evidence. Record
+   proposed changes and your reasons. Choose Submit facilitator review when
+   satisfied. Use Print reviewed report for a paper copy or PDF, or Private
+   worksheet for the supporting record. Choose Finish. You can return under
+   Debriefs and reports.
+
+Use your own fictional details
+
+Choose Prepare a new exercise. Without a plan, choose Five questions about
+shared files for a service supported by in-house IT. Practise decisions
+without claiming to have checked a written plan.
+
+With a plan, import the incident response plan first. Add a network diagram
+under Other documents if relevant. Both PDFs in Fictional example are for
+the same centre. Importing a file does not confirm what the team does.
+For AI suggestions, choose Suggest items with AI now. This can send text from
+all sources. Check each suggestion against the original. You can also answer
+the shared-files questions and link supporting passages in Statements.
+Participants may see explanations in a briefing or update. Keep notes private.
+Save your review, leave gaps unknown and choose Confirm and use this version.
+
+With AI: Draft with AI is selected for a suitable profile. Check the
+scenario and choose Review AI request.
+Without AI: choose Shared files unavailable, without AI when offered. Match
+the service, shared files and three different roles, including internal IT.
+Choose Prepare offline draft.
+For either draft, if Choose a plan appears, select it. Check the title and
+version and select Save briefing. Continue from Review above.
+
+Review each AI request
+
+Tell the team what you intend to share. Check the destination and text of
+each request before choosing Send to ChatGPT.
+Discussion: when you choose Ask AI to assess the response, check the request
+for earlier replies as well as the latest answer. You choose the follow-up.
+Report: before choosing Draft report with AI, check the scope. Final responses
+suggests questions only for the open points you recorded. Full exercise record
+includes earlier replies and debrief notes. If AI is unavailable, continue
+manually with a locked package or use the offline example.
+
+Returning later
+
+Save your work before closing TTX Platform. Unsent changes can be lost.
+Open TTX Platform.exe under the same Windows account. AI is selected again.
+Choose Local network or This computer only. Sign in and choose Continue an
+exercise. For laptops, share the current participant address and issue new
+passes. Saved work stays on this computer, not in the ZIP.
+
+Changing the network or choosing Turn off AI or Use ChatGPT restarts the
+app. Save first. Everyone must sign in again. A direct HTTP address stays
+the same when you change AI. For HTTPS, choose Local network again and
+select the certificate. The app does not save its password.
+
+Access and recovery
+
+Use a trusted computer. Keep one exercise tab open. Close old exercise tabs
+after a restart. Decline browser password saving and autofill for every code
+and pass. Do not leave copies in clipboard history. Before handing over,
+check that the sign-in page is visible and private material is out of view.
+Keep participants in the browser. Anyone with access to the Windows account
+or its local files could read saved work and codes.
+If your browser does not open, select Open exercise in the TTX Platform window.
+If Windows blocks the program, ask your IT contact. Do not bypass local policy.
+
+Only the Windows account owner should recover a lost code. In private, enter
+%LOCALAPPDATA%\TTX Platform\Data in File Explorer and open demo-access.json in
+Notepad. Use the value beside facilitator. Do not change or share that file.
+If files are missing, close the app and restore the complete Data folder from
+a trusted backup. Do not replace individual files or mix different folders.

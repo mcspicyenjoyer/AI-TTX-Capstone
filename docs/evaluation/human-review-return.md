@@ -37,12 +37,25 @@ For the exercise report itself record accept, edit, reject or defer against the 
 
 Role code, experience, version, date and normal preparation method: __________
 
-Ask the organiser to prepare a fictional exercise, check the role material, handle a decision without AI and review the report. Observe rather than coach. Record the first point requiring help, what the user changed, and the outcome. Ask only about tasks the person actually tried.
+Installation and starting point (Windows ZIP or managed service, new or existing data), case and sources supplied: __________
+
+Access (shared computer or separate laptops), physical devices used, sign-ins by role and reasons for any repeats: __________
+
+Assistance permitted and actually used at each stage (AI, manual work, technical help), including any switch to offline work and why: __________
+
+For [separate laptops](../user-guide.md#separate-laptops), record whether the team used HTTP or HTTPS, who prepared the network and any help choosing the adapter or arranging a certificate. Note whether each role joined privately, saw only its own messages and returned to sign-in at completion. Check that the team knew who could read the shared reply. Stop on a certificate warning, wrong recipient or unexpected access. Record the stage and effect, not addresses, credentials, screen captures or private messages. Access checks do not change the exercise rating.
+
+Ask the organiser to prepare a fictional exercise, check the role material, make a decision and review the report. Observe rather than coach. Record the first point requiring help, what the user changed, and the outcome. In an authorised assisted session, observe how the organiser checks the AI suggestions. Keep a separate check of one decision without AI. Mark unavailable tasks as not attempted with a reason. Ask only about tasks the person actually tried.
+
+In this table, **unaided** means without another person's help. Record the use of AI separately above. Keep the [output ratings](merlion-review-worksheet.md#output-rubric) separate from whether the organiser finished the task.
 
 | Task | Finished unaided / with help / stopped / not attempted | Where did work stall? What changed? |
 | --- | --- | --- |
+| Open the application and sign in privately | | |
 | Prepare and verify the exercise | | |
+| Brief the team and check each person's access | | |
 | Choose and release a follow-up | | |
+| Continue without AI and explain the decision | | |
 | Check and hand over the draft report | | |
 
 1. Which decision, if any, was easier to make? What made the difference?
@@ -53,7 +66,7 @@ Response reference, differing views and permission to quote: __________
 
 ## 4. Effort comparison, only if undertaken
 
-Use one row per person, phase and condition, not one per job title. Count overlapping duties once. Record one-off setup, clarification, drafting, checking, correction, approval, exercise administration and report review separately. Exclude participant discussion from organiser labour. Preserve stopped attempts. Use the same task scope and acceptance standard on both sides.
+Use one row per person, phase and condition, not one per job title. Count overlapping duties once. Record one-off setup, clarification, drafting, checking, correction, approval, exercise administration and report review separately. Exclude participant discussion from organiser labour. Preserve stopped attempts. Use the same task scope and acceptance standard on both sides. A switch to manual work during an assisted exercise stays in its effort total. It is not a separate [baseline](evaluation-methodology.md#6-can-it-reduce-the-organisers-workload).
 
 Pair code, case order, tools, previous exposure, agreed output and quality floor: __________
 

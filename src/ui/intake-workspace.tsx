@@ -7,6 +7,7 @@ import {
   FileSearch,
   FileUp,
   LoaderCircle,
+  Pencil,
   Plus,
   RefreshCw,
   Save,
@@ -57,6 +58,11 @@ const sourceModes = {
 } as const;
 type SourceMode = keyof typeof sourceModes;
 
+function mixesAnswersAndDocuments(sources: Intake['sources'], evidence: Evidence[]) {
+  const linked = sources.filter((s) => evidence.some((ref) => ref.sourceId === s.id));
+  return linked.some((s) => s.format === 'guided') && linked.some((s) => s.format !== 'guided');
+}
+
 const exerciseAims = [
   'Practise the incident response plan',
   'Agree who to contact first',
@@ -67,14 +73,27 @@ const exerciseAims = [
   'Verify changes to payment details',
 ];
 
-function ExerciseAim() {
-  const [aim, setAim] = useState(exerciseAims[0]!);
+function ExerciseAim({ sharedFiles = false }: { sharedFiles?: boolean }) {
+  const [chosen, setAim] = useState('');
+  const aims = sharedFiles
+    ? exerciseAims.filter(
+        (aim) =>
+          aim !== 'Practise the incident response plan' &&
+          aim !== 'Verify changes to payment details',
+      )
+    : exerciseAims;
+  const aim =
+    chosen === 'other' || aims.includes(chosen)
+      ? chosen
+      : sharedFiles
+        ? 'Keep essential work running'
+        : exerciseAims[0]!;
   return (
     <>
       <label>
         What do you want the team to achieve in this exercise?
         <select name="aim" value={aim} onChange={(event) => setAim(event.target.value)}>
-          {exerciseAims.map((option) => (
+          {aims.map((option) => (
             <option key={option}>{option}</option>
           ))}
           <option value="other">Other</option>
@@ -141,6 +160,23 @@ const numeric = new Set([
 ]);
 const booleans = new Set(['mfa', 'backup-isolation', 'restore-tested']);
 const predicates = ClaimSchema.properties.predicate.anyOf.map((item) => item.const);
+type Statement = Intake['claims'][number];
+
+function needsDetail(status: Statement['status']) {
+  return status !== 'unknown' && status !== 'conflict';
+}
+
+function missingDetail(item: Statement) {
+  if (['fact', 'proposal', 'conflict'].includes(item.status) && !item.evidence.length)
+    return 'Add a source quote.';
+  if (item.evidence.some((ref) => !ref.excerpt.trim())) return 'Check the empty source quote.';
+  if (!item.explanation.trim()) return 'Add an explanation.';
+  if (!needsDetail(item.status)) return;
+  if (relations.has(item.predicate)) {
+    if (!item.objectId) return 'Choose the related person or resource.';
+  } else if (item.value === null || (typeof item.value === 'string' && !item.value.trim()))
+    return booleans.has(item.predicate) ? 'Choose Yes or No.' : 'Enter a value.';
+}
 
 function reviewQuestion(question: string): string {
   if (
@@ -169,9 +205,14 @@ function reviewQuestion(question: string): string {
 export function IntakeWorkspace({
   onSessionExpired,
   onGuardChange,
+  guided,
 }: {
   onSessionExpired: () => void;
   onGuardChange: (guard: Guard) => void;
+  guided?: {
+    id?: string;
+    useProfile: (id: string, ref: NonNullable<Intake['confirmedProfile']>) => Promise<void>;
+  };
 }) {
   const [list, setList] = useState<
     { id: string; organisationName: string; revision: number; confirmed: boolean }[]
@@ -192,6 +233,7 @@ export function IntakeWorkspace({
   const [evidenceVisit, visitEvidence] = useState(0);
   const [expandedItem, setExpandedItem] = useState('');
   const planNext = useRef<HTMLDivElement>(null);
+  const extractionStatus = useRef<HTMLDivElement>(null);
   const questionsStart = useRef<HTMLDivElement>(null);
   const [reviewDirty, setDirty] = useState(false);
   const [answers, setAnswers] = useState<GuidedAnswers>({});
@@ -209,6 +251,8 @@ export function IntakeWorkspace({
   const [rationale, setRationale] = useState('');
   const [acknowledged, setAcknowledged] = useState(false);
   const [mode, setMode] = useState<SourceMode | null>(null);
+  const [startingMode, setStartingMode] = useState<'answers' | 'plan'>('plan');
+  const [detailsChanged, setDetailsChanged] = useState(false);
   const [otherKind, setOtherKind] = useState<UploadSource['kind']>('network');
   const sourceKind = mode === 'plan' ? 'irp' : mode === 'file' ? otherKind : 'setup';
   const sourceForm = useRef<HTMLFormElement>(null);
@@ -217,6 +261,7 @@ export function IntakeWorkspace({
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
+    if (guided?.id) void load(guided.id);
     void request(IntakeListSchema, '/api/intakes')
       .then((value) => {
         if (alive.current) setList(value);
@@ -227,8 +272,15 @@ export function IntakeWorkspace({
     };
   }, []);
   useEffect(() => {
-    onGuardChange(pending || reading ? 'pending' : dirty ? 'dirty' : null);
-  }, [dirty, pending, reading, onGuardChange]);
+    onGuardChange(
+      pending || reading || (guided && busy)
+        ? 'pending'
+        : dirty || (guided && detailsChanged)
+          ? 'dirty'
+          : null,
+    );
+    return () => onGuardChange(null);
+  }, [dirty, pending, reading, busy, !!guided, detailsChanged, onGuardChange]);
   useEffect(() => {
     if (!view || dirty || pending || busy || reading) return;
     let current = true;
@@ -270,12 +322,13 @@ export function IntakeWorkspace({
       setLinkedEvidence(null);
       setPickedQuote('');
       setExpandedItem('');
-      setTab('sources');
+      setTab(guided && next.draft.confirmedProfile ? 'review' : 'sources');
       setMode(initialMode(next.draft));
       setOtherKind('network');
       setPublished(null);
     }
     setAnswers({});
+    setDetailsChanged(false);
     setInterview(null);
     setNotes([]);
     setPlanReview([]);
@@ -314,6 +367,19 @@ export function IntakeWorkspace({
       if (alive.current) setBusy(false);
     }
   }
+  async function chooseProfile(draft: Intake) {
+    if (!guided || !draft.confirmedProfile) return;
+    setBusy(true);
+    setError('');
+    try {
+      await guided.useProfile(draft.id, draft.confirmedProfile);
+    } catch (cause) {
+      fail(cause);
+      window.scrollTo(0, 0);
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
   async function send(command: Command) {
     if (busy) return;
     setPending(command);
@@ -327,6 +393,11 @@ export function IntakeWorkspace({
         accept(result.intake);
         setPublished(result.profile);
         setNotice('Profile confirmed.');
+        if (guided) {
+          setPending(null);
+          await chooseProfile(result.intake.draft);
+          return;
+        }
       } else {
         const result = await request(
           IntakeViewSchema,
@@ -336,6 +407,10 @@ export function IntakeWorkspace({
         );
         if (!alive.current) return;
         accept(result);
+        if (guided && command.path === '/api/intakes') {
+          setMode(startingMode);
+          window.scrollTo(0, 0);
+        }
         // A retry may be the first confirmed success. Keep the selection until then.
         const imported = command.path.endsWith('/sources') && result.draft.sources.at(-1);
         if (command.path.endsWith('/interview') && !result.draft.interviewSourceId) {
@@ -347,11 +422,14 @@ export function IntakeWorkspace({
           const account =
             command.path.endsWith('/interview') && result.draft.interview?.format === 'account';
           setTab(account ? 'sources' : 'review');
+          if (guided) window.scrollTo(0, 0);
           setMode(null);
           setNotice(
-            account
-              ? 'Written account added. Review its people, resources and statements before confirmation.'
-              : 'Answers accepted. Profile confirmation is separate.',
+            guided && !account
+              ? 'Answers saved. Check the statements and any open questions.'
+              : account
+                ? 'Written account added. Review its people, resources and statements before confirmation.'
+                : 'Answers accepted. Profile confirmation is separate.',
           );
         } else if (imported) {
           sourceForm.current?.reset();
@@ -359,18 +437,14 @@ export function IntakeWorkspace({
           setPickedQuote('');
           setSourceId(imported.id);
           setUnitId(imported.units[0]?.id ?? '');
-          if (imported.kind === 'irp') {
+          if (imported.kind === 'irp' || guided) {
             setMode(initialMode(result.draft));
             requestAnimationFrame(() => planNext.current?.focus());
           }
           setNotice(`Imported ${sourceTitle(imported.title)}.`);
-        } else {
-          setNotice(
-            result.extractionJob?.status === 'queued'
-              ? 'AI suggestions requested. You decide what to keep.'
-              : 'Source review draft saved.',
-          );
-        }
+        } else if (command.path.endsWith('/extract') && result.extractionJob) {
+          requestAnimationFrame(() => extractionStatus.current?.focus());
+        } else setNotice('Source review draft saved.');
       }
       setPending(null);
     } catch (cause) {
@@ -426,6 +500,13 @@ export function IntakeWorkspace({
     setNotice('');
     return true;
   }
+  function editStatement(index: number, change: (statement: Statement) => void) {
+    update((draft) => {
+      const item = draft.claims[index]!;
+      change(item);
+      item.review = 'pending';
+    });
+  }
   const source = edit?.sources.find((item) => item.id === sourceId);
   const unit = source?.units.find((item) => item.id === unitId);
   const quote = useMemo(() => {
@@ -444,10 +525,15 @@ export function IntakeWorkspace({
         e.excerpt.trim() === quote.trim(),
     );
   const hasPlan = edit?.sources.some((s) => s.kind === 'irp');
+  // The helper can stop taking new requests while it works on this one.
+  const extracting = ['queued', 'running'].includes(view?.extractionJob?.status ?? '');
   const planItems = edit?.entities.filter((e) => e.review === 'pending').length ?? 0;
   const missingName = edit?.entities.findIndex((e) => !e.name.trim()) ?? -1;
+  const missing = edit?.claims.map(missingDetail) ?? [];
+  const firstIncomplete = missing.findIndex(Boolean);
   const unavailable = busy || reading || !!pending || stale || !!edit?.confirmedProfile;
   const locked = unavailable || notes.length > 0;
+  const canSaveReview = !locked && !!rationale.trim() && missingName < 0 && firstIncomplete < 0;
   const pendingDecisions = edit
     ? [...edit.entities, ...edit.claims].filter((item) => item.review === 'pending').length
     : 0;
@@ -605,8 +691,14 @@ export function IntakeWorkspace({
       {ai.dialog}
       <div className="page-heading">
         <div>
-          <p className="eyebrow">PREPARATION</p>
-          <h1>Organisation sources</h1>
+          <p className="eyebrow">{guided ? 'FICTIONAL PRACTICE' : 'PREPARATION'}</p>
+          <h1>
+            {guided
+              ? view
+                ? 'Check the organisation'
+                : 'Prepare a new exercise'
+              : 'Organisation sources'}
+          </h1>
         </div>
       </div>
       {error && (
@@ -630,7 +722,7 @@ export function IntakeWorkspace({
           </button>
         </div>
       )}
-      {list.length > 0 && (
+      {list.length > 0 && !guided && (
         <div className="intake-picker">
           <label>
             Source review draft
@@ -662,41 +754,68 @@ export function IntakeWorkspace({
           </button>
         </div>
       )}
-      <details className="intake-create" open={!view}>
-        <summary>New source review draft</summary>
-        <form
-          key={view?.draft.id ?? 'first'}
-          className="intake-create-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (dirty || pending || reading) return;
-            const form = new FormData(event.currentTarget);
-            void send({
-              path: '/api/intakes',
-              body: {
-                commandId: crypto.randomUUID(),
-                organisationName: String(form.get('name')),
-                exerciseAim: String(form.get('customAim') ?? form.get('aim')).trim(),
-                synthetic: true,
-              },
-            });
-          }}
-        >
-          <ExerciseAim />
-          <label>
-            Organisation name
-            <input name="name" required maxLength={120} />
-          </label>
-          <label className="acknowledgement">
-            <input type="checkbox" required />
-            This is an exercise organisation, not a real company profile.
-          </label>
-          <button className="secondary" disabled={busy || reading || dirty || !!pending}>
-            <Plus size={16} />
-            Create draft
-          </button>
-        </form>
-      </details>
+      {(!guided || (!view && !guided.id)) && (
+        <details className="intake-create" open={!view}>
+          <summary>{guided ? 'Exercise details' : 'New source review draft'}</summary>
+          <form
+            key={view?.draft.id ?? 'first'}
+            className="intake-create-form"
+            onChange={guided ? () => setDetailsChanged(true) : undefined}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (dirty || pending || reading) return;
+              const form = new FormData(event.currentTarget);
+              void send({
+                path: '/api/intakes',
+                body: {
+                  commandId: crypto.randomUUID(),
+                  organisationName: String(form.get('name')),
+                  exerciseAim: String(form.get('customAim') ?? form.get('aim')).trim(),
+                  synthetic: true,
+                },
+              });
+            }}
+          >
+            {guided && (
+              <label>
+                What will you start with?
+                <select
+                  value={startingMode}
+                  disabled={busy || !!pending}
+                  onChange={(e) =>
+                    setStartingMode(e.target.value === 'answers' ? 'answers' : 'plan')
+                  }
+                >
+                  <option value="plan">Fictional incident response plan</option>
+                  <option value="answers">Five questions about shared files</option>
+                </select>
+                {startingMode === 'answers' && (
+                  <span className="muted">
+                    For a service that relies on shared files and an in-house IT team. This
+                    practises a response without checking a written plan.
+                  </span>
+                )}
+              </label>
+            )}
+            <ExerciseAim sharedFiles={!!guided && startingMode === 'answers'} />
+            <label>
+              Organisation name
+              <input name="name" required maxLength={120} />
+            </label>
+            <label className="acknowledgement">
+              <input type="checkbox" required />
+              This is an exercise organisation, not a real company profile.
+            </label>
+            <button
+              className={guided ? 'primary' : 'secondary'}
+              disabled={busy || reading || dirty || !!pending}
+            >
+              {guided ? <ArrowRight size={16} /> : <Plus size={16} />}
+              {guided ? 'Continue' : 'Create draft'}
+            </button>
+          </form>
+        </details>
+      )}
       {view && edit && (
         <>
           <div className="intake-heading">
@@ -712,38 +831,65 @@ export function IntakeWorkspace({
               {edit.exerciseAim}
             </p>
           )}
-          <div className="page-tabs" role="tablist" aria-label="Source review views">
-            {(['sources', 'entities', 'checks', 'claims', 'review'] as const).map((name) =>
-              name === 'checks' && !checkCount && tab !== name ? null : (
-                <button
-                  key={name}
-                  role="tab"
-                  aria-selected={tab === name}
-                  className={tab === name ? 'active' : ''}
-                  disabled={answering && name !== 'sources'}
-                  onClick={() => setTab(name)}
-                >
-                  {name === 'sources'
-                    ? `Sources (${edit.sources.length})`
-                    : name === 'entities'
-                      ? `People and resources (${edit.entities.length})`
-                      : name === 'checks'
-                        ? `Source checks (${checkCount})`
-                        : name === 'claims'
-                          ? `Statements (${edit.claims.length})`
-                          : 'Review'}
-                </button>
-              ),
-            )}
-          </div>
+          {view.extractionJob && (extracting || tab === 'sources') && (
+            <div role="status" className="intake-source-row" tabIndex={-1} ref={extractionStatus}>
+              <strong>
+                {extracting && <LoaderCircle className="spinner" size={16} />} AI suggestions:{' '}
+                {optionLabel(view.extractionJob.status)}
+              </strong>
+              <span>{view.extractionJob.message}</span>
+              {extracting && (
+                <span>
+                  Wait for the suggestions before editing. Saving changes now may prevent them from
+                  being added.
+                </span>
+              )}
+              <details className="muted">
+                <summary>AI request details</summary>
+                Source revision {view.extractionJob.requestedRevision} /{' '}
+                {view.extractionJob.inputTokens ?? 'unavailable'} input tokens /{' '}
+                {view.extractionJob.outputTokens ?? 'unavailable'} output tokens
+              </details>
+            </div>
+          )}
+          {(!guided || edit.sources.length > 0) && (
+            <div className="page-tabs" role="tablist" aria-label="Source review views">
+              {(['sources', 'entities', 'checks', 'claims', 'review'] as const).map((name) =>
+                name === 'checks' && !checkCount && tab !== name ? null : (
+                  <button
+                    key={name}
+                    role="tab"
+                    aria-selected={tab === name}
+                    className={tab === name ? 'active' : ''}
+                    disabled={answering && name !== 'sources'}
+                    onClick={() => setTab(name)}
+                  >
+                    {name === 'sources'
+                      ? `Sources (${edit.sources.length})`
+                      : name === 'entities'
+                        ? `People and resources (${edit.entities.length})`
+                        : name === 'checks'
+                          ? `Source checks (${checkCount})`
+                          : name === 'claims'
+                            ? `Statements (${edit.claims.length})`
+                            : 'Review'}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           <div className={edit.sources.length ? 'intake-columns' : 'intake-start'}>
             <div className="intake-content">
               {tab === 'sources' && (
                 <>
                   {!edit.confirmedProfile && (
                     <>
-                      <h3>Plan and supporting information</h3>
-                      {hasPlan && (
+                      <h3>
+                        {guided && mode === 'answers'
+                          ? 'Your service and team'
+                          : 'Plan and supporting information'}
+                      </h3>
+                      {hasPlan && !(guided && extracting) && (
                         <div
                           className="plan-next"
                           tabIndex={-1}
@@ -755,12 +901,26 @@ export function IntakeWorkspace({
                             <CheckCircle2 size={17} /> Plan imported
                           </strong>
                           <div className="run-actions">
+                            {guided &&
+                              !edit.entities.length &&
+                              !edit.claims.length &&
+                              edit.exerciseAim &&
+                              mode !== 'answers' && (
+                                <button
+                                  type="button"
+                                  className="primary"
+                                  disabled={locked || dirty}
+                                  onClick={() => setMode('answers')}
+                                >
+                                  Answer five questions about shared files <ArrowRight size={14} />
+                                </button>
+                              )}
                             {edit.exerciseAim &&
                               !edit.interviewSourceId &&
                               mode !== 'interview' && (
                                 <button
                                   type="button"
-                                  className="primary"
+                                  className={guided ? 'secondary' : 'primary'}
                                   disabled={locked || dirty}
                                   onClick={goToQuestions}
                                 >
@@ -802,49 +962,66 @@ export function IntakeWorkspace({
                           </div>
                         </div>
                       )}
-                      <div
-                        className="page-tabs source-modes"
-                        role="tablist"
-                        aria-label="Source mode"
-                      >
-                        {(Object.keys(sourceModes) as SourceMode[]).map((choice) =>
-                          ((choice === 'answers' || choice === 'interview') && !edit.exerciseAim) ||
-                          (choice === 'interview' && edit.interviewSourceId) ? null : (
-                            <button
-                              key={choice}
-                              type="button"
-                              role="tab"
-                              aria-selected={mode === choice}
-                              className={mode === choice ? 'active' : ''}
-                              disabled={locked || (dirty && mode !== choice)}
-                              onClick={() => setMode(choice)}
-                            >
-                              {sourceModes[choice]}
-                            </button>
-                          ),
-                        )}
-                      </div>
+                      {(!guided ||
+                        edit.sources.length > 0 ||
+                        !['plan', 'answers'].includes(mode ?? '')) && (
+                        <div
+                          className="page-tabs source-modes"
+                          role="tablist"
+                          aria-label="Source mode"
+                        >
+                          {(Object.keys(sourceModes) as SourceMode[]).map((choice) =>
+                            ((choice === 'answers' || choice === 'interview') &&
+                              !edit.exerciseAim) ||
+                            (choice === 'interview' && edit.interviewSourceId) ? null : (
+                              <button
+                                key={choice}
+                                type="button"
+                                role="tab"
+                                aria-selected={mode === choice}
+                                className={mode === choice ? 'active' : ''}
+                                disabled={locked || (dirty && mode !== choice)}
+                                onClick={() => setMode(choice)}
+                              >
+                                {sourceModes[choice]}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      )}
                     </>
                   )}
                   {mode === 'answers' && !edit.confirmedProfile && (
-                    <IntakeAnswers
-                      draft={edit}
-                      answers={answers}
-                      locked={locked || reviewDirty || planReview.length > 0}
-                      change={(next) => {
-                        setNotice('');
-                        setAnswers(next);
-                      }}
-                      submit={(visible) =>
-                        void send(
-                          command('answers', {
-                            answers: visible,
-                            reviewedAnswers: true,
-                            synthetic: true,
-                          }),
-                        )
-                      }
-                    />
+                    <>
+                      {guided && !edit.sources.length && (
+                        <button
+                          type="button"
+                          className="check-citation"
+                          disabled={locked || dirty}
+                          onClick={() => setMode('plan')}
+                        >
+                          Start with a response plan instead
+                        </button>
+                      )}
+                      <IntakeAnswers
+                        draft={edit}
+                        answers={answers}
+                        locked={locked || reviewDirty || planReview.length > 0}
+                        change={(next) => {
+                          setNotice('');
+                          setAnswers(next);
+                        }}
+                        submit={(visible) =>
+                          void send(
+                            command('answers', {
+                              answers: visible,
+                              reviewedAnswers: true,
+                              synthetic: true,
+                            }),
+                          )
+                        }
+                      />
+                    </>
                   )}
                   {(mode === 'plan' || mode === 'file' || mode === 'guided') &&
                     !edit.confirmedProfile && (
@@ -867,10 +1044,19 @@ export function IntakeWorkspace({
                               <button
                                 type="button"
                                 className="check-citation"
-                                onClick={goToQuestions}
+                                onClick={guided ? () => setMode('answers') : goToQuestions}
                               >
                                 Continue without an upload <ArrowRight size={14} />
                               </button>
+                              {guided && !edit.sources.length && (
+                                <button
+                                  type="button"
+                                  className="check-citation"
+                                  onClick={() => setMode('file')}
+                                >
+                                  Start with a different document <ArrowRight size={14} />
+                                </button>
+                              )}
                             </span>
                           )}
                           <label>
@@ -975,18 +1161,18 @@ export function IntakeWorkspace({
                   {edit.sources.length > 0 && !edit.confirmedProfile && (
                     <div className="run-actions">
                       <button
-                        className="secondary"
-                        disabled={
-                          locked ||
-                          dirty ||
-                          !view.extractionAvailable ||
-                          !edit.sources.length ||
-                          ['queued', 'running'].includes(view.extractionJob?.status ?? '')
+                        className={
+                          guided && view.extractionAvailable && !extracting
+                            ? 'primary'
+                            : 'secondary'
                         }
+                        disabled={locked || dirty || !view.extractionAvailable || extracting}
                         title={
-                          view.extractionAvailable
-                            ? 'Ask AI to suggest items from the sources'
-                            : 'AI is offline. You can still review the sources yourself.'
+                          extracting
+                            ? 'Wait for this request to finish'
+                            : view.extractionAvailable
+                              ? 'Ask AI to suggest items from the sources'
+                              : 'The AI helper is not ready for a new request.'
                         }
                         onClick={() => {
                           const next = command('extract');
@@ -1000,28 +1186,13 @@ export function IntakeWorkspace({
                         <Sparkles size={16} />
                         Suggest items with AI
                       </button>
-                      <span className="muted">
-                        {view.extractionAvailable
-                          ? 'AI available through your ChatGPT subscription'
-                          : 'AI is offline. Manual review is still available.'}
-                      </span>
-                    </div>
-                  )}
-                  {view.extractionJob && (
-                    <div role="status" className="intake-source-row">
-                      <strong>
-                        {['queued', 'running'].includes(view.extractionJob.status) && (
-                          <LoaderCircle size={16} />
-                        )}{' '}
-                        AI suggestions: {optionLabel(view.extractionJob.status)}
-                      </strong>
-                      <span>{view.extractionJob.message}</span>
-                      <details className="muted">
-                        <summary>AI request details</summary>
-                        Source revision {view.extractionJob.requestedRevision} /{' '}
-                        {view.extractionJob.inputTokens ?? 'unavailable'} input tokens /{' '}
-                        {view.extractionJob.outputTokens ?? 'unavailable'} output tokens
-                      </details>
+                      {!extracting && (
+                        <span className="muted">
+                          {view.extractionAvailable
+                            ? 'AI available through your ChatGPT subscription'
+                            : 'The AI helper is not ready for a new request. You can review the sources yourself.'}
+                        </span>
+                      )}
                     </div>
                   )}
                   {((mode === 'interview' && !edit.confirmedProfile) ||
@@ -1332,8 +1503,8 @@ export function IntakeWorkspace({
                               aria-label={`Statement subject ${index + 1}`}
                               value={claim.subjectId}
                               onChange={(event) =>
-                                update((draft) => {
-                                  draft.claims[index]!.subjectId = event.target.value;
+                                editStatement(index, (item) => {
+                                  item.subjectId = event.target.value;
                                 })
                               }
                             >
@@ -1350,12 +1521,11 @@ export function IntakeWorkspace({
                               aria-label={`Statement topic ${index + 1}`}
                               value={claim.predicate}
                               onChange={(event) =>
-                                update((draft) => {
-                                  const c = draft.claims[index]!;
-                                  c.predicate = event.target.value as typeof c.predicate;
-                                  c.status = 'unknown';
-                                  c.value = null;
-                                  c.objectId = null;
+                                editStatement(index, (item) => {
+                                  item.predicate = event.target.value as typeof item.predicate;
+                                  item.status = 'unknown';
+                                  item.value = null;
+                                  item.objectId = null;
                                 })
                               }
                             >
@@ -1372,11 +1542,12 @@ export function IntakeWorkspace({
                               aria-label={`Statement evidence status ${index + 1}`}
                               value={claim.status}
                               onChange={(event) =>
-                                update((draft) => {
-                                  const c = draft.claims[index]!;
-                                  c.status = event.target.value as typeof c.status;
-                                  c.objectId = null;
-                                  c.value = null;
+                                editStatement(index, (item) => {
+                                  item.status = event.target.value as typeof item.status;
+                                  if (!needsDetail(item.status)) {
+                                    item.objectId = null;
+                                    item.value = null;
+                                  }
                                 })
                               }
                             >
@@ -1387,7 +1558,7 @@ export function IntakeWorkspace({
                               ))}
                             </select>
                           </label>
-                          {!['unknown', 'conflict'].includes(claim.status) &&
+                          {needsDetail(claim.status) &&
                             (relations.has(claim.predicate) ? (
                               <label>
                                 Related person or resource
@@ -1395,8 +1566,8 @@ export function IntakeWorkspace({
                                   aria-label={`Statement related item ${index + 1}`}
                                   value={claim.objectId ?? ''}
                                   onChange={(event) =>
-                                    update((draft) => {
-                                      draft.claims[index]!.objectId = event.target.value || null;
+                                    editStatement(index, (item) => {
+                                      item.objectId = event.target.value || null;
                                     })
                                   }
                                 >
@@ -1417,10 +1588,9 @@ export function IntakeWorkspace({
                                     typeof claim.value === 'boolean' ? String(claim.value) : ''
                                   }
                                   onChange={(event) =>
-                                    update((draft) => {
+                                    editStatement(index, (item) => {
                                       const answer = event.target.value;
-                                      draft.claims[index]!.value =
-                                        answer === '' ? null : answer === 'true';
+                                      item.value = answer === '' ? null : answer === 'true';
                                     })
                                   }
                                 >
@@ -1441,8 +1611,8 @@ export function IntakeWorkspace({
                                   maxLength={1000}
                                   value={String(claim.value ?? '')}
                                   onChange={(event) =>
-                                    update((draft) => {
-                                      draft.claims[index]!.value = numeric.has(claim.predicate)
+                                    editStatement(index, (item) => {
+                                      item.value = numeric.has(claim.predicate)
                                         ? event.target.value === ''
                                           ? null
                                           : Number(event.target.value)
@@ -1452,15 +1622,26 @@ export function IntakeWorkspace({
                                 />
                               </label>
                             ))}
+                          {claim.review === 'pending' &&
+                            mixesAnswersAndDocuments(edit.sources, claim.evidence) && (
+                              <p className="intake-warning" role="status">
+                                Check the explanation. Keep what the team reported separate from
+                                what the document says.
+                              </p>
+                            )}
                           <label>
                             Explanation
+                            <small id={'explanation-help-' + claim.id}>
+                              Participants may see this in a briefing or update.
+                            </small>
                             <textarea
                               aria-label={`Statement explanation ${index + 1}`}
+                              aria-describedby={'explanation-help-' + claim.id}
                               maxLength={1000}
                               value={claim.explanation}
                               onChange={(event) =>
-                                update((draft) => {
-                                  draft.claims[index]!.explanation = event.target.value;
+                                editStatement(index, (item) => {
+                                  item.explanation = event.target.value;
                                 })
                               }
                             />
@@ -1471,8 +1652,8 @@ export function IntakeWorkspace({
                               !unit || claim.evidence.length >= 10 || alreadyLinked(claim.evidence)
                             }
                             onClick={() =>
-                              update((draft) => {
-                                draft.claims[index]!.evidence = addEvidence(claim.evidence);
+                              editStatement(index, (item) => {
+                                item.evidence = addEvidence(claim.evidence);
                               })
                             }
                           >
@@ -1494,13 +1675,11 @@ export function IntakeWorkspace({
                                   rows={3}
                                   disabled={locked}
                                   onChange={(event) =>
-                                    update((draft) => {
-                                      const item = draft.claims[index]!;
+                                    editStatement(index, (item) => {
                                       item.evidence[n] = {
                                         ...reference,
                                         excerpt: event.target.value,
                                       };
-                                      item.review = 'pending';
                                     })
                                   }
                                 />
@@ -1513,8 +1692,8 @@ export function IntakeWorkspace({
                                 aria-label={`Remove evidence ${n + 1} from statement ${index + 1}`}
                                 disabled={locked}
                                 onClick={() =>
-                                  update((draft) => {
-                                    draft.claims[index]!.evidence.splice(n, 1);
+                                  editStatement(index, (item) => {
+                                    item.evidence.splice(n, 1);
                                   })
                                 }
                               >
@@ -1540,7 +1719,8 @@ export function IntakeWorkspace({
                             value={value}
                             disabled={
                               value === 'accepted' &&
-                              checks.some((check) => check.claimId === claim.id)
+                              (!!missing[index] ||
+                                checks.some((check) => check.claimId === claim.id))
                             }
                           >
                             {label}
@@ -1553,7 +1733,22 @@ export function IntakeWorkspace({
               )}
               {tab === 'review' && (
                 <>
-                  <h3>{view.questions.length ? 'Questions still to resolve' : 'Profile review'}</h3>
+                  <h3>
+                    {guided
+                      ? 'Profile review'
+                      : view.questions.length
+                        ? 'Questions still to resolve'
+                        : 'Profile review'}
+                  </h3>
+                  {guided && edit.claims.length > 0 && (
+                    <ul className="guide-claims">
+                      {edit.claims
+                        .filter((item) => item.review === 'accepted')
+                        .map((item) => (
+                          <li key={item.id}>{statementText(edit, item)}</li>
+                        ))}
+                    </ul>
+                  )}
                   <label>
                     Organisation name
                     <input
@@ -1620,6 +1815,11 @@ export function IntakeWorkspace({
                           }}
                         />
                       )}
+                      {guided && !reviewLocked && completeReview && !completeNotes && (
+                        <p className="intake-warning" role="status">
+                          Complete each planning note or choose Unknown if you are unsure.
+                        </p>
+                      )}
                       <label className="acknowledgement">
                         <input
                           type="checkbox"
@@ -1649,26 +1849,46 @@ export function IntakeWorkspace({
                           }
                         >
                           <Check size={16} />
-                          Confirm profile
+                          {guided ? 'Confirm and use this version' : 'Confirm profile'}
                         </button>
                       </div>
                     </>
                   ) : (
                     <>
-                      <p>
-                        The operator selects the profile for exercise preparation separately. The
-                        operator file identifies this version without including your plan or
-                        answers.
-                      </p>
+                      {!guided && (
+                        <p>
+                          For installations with a fixed profile, the operator file identifies this
+                          version without including the plan or answers.
+                        </p>
+                      )}
                       <div className="run-actions">
-                        <button
-                          className="primary"
-                          disabled={busy}
-                          onClick={() => void download('operator')}
-                        >
-                          <Download size={16} />
-                          Export operator file
-                        </button>
+                        {!guided && (
+                          <a
+                            className="primary guide-open"
+                            href={'?guided=1&source=' + encodeURIComponent(edit.id)}
+                          >
+                            Open in the guided exercise <ArrowRight size={16} />
+                          </a>
+                        )}
+                        {guided ? (
+                          <button
+                            className="primary"
+                            disabled={busy || !!pending}
+                            onClick={() => void chooseProfile(edit)}
+                          >
+                            <ArrowRight size={16} />
+                            Use this version for the exercise
+                          </button>
+                        ) : (
+                          <button
+                            className="secondary"
+                            disabled={busy}
+                            onClick={() => void download('operator')}
+                          >
+                            <Download size={16} />
+                            Export operator file
+                          </button>
+                        )}
                         <button
                           className="secondary"
                           disabled={busy}
@@ -1703,6 +1923,7 @@ export function IntakeWorkspace({
                   className="intake-save intake-form"
                   onSubmit={(event) => {
                     event.preventDefault();
+                    if (!canSaveReview) return;
                     void send(
                       command('review', {
                         organisationName: edit.organisationName,
@@ -1728,10 +1949,19 @@ export function IntakeWorkspace({
                       People and resources: item {missingName + 1} needs a name.
                     </p>
                   )}
-                  <button
-                    className="primary"
-                    disabled={locked || !rationale.trim() || missingName >= 0}
-                  >
+                  {firstIncomplete >= 0 && (
+                    <div className="entity-hint" role="alert">
+                      {missing[firstIncomplete]}{' '}
+                      <button
+                        type="button"
+                        className="check-citation"
+                        onClick={() => openStatement(edit.claims[firstIncomplete]!.id)}
+                      >
+                        <Pencil size={14} /> Edit statement {firstIncomplete + 1}
+                      </button>
+                    </div>
+                  )}
+                  <button className="primary" disabled={!canSaveReview}>
                     <Save size={16} />
                     Save review
                   </button>

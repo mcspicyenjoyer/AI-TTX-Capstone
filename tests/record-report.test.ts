@@ -10,9 +10,14 @@ import { buildApp } from '../src/server/app.js';
 import { Store } from '../src/server/storage.js';
 import { RecordReportService } from '../src/server/record-report-service.js';
 import { InterpretationService } from '../src/server/interpretation-service.js';
+import { AarService } from '../src/server/aar-service.js';
 import { contentHash } from '../src/server/integrity.js';
 import { checkReportReferences, type RecordReportView } from '../src/contracts/record-report.js';
-import type { InterpretationView, ReviewInterpretation } from '../src/contracts/interpretation.js';
+import type {
+  InterpretationInput,
+  InterpretationView,
+  ReviewInterpretation,
+} from '../src/contracts/interpretation.js';
 import { decisions } from '../src/contracts/generation.js';
 import { plainEvidenceText, objectiveActions } from '../src/server/generation-content.js';
 import { plainObjectives as objectives } from '../src/server/exercise-wording.js';
@@ -23,7 +28,11 @@ import {
   generationTarget,
   roleQuestions,
 } from './generation-fixture.js';
-import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
+import {
+  fakeHostedInterpretation,
+  fakeInterpretation,
+  prepareInterpretationRun,
+} from './interpretation-fixture.js';
 import { fakeAar } from './aar-fixture.js';
 
 let directory: string, app: FastifyInstance, store: Store, service: RecordReportService;
@@ -72,6 +81,13 @@ function sourceRows() {
 function capture(commandId = randomUUID()) {
   return service.capture(context.actor, context.runId, commandId);
 }
+const privateQuestion = 'What would the team put on hold until the review?';
+function incompleteReply(input: InterpretationInput) {
+  const output = fakeHostedInterpretation(input);
+  output.responseFit.kind = 'incomplete';
+  output.responseFit.question = privateQuestion;
+  return output;
+}
 function ready(index = 0, evaluation = false) {
   const interpreter = new InterpretationService(store, true);
   const release = store.exercises.releases(context.runId)[index]!;
@@ -94,13 +110,15 @@ function ready(index = 0, evaluation = false) {
   );
   const job = interpreter.claim()!;
   assert(job);
-  interpreter.complete({
-    id: job.id,
-    failed: false,
-    output: fakeInterpretation(job.input),
-    inputTokens: 10,
-    outputTokens: 10,
-  });
+  assert(
+    interpreter.complete({
+      id: job.id,
+      failed: false,
+      output: evaluation ? fakeInterpretation(job.input) : incompleteReply(job.input),
+      inputTokens: 10,
+      outputTokens: 10,
+    }).saved,
+  );
   return interpreter.get(context.actor, context.runId, view.record.id);
 }
 function review(view: InterpretationView, decision: ReviewInterpretation['decision'] = 'accept') {
@@ -228,7 +246,7 @@ test('report refuses a missing frozen objective identity source without writing 
     'test-missing-plan',
   );
   const before = sourceRows();
-  assert.throws(() => capture(), /The frozen objective mapping is unavailable/);
+  assert.throws(() => capture(), /The objective mapping in the locked package is unavailable/);
   assert.deepEqual(sourceRows(), before);
   assert.equal(service.list(context.actor, context.runId).length, 0);
 });
@@ -431,6 +449,13 @@ test('report excludes all unreviewed output, stale assessments and evaluation ca
   for (const excluded of [pending, stale, evaluation])
     assert(!JSON.stringify(view).includes(excluded.record.id));
   assert(!JSON.stringify(view).includes('Evaluation-only response'));
+  assert.equal(accepted.record.responseFit?.question, privateQuestion);
+  assert(!JSON.stringify(view).includes(privateQuestion));
+  const worksheet = new AarService(store).worksheet(context.actor, context.runId, {
+    snapshotId: view.report.id,
+    snapshotHash: view.hash,
+  });
+  assert(!worksheet.includes(privateQuestion));
   const editedRecord = records.find((r) => r.id === edited.record.id)!;
   assert.equal(
     editedRecord.fields.find((f) => f.label.startsWith('assessment.'))!.value,
@@ -603,14 +628,14 @@ test('v8 to current adds snapshot storage without altering completed runs or pen
   store.close();
   database((db) =>
     db.exec(
-      'DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; DROP TABLE run_debriefs; DROP TABLE aar_revisions; DROP TABLE clarification_records; DROP TABLE record_reports; PRAGMA user_version=8;',
+      'DROP TABLE package_selections; DROP TABLE follow_up_selections; DROP TABLE artefact_image_history; DROP TABLE artefact_images; DROP TABLE run_debriefs; DROP TABLE aar_revisions; DROP TABLE clarification_records; DROP TABLE record_reports; PRAGMA user_version=8;',
     ),
   );
   store = new Store(join(directory, 'ttx.sqlite'));
   service = new RecordReportService(store);
   assert.equal(
     database((db) => db.prepare('PRAGMA user_version').get()!.user_version),
-    13,
+    14,
   );
   assert.deepEqual(sourceRows(), before);
   assert.equal(capture().report.records.filter((r) => r.kind === 'interpretation').length, 0);

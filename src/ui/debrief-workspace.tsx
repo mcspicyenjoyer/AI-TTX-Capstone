@@ -26,10 +26,14 @@ export function DebriefWorkspace({
   runId,
   participants,
   onSessionExpired,
+  onDraftChange,
+  blocked,
 }: {
   runId: string;
   participants: { actorId: string; displayName: string }[];
   onSessionExpired: () => void;
+  onDraftChange?: (dirty: boolean) => void;
+  blocked?: boolean;
 }) {
   const root = '/api/tracks/technical/runs/' + runId + '/debriefs';
   const [records, setRecords] = useState<Debrief[]>([]),
@@ -38,9 +42,13 @@ export function DebriefWorkspace({
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState<DebriefInput | null>(null);
-  useUnsavedGuard(
-    !!pending || respondents.length > 0 || Object.values(draft).some((value) => value.trim()),
-  );
+  const hasNote = Object.values(draft).some((value) => value.trim());
+  const dirty = respondents.length > 0 || hasNote;
+  useUnsavedGuard(dirty, !!pending);
+  const blockedCapture = dirty || !!pending || busy;
+  useEffect(() => {
+    onDraftChange?.(blockedCapture);
+  }, [onDraftChange, blockedCapture]);
   function failure(cause: unknown) {
     if (cause instanceof ApiError && cause.status === 401) onSessionExpired();
     setError(cause instanceof Error ? cause.message : 'Debrief unavailable.');
@@ -74,10 +82,14 @@ export function DebriefWorkspace({
   }
   const name = (id: string) =>
     participants.find((participant) => participant.actorId === id)?.displayName ?? id;
-  const hasNote = Object.values(draft).some((value) => value.trim());
   return (
     <section className="aar-workspace" aria-label="Debrief">
       <h2>Debrief</h2>
+      {onDraftChange && (
+        <p className="guided-read">
+          Ask the team: What helped you decide? What was missing? What would you change next time?
+        </p>
+      )}
       <p className="muted">
         Add notes before saving a copy of the exercise record. To correct a saved note, add another
         entry and save a new copy. Earlier copies stay unchanged.
@@ -109,7 +121,7 @@ export function DebriefWorkspace({
           )}
         </div>
       ))}
-      <fieldset className="clarification-form" disabled={busy || !!pending}>
+      <fieldset className="clarification-form" disabled={blocked || busy || !!pending}>
         <legend>New debrief entry</legend>
         {notes.map(([key, label]) => (
           <label key={key}>
@@ -122,26 +134,29 @@ export function DebriefWorkspace({
             />
           </label>
         ))}
-        <fieldset>
-          <legend>Whose feedback are you summarising?</legend>
-          {participants.map((participant) => (
-            <label key={participant.actorId} className="clarification-unknown">
-              <input
-                type="checkbox"
-                checked={respondents.includes(participant.actorId)}
-                onChange={(e) =>
-                  setRespondents(
-                    e.target.checked
-                      ? [...respondents, participant.actorId]
-                      : respondents.filter((id) => id !== participant.actorId),
-                  )
-                }
-              />
-              {participant.displayName}
-            </label>
-          ))}
-        </fieldset>
+        {(!onDraftChange || !!draft.participantFeedback.trim() || respondents.length > 0) && (
+          <fieldset>
+            <legend>Whose feedback are you summarising?</legend>
+            {participants.map((participant) => (
+              <label key={participant.actorId} className="clarification-unknown">
+                <input
+                  type="checkbox"
+                  checked={respondents.includes(participant.actorId)}
+                  onChange={(e) =>
+                    setRespondents(
+                      e.target.checked
+                        ? [...respondents, participant.actorId]
+                        : respondents.filter((id) => id !== participant.actorId),
+                    )
+                  }
+                />
+                {participant.displayName}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <button
+          className={onDraftChange ? (dirty ? 'primary' : 'secondary') : undefined}
           disabled={!hasNote || (!!draft.participantFeedback.trim() && !respondents.length)}
           onClick={() =>
             void save({ commandId: crypto.randomUUID(), ...draft, respondentIds: respondents })

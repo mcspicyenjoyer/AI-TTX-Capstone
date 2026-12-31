@@ -36,6 +36,14 @@ import { RoleMessages } from './exercise-blocks.js';
 import { ExerciseNotes } from './exercise-notes.js';
 import { FollowUpReview } from './follow-up-review.js';
 import { DraftFields } from './draft-fields.js';
+import { GuidedDraft } from './guided-draft.js';
+import {
+  GuidedOverview,
+  GuidedEntry,
+  nextReviewEntry,
+  reviewEntries,
+  type GuidedPackage,
+} from './guided-package.js';
 import './prep.css';
 import {
   coverageText,
@@ -43,11 +51,12 @@ import {
   documentTypeLabel,
   exerciseText,
   optionLabel as label,
+  releaseTotal,
   sourceTitle,
 } from './exercise-format.js';
 
-type Pending = { url: string; body: object; reviewHash?: string };
-type Step = 'profile' | 'scenario' | 'pathway' | 'preparation' | 'injects';
+type Pending = { url: string; body: object; reviewHash?: string; advance?: boolean };
+type Step = 'profile' | 'scenario' | 'pathway' | 'preparation' | 'injects' | 'approval';
 type PreparationEdit = Pick<ReviewPreparation, 'preparation' | 'roles' | 'storyline'>;
 function preparationEdit(view: PackageDraftView): PreparationEdit {
   const { storyline } = view.draft.plan!;
@@ -68,15 +77,27 @@ export function PackageWorkspace({
   onSessionExpired,
   onReviewExample,
   onGuardChange,
+  guided,
 }: {
   onSessionExpired: () => void;
   onReviewExample: () => void;
   onGuardChange: (guard: 'dirty' | 'pending' | null) => void;
+  guided?: GuidedPackage;
 }) {
   const [context, setContext] = useState<GenerationContext | null>(null);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(guided?.draftId ?? '');
   const [view, setView] = useState<PackageDraftView | null>(null);
-  const [positionIndex, setPositionIndex] = useState(0);
+  const [positionTab, setPositionIndex] = useState(0);
+  const [entryId, setEntryId] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [area, setArea] = useState('people');
+  const hideArea = (name: string) => !!guided && area !== name;
+  const entries = guided && view?.preview ? reviewEntries(view) : [];
+  const entry =
+    entries.find((item) => item.inject.id === entryId) ?? nextReviewEntry(entries) ?? entries[0];
+  const positionIndex = entry?.main ?? positionTab;
+  const followUp =
+    entry?.followUp != null ? view?.draft.plan?.followUps?.[entry.followUp] : undefined;
   const [editedPosition, setEditedPosition] = useState<GeneratedPosition | null>(null);
   // Read the selected update in the same render as its preview and image controls.
   const edit = editedPosition ?? view?.draft.plan?.positions[positionIndex];
@@ -92,10 +113,17 @@ export function PackageWorkspace({
   const ai = useAiReview(onSessionExpired);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState('');
-  // One review step on screen at a time (ADR-045). Every step stays mounted, so unsaved
-  // edits and their guards behave exactly as they did on the single long page.
+  // The full workspace keeps each editor mounted across tabs. Guided review only
+  // switches entries once a pending command or unsaved edit has been resolved.
   const [step, setStep] = useState<Step>('profile');
   const first = useRef(true);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const refreshId = useRef(0);
+  useEffect(() => {
+    if (!guided || !heading.current) return;
+    heading.current.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [!!guided, step, entry?.inject.id, editing, error]);
   const imagePending = view?.imageRequests?.some((job) =>
     ['queued', 'running'].includes(job.status),
   );
@@ -111,21 +139,57 @@ export function PackageWorkspace({
     setEditedPosition(null);
     setPreparation(value.draft.plan ? preparationEdit(value) : null);
     setPreparationDirty(false);
+    setFollowUpDirty(false);
+  }
+  function showEntry(id: string) {
+    setEntryId(id);
+    setEditing(false);
+    setStep('injects');
+  }
+  function cancelEdit() {
+    setEditedPosition(null);
+    setFollowUpDirty(false);
+    setEditing(false);
+    setError('');
   }
   async function refresh() {
+    const id = ++refreshId.current;
     try {
       const value = await request(GenerationContextSchema, '/api/packages');
-      setContext(value);
+      if (id !== refreshId.current || current.current.dirty || current.current.pending) return;
       const chosen =
         value.drafts.find((item) => item.draft.id === current.current.selected) ??
-        value.drafts.at(-1);
-      if (chosen && !current.current.dirty && !current.current.pending) adopt(chosen);
-      // A draft that is already reviewable opens on its injects; nothing moves the
-      // facilitator between steps after that.
-      if (first.current && chosen?.preview) setStep('injects');
+        (guided ? undefined : value.drafts.at(-1));
+      if (
+        guided &&
+        (value.target?.profileId !== guided.expectedProfileId ||
+          value.profile?.profileId !== guided.expectedProfileId ||
+          (guided.expectedSelectionRevision !== undefined &&
+            value.selectionRevision !== guided.expectedSelectionRevision) ||
+          (!!current.current.selected && !chosen) ||
+          (value.example && !chosen))
+      ) {
+        setView(null);
+        setContext(null);
+        setError(
+          'This exercise or the selected profile has changed. Return to setup and choose the version to review.',
+        );
+        return;
+      }
+      setContext(value);
+      if (chosen) adopt(chosen);
+      // A newly available draft opens with its scenario. Polling must not move
+      // a facilitator who has started reviewing it.
+      if (
+        guided &&
+        chosen?.preview &&
+        (!view?.preview || view.draft.status !== chosen.draft.status)
+      ) {
+        setStep(chosen.draft.status === 'frozen' ? 'approval' : 'scenario');
+      } else if (!guided && first.current && chosen?.preview) setStep('injects');
       first.current = false;
     } catch (error) {
-      failure(error);
+      if (id === refreshId.current) failure(error);
     }
   }
   useEffect(() => {
@@ -154,6 +218,7 @@ export function PackageWorkspace({
     ai.open(command.url, command.body, (reviewHash) => void send({ ...command, reviewHash }));
   }
   async function send(command: Pending) {
+    ++refreshId.current;
     setBusy(true);
     setError('');
     setPending(command);
@@ -167,6 +232,19 @@ export function PackageWorkspace({
       setPending(null);
       adopt(result);
       if (command.url === '/api/packages/example') setStep('scenario');
+      if (guided && result.preview) {
+        if (result.draft.status === 'frozen') setStep('approval');
+        else if (command.advance) {
+          const next = nextReviewEntry(reviewEntries(result), entry?.inject.id);
+          if (next) showEntry(next.inject.id);
+          else setStep('approval');
+        } else if (command.url.endsWith('/review') || command.url.endsWith('/follow-ups')) {
+          setEditing(false);
+        } else if (!view?.preview || command.url.endsWith('/preparation')) {
+          setEntryId('');
+          setStep('scenario');
+        }
+      }
       setContext((old) =>
         old
           ? {
@@ -186,12 +264,13 @@ export function PackageWorkspace({
   function review(decision: 'pending' | 'accepted' | 'rejected') {
     if (!view || !edit) return;
     void send({
-      url: `/api/packages/${view.draft.id}/review`,
+      url: `/api/packages/${view.draft.id}/${followUp ? 'follow-ups' : 'review'}`,
+      advance: decision === 'accepted',
       body: {
         commandId: crypto.randomUUID(),
         expectedRevision: view.draft.revision,
         expectedHash: view.hash,
-        position: edit,
+        ...(followUp ? { followUp } : { position: edit }),
         decision,
       },
     });
@@ -267,7 +346,7 @@ export function PackageWorkspace({
     steps.push({
       id: 'pathway',
       name: 'Business impact',
-      note: `${view.pathway.gaps.length} unconfirmed`,
+      note: view.pathway.gaps.length ? `${view.pathway.gaps.length} to check` : '',
     });
   if (preparation)
     steps.push({ id: 'preparation', name: 'Briefing', note: preparationDirty ? 'Unsaved' : '' });
@@ -281,17 +360,43 @@ export function PackageWorkspace({
     note: dirty || followUpDirty ? 'Unsaved' : `${accepted}/${reviewTotal}`,
   });
   // An older draft may lack a step the last one had.
-  const shown = steps.some((item) => item.id === step) ? step : 'profile';
+  const shown =
+    steps.some((item) => item.id === step) || (guided && step === 'approval') ? step : 'profile';
+  const drafting = view?.draft.status === 'queued' || view?.draft.status === 'running';
+  const title = !guided
+    ? 'Prepare the exercise'
+    : view?.draft.status === 'frozen'
+      ? 'Exercise approved and locked'
+      : shown === 'preparation'
+        ? 'Edit the briefing'
+        : shown === 'approval'
+          ? 'Approve the exercise'
+          : editing
+            ? 'Edit the entry'
+            : view?.preview
+              ? 'Review the exercise'
+              : 'Choose a scenario';
   return (
     <>
       {ai.dialog}
-      <div className="page-heading">
+      <div className={guided ? 'page-heading guided-package-heading' : 'page-heading'}>
         <div>
-          <h1>Prepare the exercise</h1>
-          <p className="muted">
-            {context?.profile?.organisationName ?? 'Organisation profile'}: five main updates for
-            three participant roles, with two follow-ups to choose from at each decision.
-          </p>
+          <h1 ref={heading} tabIndex={guided ? -1 : undefined}>
+            {title}
+          </h1>
+          {guided ? (
+            context?.profile && (
+              <p className="muted">
+                {context.profile.organisationName} / Profile version{' '}
+                {context.profile.revisionNumber}
+              </p>
+            )
+          ) : (
+            <p className="muted">
+              {context?.profile?.organisationName ?? 'Organisation profile'}: five main updates for
+              three participant roles, with two follow-ups to choose from at each decision.
+            </p>
+          )}
         </div>
         <button
           className="icon-button"
@@ -311,7 +416,18 @@ export function PackageWorkspace({
           {error}
         </p>
       )}
-      {pending && (
+      {guided &&
+        !context &&
+        (!error ? (
+          <p role="status">Checking the selected profile...</p>
+        ) : (
+          guided.onSetup && (
+            <button className="secondary" onClick={guided.onSetup}>
+              Back to setup
+            </button>
+          )
+        ))}
+      {pending && (!guided || !busy) && (
         <div className="run-notice" role="status">
           <span>We don't yet know whether the request was saved.</span>
           <button className="secondary" disabled={busy} onClick={() => void send(pending)}>
@@ -320,7 +436,7 @@ export function PackageWorkspace({
           </button>
         </div>
       )}
-      {!!context?.drafts.length && (
+      {!guided && !!context?.drafts.length && (
         <label className="package-picker">
           Package draft
           <select
@@ -342,7 +458,7 @@ export function PackageWorkspace({
           </select>
         </label>
       )}
-      {view && (
+      {view && (!guided || !view.preview) && (
         <p className="run-notice" role="status">
           {view.draft.status === 'queued'
             ? 'Waiting for the exercise draft to start.'
@@ -357,7 +473,7 @@ export function PackageWorkspace({
                   } accepted.`}
         </p>
       )}
-      {view?.preview && (
+      {!guided && view?.preview && (
         <div
           className="workspace-tabs package-steps"
           role="tablist"
@@ -378,17 +494,59 @@ export function PackageWorkspace({
           ))}
         </div>
       )}
+      {guided && context && !view?.preview && !drafting && (
+        <GuidedDraft
+          context={context}
+          disabled={disabled}
+          onSetup={guided.onSetup}
+          prepare={(body) => void send({ url: '/api/packages/template', body })}
+          reviewAi={(body) => reviewAi({ url: '/api/packages', body })}
+        />
+      )}
+      {guided && view?.preview && boundProfile && shown === 'scenario' && (
+        <GuidedOverview
+          view={view}
+          profile={boundProfile}
+          claimDescription={claimDescription}
+          needsPlan={plans.length > 0 && !view.draft.preparation?.exercisedPlanSourceId}
+          disabled={disabled || unsaved}
+          editBriefing={() => {
+            setArea('people');
+            setStep('preparation');
+          }}
+          start={() => {
+            const remaining = nextReviewEntry(entries);
+            if (remaining) showEntry(remaining.inject.id);
+            else setStep('approval');
+          }}
+        />
+      )}
+      {guided && view?.preview && entry && editable && shown === 'injects' && !editing && (
+        <GuidedEntry
+          key={entry.inject.id}
+          view={view}
+          entries={entries}
+          current={entry}
+          disabled={disabled || unsaved}
+          show={showEntry}
+          edit={() => {
+            setArea((followUp ?? edit)?.artefacts?.length ? 'messages' : 'evidence');
+            setEditing(true);
+          }}
+          decide={review}
+          overview={() => setStep('scenario')}
+          complete={() => setStep('approval')}
+        />
+      )}
       <div
         id="package-panel-profile"
         role={view?.preview ? 'tabpanel' : undefined}
         aria-labelledby={view?.preview ? 'package-step-profile' : undefined}
-        hidden={!!view?.preview && shown !== 'profile'}
+        hidden={!!guided || (!!view?.preview && shown !== 'profile')}
       >
         <section className="run-section package-binding">
           <h2>Organisation profile used for this exercise</h2>
-          {context?.example && (
-            <p>Merlion is the offline example. The operator has not selected a custom profile.</p>
-          )}
+          {context?.example && <p>Merlion is the offline example.</p>}
           {context?.target && !context.ready && (
             <p className="muted">
               {context.reason ===
@@ -444,7 +602,9 @@ export function PackageWorkspace({
                     family={family}
                     selected={family.familyId === familyId}
                     onSelect={
-                      context.families.length > 1 ? () => setFamilyId(family.familyId) : undefined
+                      !guided && context.families.length > 1
+                        ? () => setFamilyId(family.familyId)
+                        : undefined
                     }
                   />
                 ))}
@@ -523,7 +683,7 @@ export function PackageWorkspace({
             id="package-panel-scenario"
             role="tabpanel"
             aria-labelledby="package-step-scenario"
-            hidden={shown !== 'scenario'}
+            hidden={!!guided || shown !== 'scenario'}
           >
             <h2>Scenario and objectives</h2>
             <p className="preserve-lines">{exerciseText(view.preview.scenario!)}</p>
@@ -573,15 +733,21 @@ export function PackageWorkspace({
               />
             </div>
           )}
-          {preparation && (
+          {preparation && (!guided || shown === 'preparation') && (
             <section
               className="run-section package-preparation"
               id="package-panel-preparation"
-              role="tabpanel"
-              aria-labelledby="package-step-preparation"
+              role={guided ? undefined : 'tabpanel'}
+              aria-labelledby={guided ? undefined : 'package-step-preparation'}
               hidden={shown !== 'preparation'}
             >
               <h2>Briefing for participants</h2>
+              {guided && (
+                <p className="run-notice">
+                  Saving changes returns all updates and follow-ups to review and removes any
+                  attached images.
+                </p>
+              )}
               <details className="briefing-coverage">
                 <summary>Who decides, who advises and who shares updates?</summary>
                 <p>
@@ -642,10 +808,24 @@ export function PackageWorkspace({
                   )}
                 </>
               )}
+              {guided && (
+                <label className="guided-edit-area">
+                  Part of the briefing
+                  <select
+                    value={area}
+                    disabled={disabled}
+                    onChange={(e) => setArea(e.target.value)}
+                  >
+                    <option value="people">{plans.length ? 'Plan and roles' : 'Roles'}</option>
+                    <option value="evidence">Shared and role-specific references</option>
+                    {preparation.storyline && <option value="background">Story background</option>}
+                  </select>
+                </label>
+              )}
               <DraftFields editable={editable} disabled={disabled || dirty}>
                 <legend>What each role should know before play</legend>
                 {plans.length > 0 && (
-                  <label>
+                  <label hidden={hideArea('people')}>
                     Plan being exercised
                     <select
                       aria-label="Plan being exercised"
@@ -674,7 +854,7 @@ export function PackageWorkspace({
                 {preparation.roles.map((role) => {
                   const name = `${view.preview!.roles.find((item) => item.id === role.roleId)!.name} people`;
                   return (
-                    <label key={'people-' + role.roleId}>
+                    <label key={'people-' + role.roleId} hidden={hideArea('people')}>
                       {name}
                       <select
                         multiple
@@ -717,7 +897,7 @@ export function PackageWorkspace({
                     evidence: role.briefingEvidence,
                   })),
                 ].map((selection) => (
-                  <label key={selection.id}>
+                  <label key={selection.id} hidden={hideArea('evidence')}>
                     {selection.name}
                     <select
                       multiple
@@ -760,7 +940,7 @@ export function PackageWorkspace({
                 ))}
                 {preparation.storyline && (
                   <>
-                    <label>
+                    <label hidden={hideArea('background')}>
                       Attacker in the story
                       <input
                         aria-label="Attacker in the story"
@@ -776,7 +956,7 @@ export function PackageWorkspace({
                         }
                       />
                     </label>
-                    <label>
+                    <label hidden={hideArea('background')}>
                       Attacker background (facilitator only)
                       <textarea
                         aria-label="Attacker background"
@@ -794,7 +974,7 @@ export function PackageWorkspace({
                       />
                     </label>
                     {preparation.storyline.background.map((item, index) => (
-                      <label key={'background-' + index}>
+                      <label key={'background-' + index} hidden={hideArea('background')}>
                         Background {index + 1} (shared with participants)
                         <textarea
                           aria-label={`Background ${index + 1}`}
@@ -816,8 +996,27 @@ export function PackageWorkspace({
               </DraftFields>
               {editable && (
                 <div className="package-review-actions">
+                  {guided && (
+                    <button
+                      className="secondary"
+                      disabled={disabled}
+                      onClick={() => {
+                        if (
+                          preparationDirty &&
+                          !window.confirm('Discard your unsaved briefing changes?')
+                        )
+                          return;
+                        setPreparation(preparationEdit(view));
+                        setPreparationDirty(false);
+                        setError('');
+                        setStep('scenario');
+                      }}
+                    >
+                      Back to scenario
+                    </button>
+                  )}
                   <button
-                    className="secondary"
+                    className={guided ? 'primary' : 'secondary'}
                     disabled={
                       disabled ||
                       dirty ||
@@ -876,34 +1075,51 @@ export function PackageWorkspace({
           )}
           <div
             id="package-panel-injects"
-            role="tabpanel"
-            aria-labelledby="package-step-injects"
-            hidden={shown !== 'injects'}
+            role={guided ? undefined : 'tabpanel'}
+            aria-labelledby={guided ? undefined : 'package-step-injects'}
+            hidden={shown !== 'injects' || (!!guided && !editing)}
           >
-            <div
-              className="package-position-tabs"
-              role="tablist"
-              aria-label="Main updates in order"
-            >
-              {view.preview.injects
-                .filter((item) => !item.followUpOf)
-                .map((item, index) => (
-                  <button
-                    role="tab"
-                    aria-selected={index === positionIndex}
-                    key={item.id}
-                    disabled={disabled || unsaved}
-                    onClick={() => setPositionIndex(index)}
-                  >
-                    {index + 1}.{' '}
-                    {view.draft.wordingVersion === undefined && view.draft.plan?.positions[index]
-                      ? updateTitles[view.draft.plan.positions[index]!.event]
-                      : item.title}
-                    <span>{label(view.draft.reviews[index] ?? '')}</span>
-                  </button>
-                ))}
-            </div>
-            {edit && inject && (
+            {!guided && (
+              <div
+                className="package-position-tabs"
+                role="tablist"
+                aria-label="Main updates in order"
+              >
+                {view.preview.injects
+                  .filter((item) => !item.followUpOf)
+                  .map((item, index) => (
+                    <button
+                      role="tab"
+                      aria-selected={index === positionIndex}
+                      key={item.id}
+                      disabled={disabled || unsaved}
+                      onClick={() => setPositionIndex(index)}
+                    >
+                      {index + 1}.{' '}
+                      {view.draft.wordingVersion === undefined && view.draft.plan?.positions[index]
+                        ? updateTitles[view.draft.plan.positions[index]!.event]
+                        : item.title}
+                      <span>{label(view.draft.reviews[index] ?? '')}</span>
+                    </button>
+                  ))}
+              </div>
+            )}
+            {guided && editing && (
+              <label className="guided-edit-area">
+                Part of the entry
+                <select value={area} disabled={disabled} onChange={(e) => setArea(e.target.value)}>
+                  {!!(followUp ?? edit)?.artefacts?.length && (
+                    <option value="messages">Story messages and recipients</option>
+                  )}
+                  <option value="evidence">Questions and evidence by role</option>
+                  <option value="assessment">Assessment and facilitator notes</option>
+                  <option value="timing">
+                    {followUp ? 'Timing and team response' : 'Timing and decision'}
+                  </option>
+                </select>
+              </label>
+            )}
+            {edit && inject && (!guided || (editing && entry?.followUp === null)) && (
               <section className="run-section">
                 <h2>{inject.title}</h2>
                 <div className={editable ? 'package-editor-grid' : 'approved-update'}>
@@ -919,7 +1135,7 @@ export function PackageWorkspace({
                     disabled={disabled || preparationDirty || followUpDirty}
                   >
                     <legend>Details of this exercise update</legend>
-                    <label>
+                    <label hidden={hideArea('timing')}>
                       Minutes from the start of the story
                       <input
                         aria-label="Minutes from the start of the story"
@@ -930,7 +1146,7 @@ export function PackageWorkspace({
                         onChange={(event) => change({ elapsedMinutes: Number(event.target.value) })}
                       />
                     </label>
-                    <label>
+                    <label hidden={hideArea('timing')}>
                       What happens
                       <select
                         aria-label="What happens"
@@ -947,7 +1163,7 @@ export function PackageWorkspace({
                         ))}
                       </select>
                     </label>
-                    <label>
+                    <label hidden={hideArea('timing')}>
                       Decision the team needs to make
                       <select
                         aria-label="Decision the team needs to make"
@@ -970,7 +1186,11 @@ export function PackageWorkspace({
                       </select>
                     </label>
                     {edit.messages.map((message, index) => (
-                      <div className="package-role-edit" key={message.roleId}>
+                      <div
+                        className="package-role-edit"
+                        key={message.roleId}
+                        hidden={hideArea('evidence')}
+                      >
                         <h3>{roleName(message.roleId)}</h3>
                         <label>
                           Evidence from the organisation profile
@@ -1041,19 +1261,27 @@ export function PackageWorkspace({
                       </div>
                     ))}
                     {edit.artefacts?.map((artefact, index) => (
-                      <div className="package-artefact-edit" key={'artefact-' + index}>
+                      <div
+                        className="package-artefact-edit"
+                        key={'artefact-' + index}
+                        hidden={hideArea('messages')}
+                      >
                         <h3>Story message {index + 1}</h3>
-                        {editable && (
-                          <ArtefactImageEditor
-                            view={view}
-                            position={positionIndex + 1}
-                            index={index}
-                            disabled={disabled || unsaved}
-                            enabled={!!context?.ready}
-                            reviewAi={reviewAi}
-                            send={send}
-                          />
-                        )}
+                        {editable &&
+                          (!guided ||
+                            context?.imageReady ||
+                            !!view.draft.images?.length ||
+                            !!view.imageRequests?.length) && (
+                            <ArtefactImageEditor
+                              view={view}
+                              position={positionIndex + 1}
+                              index={index}
+                              disabled={disabled || unsaved}
+                              enabled={!!(context?.imageReady ?? context?.ready)}
+                              reviewAi={reviewAi}
+                              send={send}
+                            />
+                          )}
                         <label>
                           Message type
                           <select
@@ -1132,7 +1360,10 @@ export function PackageWorkspace({
                         <button
                           type="button"
                           className="secondary"
-                          onClick={() => changeArtefact(index, null)}
+                          onClick={() => {
+                            changeArtefact(index, null);
+                            if (guided && edit.artefacts?.length === 1) setArea('evidence');
+                          }}
                         >
                           <X size={16} />
                           Remove story message
@@ -1141,7 +1372,7 @@ export function PackageWorkspace({
                     ))}
                     {(['expectedActions', 'evaluationCriteria', 'facilitatorNotes'] as const).map(
                       (field) => (
-                        <label key={field}>
+                        <label key={field} hidden={hideArea('assessment')}>
                           {field === 'expectedActions'
                             ? 'Actions to look for'
                             : field === 'evaluationCriteria'
@@ -1172,7 +1403,7 @@ export function PackageWorkspace({
                       ),
                     )}
                   </DraftFields>
-                  <div>
+                  <div hidden={!!guided}>
                     <h3>What each role will see</h3>
                     <EvidenceImages images={inject.images} />
                     <RoleMessages roles={view.preview.roles} bodies={inject.roleBodies!} />
@@ -1194,31 +1425,47 @@ export function PackageWorkspace({
                 </div>
                 {editable && (
                   <div className="package-review-actions">
+                    {guided && (
+                      <button
+                        className="secondary"
+                        disabled={disabled}
+                        onClick={() => {
+                          if (!dirty || window.confirm('Discard your unsaved update changes?'))
+                            cancelEdit();
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    )}
                     <button
-                      className="secondary"
+                      className={guided ? 'primary' : 'secondary'}
                       disabled={disabled || preparationDirty || !dirty}
                       onClick={() => review('pending')}
                     >
                       <Save size={17} />
                       Save edit
                     </button>
-                    <button
-                      className="primary"
-                      disabled={disabled || unsaved}
-                      onClick={() => review('accepted')}
-                    >
-                      <Check size={17} />
-                      Accept update
-                    </button>
-                    <button
-                      className="secondary"
-                      disabled={disabled || preparationDirty}
-                      onClick={() => review('rejected')}
-                    >
-                      <X size={17} />
-                      Reject update
-                    </button>
-                    {dirty && (
+                    {!guided && (
+                      <button
+                        className="primary"
+                        disabled={disabled || unsaved}
+                        onClick={() => review('accepted')}
+                      >
+                        <Check size={17} />
+                        Accept update
+                      </button>
+                    )}
+                    {!guided && (
+                      <button
+                        className="secondary"
+                        disabled={disabled || preparationDirty}
+                        onClick={() => review('rejected')}
+                      >
+                        <X size={17} />
+                        Reject update
+                      </button>
+                    )}
+                    {!guided && dirty && (
                       <button
                         className="icon-button"
                         aria-label="Discard update edits"
@@ -1233,21 +1480,40 @@ export function PackageWorkspace({
                 )}
               </section>
             )}
-            {edit && inject && view.draft.plan?.positions[positionIndex]?.decision && (
-              <FollowUpReview
-                view={view}
-                parent={positionIndex + 1}
-                claims={claims}
-                claimLabel={claimLabel}
-                editable={editable}
-                disabled={disabled || dirty || preparationDirty}
-                send={(command) => void send(command)}
-                onDirty={setFollowUpDirty}
-              />
-            )}
+            {edit &&
+              inject &&
+              view.draft.plan?.positions[positionIndex]?.decision &&
+              (!guided || (editing && entry?.followUp != null)) && (
+                <FollowUpReview
+                  view={view}
+                  parent={positionIndex + 1}
+                  claims={claims}
+                  claimLabel={claimLabel}
+                  editable={editable}
+                  disabled={disabled || dirty || preparationDirty}
+                  send={(command) => void send(command)}
+                  onDirty={setFollowUpDirty}
+                  guided={
+                    guided && entry?.followUp != null
+                      ? { index: entry.followUp, cancel: cancelEdit, area }
+                      : undefined
+                  }
+                />
+              )}
           </div>
-          <section className="run-section">
+          <section className="run-section" hidden={!!guided && shown !== 'approval'}>
             <h2>Package approval</h2>
+            {guided && (
+              <p className="muted">
+                Version {view.draft.revision}: {accepted} of {reviewTotal} entries accepted.
+                {view.draft.plan?.followUps?.length
+                  ? ' The team receives ' +
+                    releaseTotal(view.preview.injects) +
+                    ' updates, including one follow-up at each decision.'
+                  : ''}{' '}
+                Locking does not start the exercise or send any messages.
+              </p>
+            )}
             {!!checks.length && (
               <div className="run-notice" role="status" aria-label="Reconnection review">
                 <strong>Who can answer the reconnection question?</strong>
@@ -1266,10 +1532,21 @@ export function PackageWorkspace({
               </div>
             )}
             {view.draft.status === 'frozen' ? (
-              <details>
-                <summary>Approved exercise reference</summary>
-                <code>{view.draft.runId}</code>
-              </details>
+              <>
+                {guided && view.draft.runId && (
+                  <button
+                    className="primary"
+                    disabled={disabled}
+                    onClick={() => guided.openExercise(view.draft.runId!)}
+                  >
+                    Brief the team <ArrowRight size={16} />
+                  </button>
+                )}
+                <details>
+                  <summary>Approved exercise reference</summary>
+                  <code>{view.draft.runId}</code>
+                </details>
+              </>
             ) : (
               <>
                 {view.coverage.length > 0 && (
@@ -1282,12 +1559,22 @@ export function PackageWorkspace({
                     </ul>
                   </div>
                 )}
+                {guided && entry && (
+                  <button
+                    className="secondary"
+                    disabled={disabled || unsaved}
+                    onClick={() => showEntry(entries[0]!.inject.id)}
+                  >
+                    Review entries
+                  </button>
+                )}{' '}
                 <button
                   className="primary"
                   disabled={
                     disabled ||
                     unsaved ||
                     view.coverage.length > 0 ||
+                    reviewList.length !== reviewTotal ||
                     reviewList.some((decision) => decision !== 'accepted')
                   }
                   onClick={() => {

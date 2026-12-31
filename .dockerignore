@@ -9,6 +9,8 @@
 !vite.config.ts
 !playwright.config.ts
 !compose.yaml
+!compose.lan.yaml
+!compose.lan-http.yaml
 !index.html
 !src/
 !src/**
@@ -24,3 +26,7 @@
 !docs/evaluation/irp-guiding-questions.md
 !docs/organisation/example-sme-02/01-Merlion-Network-Diagram.pdf
 !docs/organisation/example-sme-02/02-Merlion-Incident-Response-Plan-v1.2.pdf
+**/*.pfx
+**/*.p12
+**/*.key
+**/*.pem

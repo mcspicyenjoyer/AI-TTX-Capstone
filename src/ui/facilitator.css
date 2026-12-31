@@ -185,6 +185,38 @@
   padding: 0;
   font-size: 13px;
 }
+.response-fit {
+  margin: 10px 0;
+  border-left: 3px solid #407797;
+  background: #f1f6fa;
+  color: #203e51;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.response-fit summary {
+  cursor: pointer;
+}
+.response-fit blockquote {
+  margin: 10px 0;
+}
+.response-fit cite {
+  display: block;
+  color: #445966;
+  font-size: 13px;
+  font-style: normal;
+}
+.response-fit q {
+  white-space: pre-wrap;
+}
+.response-fit p {
+  margin: 4px 0 0;
+}
+.response-fit h4,
+.response-fit button {
+  margin: 10px 0 0;
+}
 .response-review .saved-response {
   padding: 0 0 10px;
 }
@@ -205,6 +237,79 @@
   border-left: 3px solid #498975;
   padding-left: 14px;
   font-size: 15px;
+}
+.guided-exercise {
+  overflow-wrap: anywhere;
+}
+.guided-exercise .exercise-heading {
+  flex-wrap: wrap;
+}
+.guided-read,
+.guided-reply {
+  max-width: 75ch;
+  margin: 12px 0 18px;
+  border-left: 3px solid #407797;
+  padding: 10px 14px;
+  background: #f1f6fa;
+  line-height: 1.55;
+}
+.guided-reply p {
+  margin: 6px 0 0;
+}
+.guided-role > summary,
+.guided-cue > summary,
+.guided-sources summary {
+  color: #275e54;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.guided-role[open] {
+  max-width: 75ch;
+  border-block: 1px solid #d8e0de;
+}
+.guided-cue .aar-workspace {
+  margin: 0;
+  padding: 0 0 14px;
+  border: none;
+  max-width: 75ch;
+}
+.guided-sources {
+  margin-bottom: 10px;
+}
+.guided-sources > div {
+  border-top: 1px solid #d8e0de;
+}
+.guided-sources .clarification-unknown {
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+.guided-sources input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: #215f50;
+}
+.guided-sources details {
+  padding-left: 26px;
+  font-size: 13px;
+}
+.guided-sources blockquote {
+  margin: 0 0 14px;
+  border-left: 3px solid #d8e0de;
+  padding-left: 12px;
+  white-space: pre-wrap;
+}
+.guided-sources cite {
+  display: block;
+  color: #526764;
+}
+.guided-exercise .clarification-form textarea {
+  border: 1px solid #cbd4d3;
+  padding: 8px 10px;
+  font: inherit;
+  border-radius: 4px;
+  resize: vertical;
 }
 @media (max-width: 980px) {
   .next-update .follow-up-choice,

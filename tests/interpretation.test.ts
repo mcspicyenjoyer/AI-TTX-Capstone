@@ -14,7 +14,12 @@ import {
 } from '../src/server/interpretation-content.js';
 import type { InterpretationView, ReviewInterpretation } from '../src/contracts/interpretation.js';
 import { generationTarget } from './generation-fixture.js';
-import { prepareInterpretationRun, fakeInterpretation } from './interpretation-fixture.js';
+import {
+  expectedResponseFit,
+  fakeHostedInterpretation,
+  fakeInterpretation,
+  prepareInterpretationRun,
+} from './interpretation-fixture.js';
 
 let directory: string, app: FastifyInstance, store: Store, service: InterpretationService;
 let context: ReturnType<typeof prepareInterpretationRun>;
@@ -66,7 +71,7 @@ function ready() {
     service.complete({
       id: job.id,
       failed: false,
-      output: fakeInterpretation(job.input),
+      output: fakeHostedInterpretation(job.input),
       inputTokens: 100,
       outputTokens: 40,
     }).saved,
@@ -128,6 +133,8 @@ test('AI response previews are read only and bound to the precise facilitator co
   const result = await app.inject({ method: 'POST', url, headers: approval, payload });
   assert.equal(result.statusCode, 200, result.body);
   const job = service.claim()!;
+  assert.equal(job.promptVersion, 'response-interpretation-20');
+  assert.deepEqual(job.input.previousDecisions, []);
   assert.equal(data.prompt, interpretationPrompt(job.input, job.promptVersion));
   assert.deepEqual(JSON.parse(data.data), job.input);
   assert.deepEqual(outcomes(), before);
@@ -154,11 +161,16 @@ test('interpretation uses released role evidence only and never changes exercise
   assert.deepEqual(Object.keys(view.record.input).sort(), [
     'evaluationCriteria',
     'expectedActions',
+    'previousDecisions',
     'releasedRoleBodies',
     'response',
   ]);
+  assert.deepEqual(view.record.responseFit, expectedResponseFit(view.record.input));
+  assert.equal('responseFit' in view.record.proposal!, false);
   const accepted = service.review(context.actor, context.runId, view.record.id, review(view));
   assert.equal(accepted.record.review!.decision, 'accept');
+  assert.deepEqual(accepted.record.responseFit, view.record.responseFit);
+  assert.equal('responseFit' in accepted.record.review!.output!, false);
   assert.deepEqual(outcomes(), before);
 });
 
@@ -177,6 +189,8 @@ test('interpretation supports explicit edit reject and manual override including
   const disabled = new InterpretationService(store);
   assert.throws(() => disabled.request(context.actor, context.runId, request()), /disabled/);
   const manual = disabled.request(context.actor, context.runId, request('manual'));
+  assert.equal('previousDecisions' in manual.record.input, false);
+  assert.equal('responseFit' in manual.record, false);
   const done = disabled.review(context.actor, context.runId, manual.record.id, {
     ...review(manual, 'override'),
     output: changed,
@@ -207,7 +221,7 @@ test('response revision invalidates interpretations reviews and late provider re
     service.complete({
       id: job.id,
       failed: false,
-      output: fakeInterpretation(job.input),
+      output: fakeHostedInterpretation(job.input),
       inputTokens: 1,
       outputTokens: 1,
     }).saved,
@@ -225,7 +239,7 @@ test('invalid AI output rejects invented quotes action keys execution claims and
   for (const kind of ['quote', 'key', 'execution', 'follow-up', 'summary']) {
     const pending = service.request(context.actor, context.runId, request()),
       job = service.claim()!;
-    const output = fakeInterpretation(job.input);
+    const output = fakeHostedInterpretation(job.input);
     if (kind === 'quote')
       output.actions[0]!.evidence = [{ field: 'actions', quote: 'Ethan approved restoration' }];
     if (kind === 'key') Object.assign(output.actions[0]!, { actionKey: 'invented' });
@@ -281,7 +295,7 @@ test('provider failure timeout and restart preserve manual continuation and coun
     service.complete({
       id: job.id,
       failed: false,
-      output: fakeInterpretation(job.input),
+      output: fakeHostedInterpretation(job.input),
       inputTokens: 1,
       outputTokens: 1,
     }).saved,
@@ -362,7 +376,7 @@ test('interpretation request and review replay are exact and stale reviews are r
   service.complete({
     id: job.id,
     failed: false,
-    output: fakeInterpretation(job.input),
+    output: fakeHostedInterpretation(job.input),
     inputTokens: 1,
     outputTokens: 1,
   });
@@ -411,7 +425,7 @@ test('all five completed positions can be interpreted without reopening or chang
       service.complete({
         id: job.id,
         failed: false,
-        output: fakeInterpretation(job.input),
+        output: fakeHostedInterpretation(job.input),
         inputTokens: 1,
         outputTokens: 1,
       }).saved,
@@ -441,6 +455,7 @@ test('evaluation responses never overwrite run evidence and holdout cannot train
   });
   const job = service.claim()!;
   assert.equal(job.input.response.actions, 'OK.');
+  assert.equal('previousDecisions' in job.input, false);
   assert(
     service.complete({
       id: job.id,

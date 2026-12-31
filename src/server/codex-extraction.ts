@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { rcompare, valid } from 'semver';
 import type { IntakeSource } from '../contracts/intake.js';
 import { extractionPrompt, extractionProviderSchema } from './extraction-prompt.js';
@@ -13,11 +13,15 @@ export { EXTRACTION_MODEL, codexOutputSchema };
 // The Codex CLI may auto-update (ADR-039). No version is pinned: the worker audits the binary
 // actually present at startup and before every job, and records its version and hash.
 export type CodexIdentity = { version: string; sha256: string };
-export async function codexIdentity(executable: string, directory: string) {
+export async function codexIdentity(executable: string, directory: string, signal?: AbortSignal) {
   const sha256 = createHash('sha256')
-    .update(await readFile(executable))
+    .update(await readFile(executable, { signal }))
     .digest('hex');
-  const output = await boundedProcess(executable, ['--version'], { directory, deadlineMs: 10_000 });
+  const output = await boundedProcess(executable, ['--version'], {
+    directory,
+    deadlineMs: 10_000,
+    signal,
+  });
   const version = output.stdout.trim();
   if (!/^codex-cli \d+\.\d+\.\d+\S*$/.test(version))
     throw new Error('The executable is not a recognised Codex CLI.');
@@ -30,10 +34,10 @@ export function newestCodex(candidates: readonly { path: string; version: string
     .sort((a, b) => rcompare(a.version, b.version))[0]?.path;
 }
 // 'auto' follows the Codex desktop app, which moves its CLI to a new folder on each update.
-export function resolveCodexExecutable(value: string, env = process.env): string {
-  if (value !== 'auto') return resolve(value);
-  const bin = join(env.LOCALAPPDATA ?? '', 'OpenAI', 'Codex', 'bin');
-  const paths = existsSync(bin)
+function installedPaths(env: NodeJS.ProcessEnv) {
+  if (!env.LOCALAPPDATA || !isAbsolute(env.LOCALAPPDATA)) return [];
+  const bin = join(env.LOCALAPPDATA, 'OpenAI', 'Codex', 'bin');
+  return existsSync(bin)
     ? [
         join(bin, 'codex.exe'),
         ...readdirSync(bin, { withFileTypes: true })
@@ -41,15 +45,48 @@ export function resolveCodexExecutable(value: string, env = process.env): string
           .map((entry) => join(bin, entry.name, 'codex.exe')),
       ].filter((path) => existsSync(path))
     : [];
+}
+export function resolveCodexExecutable(value: string, env = process.env): string {
+  if (value !== 'auto') return resolve(value);
   const found = newestCodex(
-    paths.map((path) => ({
+    installedPaths(env).map((path) => ({
       path,
-      version: spawnSync(path, ['--version'], { encoding: 'utf8', windowsHide: true })
+      version: spawnSync(path, ['--version'], {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: codexEnvironment(env),
+        timeout: 10_000,
+        maxBuffer: 8192,
+      })
         .stdout?.trim()
         .replace(/^codex-cli /, ''),
     })),
   );
   if (!found) throw new Error('No Codex CLI found. Install the Codex app or pass its path.');
+  return found;
+}
+
+// Unlike the standalone helper, the desktop process also serves the exercise. Do not
+// block participant requests while checking installed versions before each task.
+export async function findDesktopCodex(signal: AbortSignal) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(15_000)]);
+  const candidates: { path: string; version: string }[] = [];
+  for (const path of installedPaths(process.env)) {
+    try {
+      const { stdout } = await boundedProcess(path, ['--version'], {
+        directory: dirname(path),
+        signal: deadline,
+        deadlineMs: 10_000,
+        maxOutputBytes: 8192,
+      });
+      candidates.push({ path, version: stdout.trim().replace(/^codex-cli /, '') });
+    } catch {
+      // An app update can remove an earlier version during discovery.
+      deadline.throwIfAborted();
+    }
+  }
+  const found = newestCodex(candidates);
+  if (!found) throw new Error('No installed Codex app was found.');
   return found;
 }
 export type ReasoningEffort = 'low' | 'medium';
@@ -179,6 +216,7 @@ export async function boundedProcess(
     onLine?: (line: string) => void;
   },
 ): Promise<{ stdout: string; stderr: string }> {
+  if (options.signal?.aborted) throw new Error('Codex extraction interrupted.');
   return new Promise((resolvePromise, reject) => {
     const child = spawn(executable, args, {
       cwd: options.directory,
@@ -264,13 +302,15 @@ export async function prepareCodex(
   directory: string,
   schema: TSchema = extractionProviderSchema,
   instruction = aiInstructions.extraction,
+  signal?: AbortSignal,
 ) {
   if (process.platform !== 'win32')
     throw new Error('This reviewed local subscription adapter currently supports Windows only.');
   await mkdir(directory, { recursive: true });
-  const identity = await codexIdentity(executable, directory);
+  const identity = await codexIdentity(executable, directory, signal);
   const result = await boundedProcess(executable, ['debug', 'models', '--bundled'], {
     directory,
+    signal,
     deadlineMs: 10_000,
     maxOutputBytes: 8_000_000,
   });
@@ -294,11 +334,15 @@ export async function prepareCodex(
   return identity;
 }
 
-export async function checkChatGptLogin(executable: string, directory: string) {
+export async function checkChatGptLogin(
+  executable: string,
+  directory: string,
+  signal?: AbortSignal,
+) {
   const status = await boundedProcess(
     executable,
     ['-c', 'forced_login_method="chatgpt"', 'login', 'status'],
-    { directory, deadlineMs: 15_000 },
+    { directory, deadlineMs: 15_000, signal },
   );
   if (!/Logged in using ChatGPT/.test(status.stdout + status.stderr))
     throw new Error('Sign into Codex with ChatGPT first. API keys are not supported.');
@@ -324,7 +368,7 @@ export async function runCodexStructured(
     completed = false,
     inputTokens = 0,
     outputTokens = 0;
-  await checkChatGptLogin(executable, directory);
+  await checkChatGptLogin(executable, directory, signal);
   await boundedProcess(resolve(executable), codexArgs(directory, undefined, options.effort), {
     directory,
     input: prompt,

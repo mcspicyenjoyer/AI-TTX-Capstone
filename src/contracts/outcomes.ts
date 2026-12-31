@@ -64,6 +64,12 @@ export const ClosureRequestSchema = Type.Object(
   { ...command, releaseId: IdSchema, dispositionId: IdSchema, rationale: text() },
   strict,
 );
+// One facilitator note records both the decision and the reason for moving on.
+// An unanswered update still needs the separate review of what remains open.
+export const ReviewAndCloseRequestSchema = Type.Object(
+  { ...command, releaseId: IdSchema, responseId: IdSchema, note: text(), unresolvedGaps: note },
+  strict,
+);
 export const CompletionRequestSchema = Type.Object({ ...command, rationale: text() }, strict);
 // Closes an information-only follow-up in one step; the note is the facilitator's observation.
 export const AcknowledgeRequestSchema = Type.Object(
@@ -115,6 +121,7 @@ export type Completion = Static<typeof CompletionSchema>;
 export type ResponseRequest = Static<typeof ResponseRequestSchema>;
 export type DispositionRequest = Static<typeof DispositionRequestSchema>;
 export type ClosureRequest = Static<typeof ClosureRequestSchema>;
+export type ReviewAndCloseRequest = Static<typeof ReviewAndCloseRequestSchema>;
 export type CompletionRequest = Static<typeof CompletionRequestSchema>;
 export type AcknowledgeRequest = Static<typeof AcknowledgeRequestSchema>;
 export type TeamOutcomes = Static<typeof TeamOutcomesSchema>;

@@ -47,7 +47,7 @@ test('debrief is facilitator-only, after completion, attributable and append-onl
   const active = prepareInterpretationRun(store);
   assert.throws(
     () => service.record(active.actor, active.runId, entry()),
-    /after the run is completed/,
+    /after the exercise is completed/,
   );
   assert.throws(() => service.record(context.player, context.runId, entry()), /cannot access/);
   assert.throws(
@@ -66,7 +66,7 @@ test('debrief is facilitator-only, after completion, attributable and append-onl
   for (const respondentIds of [[context.actor.id], ['invented-player']])
     assert.throws(
       () => service.record(context.actor, context.runId, entry({ respondentIds })),
-      /participants in this run/,
+      /participants in this exercise/,
     );
   assert.equal(service.list(context.actor, context.runId).length, 0);
   const before = store.exercises.run(context.runId)!;

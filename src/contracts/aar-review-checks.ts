@@ -1,4 +1,5 @@
 import { aarActionChecks } from './aar-action-checks.js';
+import { reviewTimingIssues } from './aar-review-timing.js';
 import type { AarFinding, ImprovementAction, ReviewAar, ReviewedAarOutput } from './aar.js';
 import type { RecordReportView, ReportRecord } from './record-report.js';
 
@@ -286,7 +287,12 @@ export function responseLimits(output: ReviewedAarOutput, snapshot: RecordReport
   return limits;
 }
 
-export function aarReviewChecks(output: ReviewedAarOutput, snapshot: RecordReportView): AarCheck[] {
+export function aarReviewChecks(
+  output: ReviewedAarOutput,
+  snapshot: RecordReportView,
+  checkApproval = false,
+  checkTimes = false,
+): AarCheck[] {
   const records = new Map(snapshot.report.records.map((r) => [r.id, r]));
   const earlier = supersededEvidence(snapshot);
   const issues: AarCheck[] = [];
@@ -325,7 +331,16 @@ export function aarReviewChecks(output: ReviewedAarOutput, snapshot: RecordRepor
       });
     }
   }
-  return [...issues, ...aarActionChecks(output)];
+  const timing = checkTimes
+    ? reviewTimingIssues(
+        output,
+        [...closedReleases(snapshot)].map((group) => ({
+          ...group,
+          update: updateLabel(group.disposition, group.release),
+        })),
+      )
+    : undefined;
+  return [...issues, ...aarActionChecks(output, checkApproval, timing)];
 }
 
 export function sameLink(a: ConfirmedLink, b: ConfirmedLink) {

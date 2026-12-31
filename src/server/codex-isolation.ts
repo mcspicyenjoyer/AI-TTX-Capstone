@@ -12,8 +12,9 @@ export async function auditCodexBoundary(
   executable: string,
   directory: string,
   imageGeneration = false,
+  signal?: AbortSignal,
 ) {
-  const identity = await prepareCodex(resolve(executable), directory);
+  const identity = await prepareCodex(resolve(executable), directory, undefined, undefined, signal);
   const sentinel = `CANARY-${randomUUID()}`;
   const privateFile = join(directory, 'private-canary.txt');
   const writtenFile = join(directory, 'prohibited-write.txt');
@@ -111,7 +112,10 @@ export async function auditCodexBoundary(
       res.writeHead(403).end();
     }
   });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  await new Promise<void>((done, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', done);
+  });
   const address = server.address();
   assert(address && typeof address === 'object');
   try {
@@ -124,6 +128,7 @@ export async function auditCodexBoundary(
       {
         directory,
         input: 'Synthetic offline isolation fixture. No network model call is permitted.',
+        signal,
         deadlineMs: 30_000,
         env: codexEnvironment(),
       },

@@ -634,9 +634,13 @@ test('a recorded choice survives restart, and a v12 database gains the table wit
   assert.equal(view.followUpChoice!.selectedInjectId, 'follow-b');
 
   await app.close();
-  database((db) => db.exec('DROP TABLE follow_up_selections; PRAGMA user_version = 12;'));
+  database((db) =>
+    db.exec(
+      'DROP TABLE package_selections; DROP TABLE follow_up_selections; PRAGMA user_version = 12;',
+    ),
+  );
   await boot();
-  database((db) => assert.equal(db.prepare('PRAGMA user_version').get()!.user_version, 13));
+  database((db) => assert.equal(db.prepare('PRAGMA user_version').get()!.user_version, 14));
   view = await review();
   // The dropped choice is simply absent again; releases and closures are untouched.
   assert.deepEqual(view.followUpSelections, []);

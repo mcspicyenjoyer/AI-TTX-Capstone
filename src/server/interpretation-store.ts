@@ -58,15 +58,20 @@ export class InterpretationStore {
       .prepare('INSERT INTO interpretation_revisions VALUES (?,?,?,?,?,?)')
       .run(record.id, record.revision, record.runId, record.ownerId, payload, contentHash(payload));
   }
-  recover(): void {
-    for (const record of this.list().filter((item) => item.status === 'running')) {
+  recover(includeQueued = false): void {
+    for (const record of this.list().filter(
+      (item) => item.status === 'running' || (includeQueued && item.status === 'queued'),
+    )) {
       this.save({
         ...record,
         revision: record.revision + 1,
         status: 'failed',
         updatedAt: new Date().toISOString(),
         finishedAt: new Date().toISOString(),
-        error: 'Interpretation interrupted. Continue manually or request another explicitly.',
+        error:
+          record.status === 'queued'
+            ? 'The app restarted before sending this request. Review and send it again or assess the response yourself.'
+            : 'Interpretation interrupted. Continue manually or request another explicitly.',
       });
     }
   }

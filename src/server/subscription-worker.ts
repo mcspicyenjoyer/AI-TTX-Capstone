@@ -1,4 +1,3 @@
-import { aiInstructions } from './ai-settings.js';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
@@ -6,29 +5,17 @@ import { writeFile } from 'node:fs/promises';
 import { prepareDataDirectory } from './config.js';
 import {
   checkChatGptLogin,
-  runCodexExtraction,
   EXTRACTION_MODEL,
   GENERATION_REASONING_EFFORT,
-  prepareCodex,
   resolveCodexExecutable,
-  runCodexStructured,
 } from './codex-extraction.js';
-import { runCodexGeneration } from './codex-generation.js';
 import { auditCodexBoundary } from './codex-isolation.js';
 import { PROMPT_VERSION } from './extraction-prompt.js';
-import { IntakeSourceSchema, type IntakeSource } from '../contracts/intake.js';
 import { readStored } from './validation.js';
-import { Type } from '@sinclair/typebox';
-import { IdSchema } from '../contracts/profile.js';
-import { GenerationJobSchema, previousGenerationSchemaVersion } from '../contracts/generation.js';
+import { previousGenerationSchemaVersion } from '../contracts/generation.js';
 import { generationPromptVersionFor } from './generation-content.js';
-import { InterpretationJobSchema } from '../contracts/interpretation.js';
-import { interpretationPrompt, interpretationProviderSchema } from './interpretation-content.js';
 import { fingerprint } from './integrity.js';
-import { AarJobSchema, AarOutputSchema } from '../contracts/aar.js';
-import { isHostedResponseDraft } from '../contracts/aar-responses.js';
-import { aarPrompt, aarPromptVersions } from './aar-content.js';
-import { responseDraftInstruction, responseDraftTask } from './aar-responses.js';
+import { readTextJob, runTextJob } from './subscription-text.js';
 import { ImageJobSchema } from '../contracts/artefact-images.js';
 import { runCodexImage } from './codex-images.js';
 import { imagePromptVersion } from '../contracts/artefact-images.js';
@@ -36,9 +23,11 @@ import { imagePromptVersion } from '../contracts/artefact-images.js';
 const [executable, root, container, mode = 'extraction', execution = 'continuous'] =
   process.argv.slice(2);
 if (!['continuous', 'once'].includes(execution))
-  throw new Error('Worker execution must be continuous or once.');
+  throw new Error('Run the AI helper as continuous or once.');
 if (!['extraction', 'packages', 'interpretations', 'aars', 'images'].includes(mode))
-  throw new Error('Worker mode must be extraction, packages, interpretations, aars or images.');
+  throw new Error(
+    'The AI helper task must be extraction, packages, interpretations, aars or images.',
+  );
 if (!executable || !root || !container || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/.test(container))
   throw new Error('Usage: subscription-worker CODEX_EXE ABSOLUTE_WORKER_DIRECTORY CONTAINER_NAME');
 const directory = prepareDataDirectory(root);
@@ -92,11 +81,7 @@ async function rpc(request: unknown) {
   if (data.error) throw new Error('Local worker request rejected.');
   return data.result;
 }
-const JobSchema = Type.Object(
-  { id: IdSchema, sources: Type.Array(IntakeSourceSchema, { minItems: 1, maxItems: 10 }) },
-  { additionalProperties: false },
-);
-console.log(`Local ChatGPT subscription worker ready. Waiting for explicit ${mode} requests.`);
+console.log(`AI helper ready (ChatGPT subscription). Waiting for explicit ${mode} requests.`);
 try {
   while (!stopped) {
     const value = await rpc({ method: 'claim' });
@@ -104,16 +89,7 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 2000));
       continue;
     }
-    const job =
-      mode === 'images'
-        ? readStored(ImageJobSchema, value)
-        : mode === 'aars'
-          ? readStored(AarJobSchema, value)
-          : mode === 'interpretations'
-            ? readStored(InterpretationJobSchema, value)
-            : mode === 'packages'
-              ? readStored(GenerationJobSchema, value)
-              : readStored(JobSchema, value);
+    const job = mode === 'images' ? readStored(ImageJobSchema, value) : readTextJob(mode, value);
     const started = Date.now();
     if ('prompt' in job) {
       let result: {
@@ -165,61 +141,7 @@ try {
       }
       continue;
     }
-    let result: { output: unknown; inputTokens: number; outputTokens: number; failed: boolean };
-    let audited: { codexVersion?: string; codexSha256?: string } = {};
-    try {
-      const exe = codex();
-      audited = await auditCodexBoundary(exe, directory);
-      const responses =
-        'snapshot' in job && isHostedResponseDraft(job.promptVersion)
-          ? responseDraftTask(job.snapshot, job.promptVersion)
-          : undefined;
-      if ('snapshot' in job) {
-        if (!responses && !aarPromptVersions.includes(job.promptVersion))
-          throw new Error('AAR prompt version mismatch.');
-        await prepareCodex(
-          exe,
-          directory,
-          responses?.schema ?? AarOutputSchema,
-          responses ? responseDraftInstruction : aiInstructions.report,
-        );
-      }
-      if ('input' in job) {
-        await prepareCodex(
-          exe,
-          directory,
-          interpretationProviderSchema(job.input, job.promptVersion),
-          aiInstructions.interpretation,
-        );
-      }
-      result = {
-        ...('snapshot' in job
-          ? await runCodexStructured(
-              exe,
-              directory,
-              responses?.prompt ?? aarPrompt(job.snapshot, job.promptVersion),
-              controller.signal,
-            )
-          : 'input' in job
-            ? await runCodexStructured(
-                exe,
-                directory,
-                interpretationPrompt(job.input, job.promptVersion),
-                controller.signal,
-              )
-            : 'profile' in job
-              ? await runCodexGeneration(exe, directory, job, controller.signal)
-              : await runCodexExtraction(
-                  exe,
-                  directory,
-                  job.sources as IntakeSource[],
-                  controller.signal,
-                )),
-        failed: false,
-      };
-    } catch {
-      result = { output: null, inputTokens: -1, outputTokens: -1, failed: true };
-    }
+    const { audited, result } = await runTextJob(codex, directory, job, controller.signal);
     if (stopped) break;
     const completion = await rpc({ method: 'complete', value: { id: job.id, ...result } });
     await writeFile(

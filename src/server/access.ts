@@ -6,6 +6,7 @@ import { AppError } from './errors.js';
 import { Store, contentHash } from './storage.js';
 import { syntheticProfile } from './fixture.js';
 import { merlionProfile } from './merlion-profile.js';
+import type { FastifyReply } from 'fastify';
 
 type AccessCodes = { facilitator: string; participant: string };
 export const accessFilename = 'demo-access.json';
@@ -58,8 +59,19 @@ export function initialiseDemo(store: Store, directory: string, includeExample =
   if (includeExample) store.seed(merlionProfile, accounts);
 }
 
+export const sessionSeconds = 8 * 60 * 60;
+export function sessionCookie(reply: FastifyReply, token: string, maxAge = sessionSeconds) {
+  return reply.setCookie('ttx_session', token, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: false,
+    maxAge,
+  });
+}
+
 export class Sessions {
-  private readonly sessions = new Map<string, { actor: Actor; expires: number }>();
+  private readonly sessions = new Map<string, { actor: Actor; expires: number; room?: string }>();
   private attempts = 0;
   private windowEnds = 0;
   constructor(
@@ -80,16 +92,44 @@ export class Sessions {
     const actual = Buffer.from(contentHash(accessCode), 'hex');
     if (!timingSafeEqual(expected, actual) || !identity)
       throw new AppError(401, 'INVALID_SIGN_IN', 'The username or access code is incorrect.');
+    return this.issue(identity.actor, now + sessionSeconds * 1000);
+  }
+
+  private issue(actor: Actor, expires: number, room?: string) {
+    const now = this.now();
     for (const [key, session] of this.sessions)
       if (session.expires <= now) this.sessions.delete(key);
     if (this.sessions.size >= 100)
       throw new AppError(429, 'SESSION_LIMIT', 'Too many active demo sessions.');
     const token = randomBytes(32).toString('hex');
-    this.sessions.set(contentHash(token), {
-      actor: identity.actor,
-      expires: now + 8 * 60 * 60 * 1000,
-    });
-    return { token, actor: identity.actor };
+    this.sessions.set(contentHash(token), { actor, expires, room });
+    return { token, actor };
+  }
+
+  participant(actorId: string) {
+    const actor = this.store.actor(actorId);
+    if (!actor || actor.role !== 'participant')
+      throw new AppError(403, 'FORBIDDEN', 'This participant is no longer available.');
+    return actor;
+  }
+
+  joinRoom(actor: Actor, room: string, expires: number) {
+    if (actor.role !== 'participant' || expires <= this.now())
+      throw new AppError(403, 'FORBIDDEN', 'This participant pass is no longer available.');
+    return this.issue(actor, expires, room);
+  }
+
+  room(token: string | undefined) {
+    return this.sessions.get(contentHash(token ?? ''))?.room;
+  }
+
+  revokeRoom(room: string) {
+    for (const [key, session] of this.sessions)
+      if (session.room === room) this.sessions.delete(key);
+  }
+
+  signedIn(token: string | undefined) {
+    return (this.sessions.get(contentHash(token ?? ''))?.expires ?? 0) > this.now();
   }
 
   actor(token: string | undefined): Actor {

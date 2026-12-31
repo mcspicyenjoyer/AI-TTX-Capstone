@@ -22,8 +22,14 @@ Use the same word for the same thing in documents, figures and screens:
 | AI helper | worker, host worker |
 | saved record | snapshot |
 | sample or test data | fixture |
+| update | inject or position, on screens and in guides |
+| exercise | run, as a name for the exercise. "Run the exercise" is fine |
+| participant | player |
+| locked package | frozen package |
 
-Use real button names when giving instructions. Keep identifiers such as `TE-FS01` intact if the reader needs to match a device or record. Keep commands, source passages and quotations exact; explain unfamiliar terms beside them, not inside them. A wording pass must not rename saved fields or rewrite AI prompts, saved exercises, Merlion or Teralqen source documents, or Form B quotations.
+Form B and exercise standards say "inject". The project requirements and the capstone report may use it after defining it once as an exercise update.
+
+Use real button names when giving instructions. Keep identifiers such as `TE-FS01` intact if the reader needs to match a device or record. Keep commands, source passages and quotations exact; explain unfamiliar terms beside them, not inside them. A wording pass must not rename saved fields or account names such as `player-it`, or rewrite AI prompts, saved exercises, Merlion or Teralqen source documents, or Form B quotations.
 
 ## Write for each role
 

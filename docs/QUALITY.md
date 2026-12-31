@@ -7,7 +7,7 @@
 1. **Define the case.** State the purpose, organisation, roles, evidence and constraints. Check the applicable guidance version and [Cyber Trust mapping](cyber-trust.md). Keep the SME's self-assessment separate from review of the software.
 2. **Check the product.** Run the [verification commands](../README.md#verification) in a clean checkout. Use fictional test data, temporary stores and simulated providers. Verify changes to the actual workflow in the browser. Show which tests passed and which were not run.
 3. **Check the outputs.** Use the [methodology](evaluation/evaluation-methodology.md) for reference labels, denominators, controls and effort. Use the [output rubric](evaluation/merlion-review-worksheet.md#output-rubric) and [human return](evaluation/human-review-return.md) before disclosing prior results. Measure comparison with a manual exercise rather than inferring a saving.
-4. **Check handover.** Reproduce the [operator check](handover/operator-guide.md#check-delivery), then walk through the reviewed exercise, evidence, unresolved decisions and reporting limits. A clean install is not a restored run. [Reproduction notes](evaluation/validation-report.md#10-reproduction) identify checks needing a private archive.
+4. **Check handover.** Reproduce the [Windows check](evaluation/guided-windows.md) from an extracted ZIP with no prior data. Check a managed installation with the separate [operator check](handover/operator-guide.md#check-delivery). Walk through the reviewed exercise, evidence, unresolved decisions and reporting limits. A clean installation is not a restored exercise. [Reproduction notes](evaluation/validation-report.md#10-reproduction) identify checks needing a private archive.
 
 For the exercise itself, use the [facilitator guide](evaluation/tabletop-evaluation-guide.md) and [AAR template](evaluation/aar-template.md). The team is not being graded for the software's mistakes. Do not show participants or independent reviewers the answer key, branch outcomes or model recommendations before collecting their decisions.
 
@@ -108,6 +108,8 @@ Challenge all seven non-empty recipient selections, including a change after app
 
 Check the [facilitator view](../tests/browser/interpretation.spec.ts) against both the initial and revised reply. Distinguish an omission from a disagreement. The [offline replay](evaluation/validation-report.md#iteration-6b-retests) tests routing given evidence, not whether a provider can recognise it. The [earlier five-call trial](evaluation/follow-up-recommendation-trial-2026-11-14.md) used author-labelled examples, not blind ratings.
 
+For [unexpected replies](evaluation/off-script-live.md), check the question and reason separately from the selected option. Include an unrelated answer, a change of mind, an alternative safeguard and an explicit refusal. Check that [earlier quotes](../tests/interpretation-history.test.ts) come only from eligible closing replies and cannot replace [current evidence](../tests/response-fit.test.ts). A clarification must stay private and leave the discussion open. Check the [participant view and competing facilitator reviews](../tests/browser/response-fit-interpretation.spec.ts). In [both hosted report scopes](../tests/browser/aar.spec.ts), try to cite a discarded reply and to carry permission for a test over to normal use. Do not count a correct option as evidence that all the reasons were right.
+
 ## Evaluation and reporting
 
 ### Interpretation and AAR evaluation gate
@@ -144,9 +146,15 @@ For the [interview and request review](evaluation/interview-app.md), compare all
 
 For an authorised subscription trial, check the [host setup](../README.md#chatgpt-subscription-extraction) on the actual installation, not just a simulated AI helper. Verify no application storage or credentials in prompts, no raw diagnostics in participant responses and no unapproved external destination. CLI isolation checks do not establish an OS sandbox.
 
+**Windows startup.** Check that the [launcher](../launcher/Check.cs) selects AI but waits for the hosting choice. Try missing Codex, a missing sign-in, cancellation, a second check and a failed helper check. Only an explicit choice should start sign-in or switch to manual work. Test the [network settings and AI reply together](../tests/network-config.test.ts). In the [browser](../tests/browser/guided-exercise.spec.ts), check the selected draft method and scenario, cancel the request and prepare a manual draft. Record local checks separately from a hosted model request or a real browser sign-in.
+
 ### AI-player rehearsal
 
 Keep scripted, simulated and independent human exercises separate. In an authorised rehearsal, give each role only its permitted briefing and released material. The facilitator controls progression and can represent agreed external contacts. Record the agreed reply, not a fabricated transcript of individual contributions. A workflow rehearsal does not measure human usefulness, attendance or learning. Test access with direct API and browser cases rather than inferring it from role instructions.
+
+**Separate laptops.** Verify the [network settings](../tests/network-config.test.ts), [participant routes](../tests/network-app.test.ts), [browser sessions](../tests/network-ui.test.ts) and [shared computer](../tests/room-access.test.ts) separately. On Windows, check first use, adapter detection, switching adapters and ports, the read-only preview and the copied link. Never put a pass in the link. In the [isolated browser test](../scripts/test-network.ts), complete the exercise over HTTP on a private IP, not localhost. Check all three roles can submit a reply, the facilitator can review the report and completion ends access. Then test HTTPS separately with an untrusted and a trusted certificate. Never disable certificate checks or open a public port. Try a used pass, another role's image, a stale tab, a replaced role and a changed assignment. Check sign-out, loss of connection, completion, restart and fresh approval. For each delivery, compare the approved role text with the actual inbox. Count restricted requests separately from messages. The [isolated rehearsal](evaluation/lan-rehearsal.md) cannot substitute for an approved test on the intended laptops and network.
+
+**Discussion and reporting.** Include a case where a decision names the person responsible but asks if approval was given. Check that a question is not treated as refusal or proof. Compare the two report scopes on the same saved record, including a [planned review](evaluation/report-review-times.md) after the last update. Test both empty and populated open points. Count quotations separately from the relevance or accuracy of a proposal.
 
 ## Operational skeleton checks
 

@@ -11,7 +11,7 @@ import { RecordReportService } from '../src/server/record-report-service.js';
 import { AarService } from '../src/server/aar-service.js';
 import { Store } from '../src/server/storage.js';
 import { withFollowUps } from './generation-fixture.js';
-import { fakeInterpretation, startInterpretationRun } from './interpretation-fixture.js';
+import { fakeHostedInterpretation, startInterpretationRun } from './interpretation-fixture.js';
 
 function setup(t: TestContext, plan: ReturnType<typeof withFollowUps>) {
   const store = new Store(':memory:');
@@ -130,21 +130,27 @@ for (let mask = 1; mask < 2 ** packagePlayers.length; mask++) {
       new Set(manual.evaluationCriteria),
       new Set(included.map((key) => wording[key][2])),
     );
-    assert.deepEqual(request('ai'), manual);
+    assert.equal('previousDecisions' in manual, false);
+    const assisted = request('ai');
+    assert.deepEqual(assisted, { ...manual, previousDecisions: [] });
     const job = interpreter.claim()!;
-    assert.deepEqual(job.input, manual);
+    assert.deepEqual(job.input, assisted);
     assert.equal(job.input.followUps?.length ?? 0, asked.has('obtain-isolation-authority') ? 2 : 0);
-    const plain = fakeInterpretation(job.input);
+    const plain = fakeHostedInterpretation(job.input);
     const output = job.input.followUps
       ? {
           actions: plain.actions,
           summary: plain.summary,
           risks: plain.risks,
-          branchChecks: ['scope', 'authority'].map((key) => ({
-            key,
-            status: 'omitted',
-            evidence: null,
-          })),
+          responseFit: plain.responseFit,
+          branchChecks: [
+            { key: 'scope', status: 'omitted', evidence: null },
+            {
+              key: 'authority',
+              status: 'supported',
+              evidence: { field: 'actions', quote: 'We would wait for approval.' },
+            },
+          ],
         }
       : plain;
     assert.equal(
@@ -153,6 +159,7 @@ for (let mask = 1; mask < 2 ** packagePlayers.length; mask++) {
       true,
     );
     const { record } = interpreter.get(args[0], args[2], job.id);
+    assert.deepEqual(record.responseFit, plain.responseFit);
     assert.equal(
       record.proposal!.recommendedFollowUpId,
       job.input.followUps?.find((item) => item.option === 'b')?.id ?? null,

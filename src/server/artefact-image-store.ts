@@ -78,10 +78,11 @@ export class ArtefactImageStore {
       throw new Error('Image integrity failure.');
     return bytes;
   }
-  expire(restart = false): void {
+  expire(restart = false, includeQueued = false): void {
     for (const job of this.list().filter(
       (job) =>
-        job.status === 'running' && (restart || Date.now() - Date.parse(job.updatedAt) > 300_000),
+        (job.status === 'running' || (includeQueued && job.status === 'queued')) &&
+        (restart || Date.now() - Date.parse(job.updatedAt) > 300_000),
     )) {
       this.save({
         ...job,

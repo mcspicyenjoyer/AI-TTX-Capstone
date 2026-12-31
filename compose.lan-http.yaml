@@ -1,0 +1,12 @@
+# Opt in to the participant-only HTTP port for fictional practice on a private LAN.
+services:
+  app:
+    ports:
+      - target: 8080
+        published: '8080'
+        host_ip: ${TTX_LAN_ADDRESS:?Choose the host computer's private IPv4 address}
+        protocol: tcp
+    environment:
+      TTX_LAN_ADDRESS: ${TTX_LAN_ADDRESS:?Choose the host computer's private IPv4 address}
+      TTX_LAN_TRANSPORT: http
+      TTX_LAN_PORT: '8080'

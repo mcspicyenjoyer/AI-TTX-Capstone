@@ -1,4 +1,4 @@
-import { approveAi, test, expect, login, fits } from './exercise-fixture.js';
+import { access, approveAi, test, expect, login, fits } from './exercise-fixture.js';
 import { Store } from '../../src/server/storage.js';
 import { ExtractionJobs } from '../../src/server/extraction-jobs.js';
 import { IntakeService } from '../../src/server/intake-service.js';
@@ -168,6 +168,75 @@ test('queued subscription request survives lost response, completion polling, re
     await page.screenshot({ path: info.outputPath('subscription-mobile.png'), fullPage: true });
     await page.getByRole('tab', { name: 'People and resources (3)' }).click();
     await expect(page.getByLabel('Item review decision 3', { exact: true })).toHaveValue('pending');
+  } finally {
+    store.close();
+  }
+});
+
+test('guided intake shows the active request even when the helper cannot take another one', async ({
+  page,
+  exerciseServer,
+}, info) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const intake = new IntakeService(store);
+    const actor = store.loginIdentity('facilitator')!.actor;
+    const draft = intake.create(actor, {
+      commandId: randomUUID(),
+      organisationName: 'Atlas Hall',
+      exerciseAim: 'Check booking records.',
+      synthetic: true,
+    });
+    const id = draft.draft.id;
+    await intake.upload(actor, id, {
+      commandId: randomUUID(),
+      expectedRevision: draft.draft.revision,
+      expectedHash: draft.contentHash,
+      title: 'Response plan',
+      kind: 'irp',
+      version: '1',
+      format: 'text',
+      synthetic: true,
+      content: Buffer.from('The duty manager reviews changes to booking records.').toString(
+        'base64',
+      ),
+    });
+    const jobs = new ExtractionJobs(store);
+    jobs.claim();
+    await page.goto('/?guided=1');
+    await page.getByLabel('Access code', { exact: true }).fill(access('facilitator'));
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: /^Atlas Hall/ }).click();
+    const next = page.getByRole('region', { name: 'Next step after importing the plan' });
+    const suggest = page.getByRole('button', { name: 'Suggest items with AI' });
+    await expect(next).toBeVisible();
+    await suggest.click();
+    await approveAi(page, /SOURCE PACKET/);
+    await expect(page.getByText('AI suggestions: Waiting to start', { exact: true })).toBeVisible();
+    await expect(next).toHaveCount(0);
+    // A long request can outlast the helper's availability signal for new work.
+    await page.route('**/api/intakes/' + id, async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), extractionAvailable: false },
+      });
+    });
+    const job = jobs.claim()!;
+    await expect(page.getByText('AI suggestions: In progress', { exact: true })).toBeInViewport();
+    await expect(page.getByText(/Wait for the suggestions before editing/)).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(
+      /AI is offline|not ready for a new request/,
+    );
+    await expect(suggest).toBeDisabled();
+    await expect(suggest).toHaveAttribute('title', 'Wait for this request to finish');
+    await expect(next).toHaveCount(0);
+    await fits(page);
+    await page.screenshot({ path: info.outputPath('guided-extraction.png') });
+    jobs.complete({ id: job.id, failed: true, output: null, inputTokens: 0, outputTokens: 0 });
+    await expect(page.getByText('AI suggestions: Could not finish', { exact: true })).toBeVisible();
+    await expect(next).toBeVisible();
+    await expect(page.getByText(/You can review the sources yourself/)).toBeVisible();
   } finally {
     store.close();
   }

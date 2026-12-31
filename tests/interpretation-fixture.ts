@@ -9,7 +9,11 @@ import {
   generationTarget,
   saveStoredProposal,
 } from './generation-fixture.js';
-import type { InterpretationInput, InterpretationOutput } from '../src/contracts/interpretation.js';
+import type {
+  InterpretationInput,
+  InterpretationOutput,
+  ResponseFit,
+} from '../src/contracts/interpretation.js';
 
 export function startInterpretationRun(
   store: Store,
@@ -76,7 +80,7 @@ export function startInterpretationRun(
 
 export function prepareInterpretationRun(
   store: Store,
-  complete = false,
+  complete: boolean | { unresolvedGaps: string } = false,
   onResponse?: (runId: string, releaseId: string) => void,
   unanswered: number[] = [],
   plan = generationPlan(),
@@ -142,12 +146,15 @@ export function prepareInterpretationRun(
       const disposition = outcomes.disposition(actor, 'technical', runId, {
         ...state(),
         releaseId: release.id,
-        responseId: answer?.id ?? null,
+        // The team may have revised its answer during onResponse.
+        responseId: store.outcomes.responses(release.id).at(-1)?.id ?? null,
         decision: 'reviewed',
         observations: 'Separate facilitator observation, never interpreter ground truth.',
-        unresolvedGaps: answer
-          ? 'Test evidence absent.'
-          : 'Unanswered; no team response is inferred.',
+        unresolvedGaps: !answer
+          ? 'Unanswered; no team response is inferred.'
+          : typeof complete === 'object'
+            ? complete.unresolvedGaps
+            : 'Test evidence absent.',
       });
       outcomes.close(actor, 'technical', runId, {
         ...state(),
@@ -181,4 +188,18 @@ export function fakeInterpretation(input: InterpretationInput): InterpretationOu
     risks: [],
     recommendedFollowUpId: null,
   };
+}
+
+// Only new AI requests include this check. A manual review or older reply keeps its own shape.
+export function expectedResponseFit(input: InterpretationInput): ResponseFit {
+  return {
+    kind: 'expected',
+    evidence: { field: 'actions', quote: input.response.actions.slice(0, 500) },
+    question: null,
+    context: null,
+  };
+}
+
+export function fakeHostedInterpretation(input: InterpretationInput) {
+  return { ...fakeInterpretation(input), responseFit: expectedResponseFit(input) };
 }

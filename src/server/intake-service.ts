@@ -588,7 +588,7 @@ export class IntakeService {
           throw new AppError(
             503,
             'AI_UNAVAILABLE',
-            'Local subscription worker is offline. Manual review remains available.',
+            'The AI helper is offline. Manual review remains available.',
           );
         if (this.store.extractions.active())
           throw new AppError(429, 'INTAKE_BUSY', 'An extraction job is already queued or running.');

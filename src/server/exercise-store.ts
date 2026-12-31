@@ -221,14 +221,25 @@ export class ExerciseStore {
     const rows =
       actorId === undefined
         ? this.db
-            .prepare('SELECT payload FROM inject_releases WHERE run_id = ? ORDER BY rowid LIMIT 15')
+            .prepare('SELECT * FROM inject_releases WHERE run_id = ? ORDER BY rowid LIMIT 15')
             .all(runId)
         : this.db
             .prepare(
-              'SELECT r.payload FROM inject_releases r JOIN release_recipients m ON m.release_id = r.id WHERE r.run_id = ? AND m.actor_id = ? ORDER BY r.rowid LIMIT 15',
+              'SELECT r.* FROM inject_releases r JOIN release_recipients m ON m.release_id = r.id WHERE r.run_id = ? AND m.actor_id = ? ORDER BY r.rowid LIMIT 15',
             )
             .all(runId, actorId);
-    return rows.map((row) => readStored(ReleaseSchema, JSON.parse(String(row.payload))));
+    return rows.map((row) => {
+      const value = readStored(ReleaseSchema, JSON.parse(String(row.payload)));
+      if (
+        value.id !== row.id ||
+        value.runId !== row.run_id ||
+        value.injectId !== row.inject_id ||
+        value.approvalId !== row.approval_id ||
+        (actorId !== undefined && !value.recipientIds.includes(actorId))
+      )
+        throw new Error('The saved update does not match its delivery record.');
+      return value;
+    });
   }
 
   saveRelease(value: Release): void {

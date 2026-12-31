@@ -1,18 +1,14 @@
 import {
   decisions,
-  familyContent,
-  followUpEvents,
   playerRoles,
   ransomwareFamilyId,
   type EvidenceSelection,
   type GeneratedPlan,
   type PackageTarget,
-  type GeneratedFollowUp,
-  type GeneratedPosition,
-  type StorylineArtefact,
 } from '../contracts/generation.js';
 import type { Claim, Profile } from '../contracts/profile.js';
 import { generationWordingFor, validateGeneratedPlan } from './generation-content.js';
+import { alternatives, message, update } from './generation-template.js';
 import { roster } from './merlion-profile.js';
 import { assessFamily } from './threat-library.js';
 
@@ -32,9 +28,14 @@ export function merlionSample(profile: Profile, target: PackageTarget) {
   if (!family.reviewed || !family.applicable || !pathway || !referenceClaimIds.includes('clock'))
     throw new Error('The Merlion example requires its ClassHub pathway and exercise clock.');
   const { serviceId, systemId } = pathway;
-  function evidence(subjectId: string, predicate: Claim['predicate']): EvidenceSelection {
+  function evidence(
+    subjectId: string,
+    predicate: Claim['predicate'],
+    id?: string,
+  ): EvidenceSelection {
     const claim = claims.find(
-      (item) => item.subjectId === subjectId && item.predicate === predicate,
+      (item) =>
+        item.subjectId === subjectId && item.predicate === predicate && (!id || item.id === id),
     );
     if (!claim) throw new Error('Missing Merlion evidence for ' + predicate);
     return { claimId: claim.id, status: claim.status };
@@ -47,6 +48,26 @@ export function merlionSample(profile: Profile, target: PackageTarget) {
   const backup = evidence(systemId, 'backup-to');
   const schedule = evidence(systemId, 'backup-frequency');
   const testResult = evidence(systemId, 'restore-tested');
+  const escalation = evidence('director', 'description', 'escalation');
+  const checks = evidence(systemId, 'description', 'restart');
+  // Keep both limits together: local isolation is not centre-wide internet disconnection.
+  // Participants need these rules before a decision, not only in an optional follow-up.
+  const briefing = {
+    [lead]: [
+      dependency,
+      evidence('manager', 'authority'),
+      evidence('director', 'authority'),
+      escalation,
+    ],
+    [operations]: [dependency, escalation, evidence(serviceId, 'description', 'fallback'), checks],
+    [it]: [
+      support,
+      backup,
+      evidence('nas', 'location'),
+      evidence(systemId, 'backup-isolation'),
+      testResult,
+    ],
+  };
   const operationsName = roster[1].name;
   const itName = roster[2].name;
 
@@ -99,9 +120,9 @@ export function merlionSample(profile: Profile, target: PackageTarget) {
     'minimum-continuity',
     ['targets-not-capabilities'],
     [
+      [downtime, 'select-minimum-working-set'],
+      [dependency, 'check-dependencies'],
       [downtime, 'distinguish-target-and-estimate'],
-      [dependency, 'select-minimum-working-set'],
-      [support, 'check-dependencies'],
     ],
     message(
       'phone-call',
@@ -118,7 +139,7 @@ export function merlionSample(profile: Profile, target: PackageTarget) {
     ['restore-evidence-unknown', 'targets-not-capabilities'],
     [
       [downtime, 'record-owner-and-review-time'],
-      [dataLoss, 'validate-engineering-integrity'],
+      [dataLoss, 'select-minimum-working-set'],
       [schedule, 'verify-recovery-source'],
     ],
     message(
@@ -136,8 +157,8 @@ export function merlionSample(profile: Profile, target: PackageTarget) {
     ['restoration-hold-valid', 'authority-not-availability'],
     [
       [downtime, 'obtain-restoration-authority'],
-      [dataLoss, 'validate-engineering-integrity'],
-      [testResult, 'record-owner-and-review-time'],
+      [dataLoss, 'record-owner-and-review-time'],
+      [checks, 'validate-engineering-integrity'],
     ],
     message(
       'voicemail',
@@ -163,10 +184,7 @@ export function merlionSample(profile: Profile, target: PackageTarget) {
     roles: roster.map(({ id, roleId }) => ({
       roleId,
       personIds: [id],
-      briefingEvidence: [
-        evidence(id, 'description'),
-        ...(roleId === it ? [support, backup] : [dependency]),
-      ],
+      briefingEvidence: [evidence(id, 'description'), ...briefing[roleId]],
     })),
     facilitatorSupplierIds: [],
     storyline: {
@@ -243,64 +261,4 @@ export function merlionSample(profile: Profile, target: PackageTarget) {
     branchWordingVersion,
     plan: validateGeneratedPlan(plan, profile, target, true, branchWordingVersion),
   } as const;
-}
-
-function message(
-  kind: StorylineArtefact['kind'],
-  sender: string,
-  headline: string,
-  body: string,
-  recipientRoleIds: StorylineArtefact['recipientRoleIds'] = [...playerRoles],
-): StorylineArtefact {
-  return { kind, sender, headline, body, recipientRoleIds };
-}
-
-type Prompt = [EvidenceSelection, GeneratedPosition['expectedActions'][number]];
-function update(
-  position: number,
-  elapsedMinutes: number,
-  decision: GeneratedPosition['decision'],
-  facilitatorNotes: GeneratedPosition['facilitatorNotes'],
-  prompts: [leadership: Prompt, operations: Prompt, it: Prompt],
-  ...artefacts: StorylineArtefact[]
-): GeneratedPosition {
-  const messages = prompts.map(([evidence, question], index) => ({
-    roleId: playerRoles[index]!,
-    evidence: [evidence],
-    questions: [question],
-  }));
-  const actions = messages.flatMap((entry) => entry.questions);
-  return {
-    position,
-    elapsedMinutes,
-    event: familyContent[ransomwareFamilyId].events[position - 1]!,
-    decision,
-    messages,
-    expectedActions: actions,
-    evaluationCriteria: [...actions],
-    facilitatorNotes,
-    artefacts,
-  };
-}
-
-// Both options add pressure without assuming the team carried out its proposal.
-// Only the facilitator chooses a branch. Neither message requires a fresh decision.
-function alternatives(
-  parent: GeneratedPosition,
-  evidence: EvidenceSelection,
-  a: StorylineArtefact,
-  b: StorylineArtefact,
-): GeneratedFollowUp[] {
-  return (['a', 'b'] as const).map((option) => ({
-    parent: parent.position,
-    option,
-    event: followUpEvents[parent.decision!][option],
-    response: 'information-only',
-    elapsedMinutes: parent.elapsedMinutes + 5,
-    messages: playerRoles.map((roleId) => ({ roleId, evidence: [evidence], questions: [] })),
-    expectedActions: [],
-    evaluationCriteria: [],
-    facilitatorNotes: ['no-observed-action'],
-    artefacts: [option === 'a' ? a : b],
-  }));
 }

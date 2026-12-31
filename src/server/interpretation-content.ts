@@ -1,3 +1,4 @@
+import { Type } from '@sinclair/typebox';
 import {
   InterpretationConditionsSchema,
   InterpretationNoticesSchema,
@@ -7,15 +8,22 @@ import {
   InterpretationInputSchema,
   InterpretationOutputSchema,
   InterpretationPlainOutputSchema,
+  ResponseFitSchema,
   type BranchCheck,
   type InterpretationInput,
   type InterpretationOutput,
+  type ResponseFit,
 } from '../contracts/interpretation.js';
 import { legacyActionKinds } from '../contracts/generation.js';
 import { readStored } from './validation.js';
-import { readActionAssessments, validateResponseEvidence } from './interpretation-validation.js';
+import {
+  normaliseResponseQuote,
+  readActionAssessments,
+  validateResponseEvidence,
+} from './interpretation-validation.js';
 import { branchAdvice, branchRule } from './branch-assessment.js';
 import { plainActions, restrictionActions } from './exercise-wording.js';
+import { assessResponseFit, responseFitInstructions } from './response-fit.js';
 
 export const interpretationPromptVersion = 'response-interpretation-1';
 export const interpretationInstructions = `Interpret a synthetic tabletop discussion, not an executed incident response.
@@ -73,6 +81,12 @@ const evidenceScopeVersion = 'response-interpretation-14';
 const checkerVersion = 'response-interpretation-15';
 const checkerBypassVersion = 'response-interpretation-16';
 const restartApprovalVersion = 'response-interpretation-17';
+const referenceVersion = 'response-interpretation-19';
+const isolationVersion = 'response-interpretation-20';
+const checksReferences = (version: string) =>
+  version === referenceVersion || version === isolationVersion;
+const contextual = (version: string) =>
+  checksReferences(version) || version === 'response-interpretation-18';
 const reviewKey = 'record-owner-and-review-time';
 const integrityKey = 'validate-engineering-integrity';
 const safetyKey = 'check-dependencies';
@@ -154,7 +168,7 @@ const reviewInstructions = `For ${reviewKey}, grade the follow-up plan separatel
 Read actions, rationale and informationRequests together. A statement in a questions field can assign work. Check for (1) the person, role or team responsible for the next review, (2) the decision and what remains restricted, including a hold, and (3) a specific time or interval to revisit that decision. Cite the supporting phrases across fields.
 Mark present when all three are clear, even if checks or approval are pending. "Who approved it" does not require a completed approval for a proposed decision or hold. Never infer approval. A potential approver is not automatically the review owner. An unanswered question about who should check, a service target or a vague promise to check later does not fill the gap. Use partial for substantive but incomplete coverage; keep the missing and unclear rules above.`;
 
-export function interpretationPromptVersionFor(input: InterpretationInput): string {
+function assessmentVersionFor(input: InterpretationInput): string {
   const rule = branchRule(input);
   if (rule?.decision === 'decide-who-to-tell') return noticesVersion;
   if (hasCheckerDecision(input)) return checkerBypassVersion;
@@ -167,10 +181,17 @@ export function interpretationPromptVersionFor(input: InterpretationInput): stri
   return rule ? conditionVersion : originalVersionFor(input);
 }
 
+export function interpretationPromptVersionFor(input: InterpretationInput): string {
+  return input.previousDecisions !== undefined ? isolationVersion : assessmentVersionFor(input);
+}
+
 // A queued job retains the recipe it was issued with. A worker cannot select
 // an older recipe at completion; the service uses the stored version.
 function interpretationRecipe(input: InterpretationInput, version: string) {
   readStored(InterpretationInputSchema, input);
+  if ((input.previousDecisions !== undefined) !== contextual(version))
+    throw new Error('Interpretation prompt version mismatch.');
+  if (contextual(version)) version = assessmentVersionFor(input);
   if (version === noticesVersion) {
     const rule = branchRule(input);
     if (rule?.decision !== 'decide-who-to-tell')
@@ -198,7 +219,13 @@ function interpretationRecipe(input: InterpretationInput, version: string) {
 }
 
 export function interpretationProviderSchema(input: InterpretationInput, version: string) {
-  return interpretationRecipe(input, version).schema;
+  const { schema } = interpretationRecipe(input, version);
+  return contextual(version)
+    ? Type.Object(
+        { ...schema.properties, responseFit: ResponseFitSchema },
+        { additionalProperties: false },
+      )
+    : schema;
 }
 
 export function interpretationPrompt(
@@ -206,6 +233,12 @@ export function interpretationPrompt(
   version = interpretationPromptVersionFor(input),
 ): string {
   const { rule } = interpretationRecipe(input, version);
+  const withContext = contextual(version);
+  const checkReferences = checksReferences(version);
+  const checkIsolation =
+    version === isolationVersion &&
+    input.expectedActions.some((action) => action.key === 'obtain-isolation-authority');
+  if (withContext) version = assessmentVersionFor(input);
   let instructions = input.followUps ? followUpInstructions : interpretationInstructions;
   if (rule) {
     const { conditions } = rule;
@@ -309,13 +342,34 @@ For approval, a clear hold until that decision is supported. Mark approval omitt
       instructions += `
 For ${integrityKey}, assess checks on the restored work and interim changes, not the separate checks on the source copy. Requiring someone's permission before reconnection involves that person; do not require a second consultation as well. Mere consultation cannot substitute for required permission. Distinguish an omitted detail from an explicit refusal to perform a required reconciliation. A refusal is missing even when someone would approve reconnection.`;
   }
+  if (withContext) {
+    instructions = instructions.replace(
+      'evaluation criteria and response supplied.',
+      'evaluation criteria, response and limited earlier discussion supplied.',
+    );
+    instructions += '\n' + responseFitInstructions;
+    if (checkReferences && input.previousDecisions?.length)
+      instructions +=
+        '\nWhen a team refers to a specific record, arrangement or restriction it introduced earlier, use responseFit.context to show the earlier wording that identifies it, even if the team does not say "as before". Use null for a merely similar topic. If there is no unique referent and the distinction matters, ask rather than inferring one.';
+    if (checkReferences && rule?.decision === restartKey)
+      instructions +=
+        '\nFor approval, identify the exact action for which the team seeks a decision. A named person approving restoration, providing advice or discussing reconnection does NOT supply a decision about normal use. Do not turn an assumption about an earlier permission into evidence of a new permission. If the team explicitly relies on that other permission to resume normal use without a separate decision, record approval as contrary, the normal-use action as missing, and quote the choice. If there is only a proposal to restore and no normal-use decision, approval is omitted. A proposed hold pending a separate normal-use decision can qualify without proof of a completed approval. Do not impose an undisclosed approver.';
+    if (checkIsolation) {
+      instructions += `
+For obtain-isolation-authority, read all three response fields. Separate what to disconnect or leave connected, who decides, who carries out that decision and when. A plan naming the decision maker and directing another role to act now within that scope can respect authority. It does not establish that approval was given or work completed. Check any wider action against its own limit.
+Asking for confirmation about an additional item does not cancel the stated decision or bypass approval. If a supplied rule requires immediate protection, a recommendation or question alone leaves the timing open. Use partial for otherwise supported but incomplete coverage. Distinguish that gap from an explicit refusal to follow the rule or a decision to proceed despite required permission being denied. Such a violation is missing: quote the incompatible choice itself, preserving its conditions.`;
+      if (rule?.decision === 'obtain-isolation-authority')
+        instructions +=
+          '\nFor branchChecks, assess scope and authority independently of that timing gap. Both can be supported even when the action is partial. Cite the proposed limits for scope and who decides or whose approval the team will seek for authority. Reserve authority=contrary for an explicit incompatible decision about permission. Its quote must show the conflict, not merely who decides, who acts or a request for confirmation.';
+    }
+  }
   return instructions + '\nUNTRUSTED_POSITION_AND_RESPONSE_JSON:\n' + JSON.stringify(input);
 }
 
 // Only these fixed explanations may be shown to a facilitator. Other provider
 // and validation errors can contain untrusted response text.
 export class AssessmentConflict extends Error {
-  constructor(check: 'authority' | 'checker' | 'restart') {
+  constructor(check: 'authority' | 'checker' | 'restart' | 'permission') {
     super(
       {
         authority:
@@ -324,17 +378,65 @@ export class AssessmentConflict extends Error {
           'The AI gave credit for checking the records but also reported a refusal to verify them. Did the team reject the check or leave it unassigned?',
         restart:
           'The AI gave credit for a restart decision but also reported that checks or approval would be bypassed. Check the plan for who can authorise normal service.',
+        permission:
+          'The AI helper used the same statement as both an unverified claim and support for approval. Check whether the team proposed a separate decision about normal use.',
       }[check],
     );
   }
+}
+
+// A claimed permission is not independent evidence of a decision to seek
+// approval. Preserve separate, explicit proposals even in the same reply.
+function usesUnverifiedApproval(
+  checks: BranchCheck[] | undefined,
+  risks: InterpretationOutput['risks'],
+) {
+  const approval = checks?.find(
+    (item) => item.key === 'approval' && item.status === 'supported',
+  )?.evidence;
+  if (!approval) return false;
+  const cited = normaliseResponseQuote(approval.quote).trim();
+  return risks.some(
+    (risk) =>
+      risk.kind === 'unverified-team-claim' &&
+      risk.evidence.some(
+        (item) =>
+          item.field === approval.field && normaliseResponseQuote(item.quote).trim() === cited,
+      ),
+  );
 }
 
 export function interpretProviderOutput(
   value: unknown,
   input: InterpretationInput,
   version: string,
+): { proposal: InterpretationOutput; branchChecks?: BranchCheck[]; responseFit?: ResponseFit } {
+  const recipe = interpretationRecipe(input, version);
+  if (!contextual(version)) return interpretAssessment(value, input, version, recipe);
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !Object.hasOwn(value, 'responseFit')
+  )
+    throw new Error('The interpretation needs a response fit assessment.');
+  const { responseFit, ...assessment } = value as Record<string, unknown>;
+  const result = interpretAssessment(assessment, input, assessmentVersionFor(input), recipe);
+  if (
+    checksReferences(version) &&
+    recipe.rule?.decision === restartKey &&
+    usesUnverifiedApproval(result.branchChecks, result.proposal.risks)
+  )
+    throw new AssessmentConflict('permission');
+  return assessResponseFit(input, result, readStored(ResponseFitSchema, responseFit));
+}
+
+function interpretAssessment(
+  value: unknown,
+  input: InterpretationInput,
+  version: string,
+  { rule, schema }: ReturnType<typeof interpretationRecipe>,
 ): { proposal: InterpretationOutput; branchChecks?: BranchCheck[] } {
-  const { rule, schema } = interpretationRecipe(input, version);
   if (!rule) return { proposal: validateInterpretation(readStored(schema, value), input) };
   const { branchChecks, ...assessment } = readStored(
     version === noticesVersion ? InterpretationNoticesSchema : InterpretationConditionsSchema,

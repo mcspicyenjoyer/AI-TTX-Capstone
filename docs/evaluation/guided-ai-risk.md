@@ -8,6 +8,10 @@ The important control is **selecting what may leave the organisation**, not repl
 
 **Since the Hillgate trial:** the [optional interview](../user-guide.md#optional-interview) keeps the tier and facilitator notes in local draft history, separate from the reviewed profile fields and opt-in summaries. The [request review](../user-guide.md#review-ai-requests) shows the application inputs and destination, with a separate send decision. These controls do not prevent retyping a sensitive detail, remove saved revisions or establish the provider's handling of the data. See the [four-profile retest](interview-app.md).
 
+**30 December update:** [new assessments](off-script-live.md#participant-privacy) can also send earlier closing replies from the same team. A later answer about "the same list" can make more sense with those replies. The facilitator should check them in the preview. This does not send the earlier role messages or private review notes with that assessment. A full report is a separate, wider request that can include both. The following table records the earlier trial, not the new request format.
+
+**Separate laptops:** the [network rehearsal](lan-rehearsal.md#privacy-checks) used private role inboxes but one shared team reply. An approved AI request can include the team's words and material shown to more than one role. The test found no participant passes, sign-in details, certificate material or participant address in the prompts. That check does not establish what a provider retains. Never put a pass or real personal details in a reply.
+
 ## What left the computer
 
 These are the application inputs to the [Hillgate Print trial](varied-teams.md#one-exercise-without-a-file), not a network audit of the provider. The two runs used the same generated exercise with different team replies.

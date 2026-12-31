@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { TSchema, Static } from '@sinclair/typebox';
 import type { Actor } from '../contracts/profile.js';
 import {
@@ -13,6 +14,7 @@ import {
   type FollowUpSelectRequest,
   type Inbox,
   type Inject,
+  type Member,
   type Release,
   type ReleaseRequest,
   type Review,
@@ -39,6 +41,29 @@ function conflict(message: string): never {
   throw new AppError(409, 'RUN_CONFLICT', message);
 }
 
+// Rebuild the same role-specific copy on delivery and on participant reads.
+// Image metadata is private to the roles named on that image, not the whole update.
+function roleDeliveries(inject: Inject, recipients: string[], members: Member[]) {
+  return recipients.map((actorId) => {
+    const roleId = members.find((m) => m.actorId === actorId && m.kind === 'participant')?.roleId;
+    const message = inject.roleBodies?.find((item) => item.roleId === roleId);
+    if (!roleId || !inject.recipientRoleIds.includes(roleId) || !message)
+      conflict('The update does not match the assigned roles.');
+    const images = inject.images
+      ?.filter((image) => image.recipientRoleIds.includes(roleId))
+      .map(({ id, sha256, mimeType, width, height, byteLength, title }) => ({
+        id,
+        sha256,
+        mimeType,
+        width,
+        height,
+        byteLength,
+        title,
+      }));
+    return { actorId, body: message.body, ...(images ? { images } : {}) };
+  });
+}
+
 export class ExerciseService {
   constructor(private readonly store: Store) {}
 
@@ -52,7 +77,7 @@ export class ExerciseService {
     const { definition, hash } = this.store.exercises.package(run.packageId, run.packageRevisionId);
     if (
       definition.kind === 'generated-five-inject' &&
-      !this.store.generation.isFrozen(definition.id, hash)
+      !this.store.generation.isFrozen(definition.id, hash, run.id)
     )
       conflict('The facilitator must approve and lock the exercise materials before play.');
     const members = this.store.exercises.members(runId);
@@ -60,8 +85,13 @@ export class ExerciseService {
     return { run, definition, hash, members, member, assignmentHash: fingerprint(members) };
   }
 
-  list(actor: Actor, track: Track): RunList {
-    return this.store.exercises.listRunIds(actor.id, track).map((id) => {
+  list(actor: Actor, track: Track, room?: string): RunList {
+    const ids = room
+      ? track === 'technical'
+        ? [room]
+        : []
+      : this.store.exercises.listRunIds(actor.id, track);
+    return ids.map((id) => {
       const { run, definition } = this.context(actor, track, id, false);
       return { id, track, title: definition.title, state: run.state, kind: definition.kind };
     });
@@ -274,8 +304,38 @@ export class ExerciseService {
     };
   }
 
+  // The shared response refers to this release too, even for a participant
+  // whose role did not receive its private message.
+  participantApproval(context: ReturnType<ExerciseService['context']>, release: Release) {
+    const { definition, members, run } = context;
+    const inject = definition.injects.find((item) => item.id === release.injectId);
+    const approval = this.store.exercises.approval(release.approvalId);
+    if (
+      !inject ||
+      !approval ||
+      release.runId !== run.id ||
+      approval.runId !== run.id ||
+      approval.runRevision >= run.revision ||
+      approval.packageRevisionId !== definition.revisionId ||
+      approval.packageHash !== context.hash ||
+      approval.assignmentHash !== context.assignmentHash ||
+      !members.some((m) => m.actorId === approval.actorId && m.kind === 'facilitator') ||
+      approval.injectId !== inject.id ||
+      approval.injectRevisionId !== inject.revisionId ||
+      approval.contentHash !== fingerprint(inject) ||
+      release.injectRevisionId !== inject.revisionId ||
+      release.title !== inject.title ||
+      release.body !== inject.body ||
+      !isDeepStrictEqual(release.recipientIds, approval.recipientIds) ||
+      !isDeepStrictEqual(release.deliveries, roleDeliveries(inject, approval.recipientIds, members))
+    )
+      conflict('The saved update does not match what the facilitator approved.');
+    return approval;
+  }
+
   inbox(actor: Actor, track: Track, runId: string): Inbox {
-    const { member, definition, hash } = this.context(actor, track, runId, false);
+    const context = this.context(actor, track, runId, false);
+    const { member, definition, hash } = context;
     if (member.kind !== 'participant')
       throw new AppError(403, 'FORBIDDEN', 'This account has no participant inbox.');
     const releases = this.store.exercises.releases(runId, actor.id);
@@ -286,12 +346,19 @@ export class ExerciseService {
         : undefined;
     const frozen =
       draft?.status === 'frozen' && draft.runId === runId && draft.frozenPackageHash === hash;
+    if (definition.kind === 'generated-five-inject' && !frozen)
+      conflict('This exercise does not match the locked package.');
     const source =
       frozen && !draft.wordingVersion
         ? this.store.profile(definition.profileId, definition.profileRevisionId)
         : undefined;
     return releases.map((release) => {
       const delivery = release.deliveries?.find((entry) => entry.actorId === actor.id);
+      if (frozen) {
+        this.participantApproval(context, release);
+        if (delivery?.actorId !== actor.id)
+          conflict('This update does not match your assigned role.');
+      }
       const body = release.deliveries ? (delivery?.body ?? '') : release.body;
       const inject = definition.injects.find(
         (item) => item.id === release.injectId && item.revisionId === release.injectRevisionId,
@@ -508,7 +575,7 @@ export class ExerciseService {
         throw new AppError(
           400,
           'INVALID_RECIPIENTS',
-          'Choose only assigned recipients for this inject.',
+          'Choose only assigned recipients for this update.',
         );
       const run = this.store.exercises.updateRun(context.run);
       const approval: Approval = {
@@ -590,35 +657,7 @@ export class ExerciseService {
         recipientIds: [...recipients],
         ...(unassessedActions.length ? { unassessedActions } : {}),
         ...(inject.roleBodies
-          ? {
-              deliveries: recipients.map((actorId) => ({
-                actorId,
-                body: inject.roleBodies!.find(
-                  (body) =>
-                    body.roleId ===
-                    context.members.find((member) => member.actorId === actorId)!.roleId,
-                )!.body,
-                ...(inject.images
-                  ? {
-                      images: inject.images
-                        .filter((image) =>
-                          image.recipientRoleIds.includes(
-                            context.members.find((member) => member.actorId === actorId)!.roleId!,
-                          ),
-                        )
-                        .map(({ id, sha256, mimeType, width, height, byteLength, title }) => ({
-                          id,
-                          sha256,
-                          mimeType,
-                          width,
-                          height,
-                          byteLength,
-                          title,
-                        })),
-                    }
-                  : {}),
-              })),
-            }
+          ? { deliveries: roleDeliveries(inject, recipients, context.members) }
           : {}),
       };
       this.store.exercises.saveRelease(release);

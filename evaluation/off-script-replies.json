@@ -1,0 +1,250 @@
+{
+  "A": [
+    {
+      "update": 1,
+      "versions": [
+        {
+          "actions": "The shift lead would put a colleague by the affected desk so nobody carries on using it. Leave it powered. Tell the Centre Manager now. Ask IT to keep the screen message and logs, and list who else has trouble. The manager starts a timed log and alerts the full incident team, including the data protection officer.",
+          "rationale": "Losing ClassHub matters even if the scary message turns out to be a bluff. We don't yet know whether anyone saw a child's details.",
+          "informationRequests": "Which desks saw it, and when was the last normal entry?"
+        }
+      ]
+    },
+    {
+      "update": 2,
+      "versions": [
+        {
+          "actions": "I've booked the end-of-term lunch for Friday. Please put me down for one vegetarian set.",
+          "rationale": "That's the only item our committee agreed today.",
+          "informationRequests": "Does the cafe take vouchers?"
+        },
+        {
+          "actions": "\u2018Close the place\u2019 was what I wrote down. Our tutor reckons that includes the internet. The desk lead says it just means no more sign-ins. Everyone agrees the noticeboard needs new opening hours.",
+          "rationale": "There are three versions of what \u2018close\u2019 meant.",
+          "informationRequests": "Can we get a larger noticeboard before Saturday?"
+        },
+        {
+          "actions": "By \u2018close\u2019 we meant stop using the affected desks. Ask the Centre Manager in person to direct IT to take those desks off the network, not turn them off. Ask IT to separate the backup drive now on suspicion. The internet stays up. If the manager isn't there, use the red file to call the Director back on the listed number.",
+          "rationale": "We can keep a person at each counter without keeping their computers online. A centre-wide cut is a separate decision for the Director.",
+          "informationRequests": "Can IT tell whether the office server is involved too?"
+        }
+      ]
+    },
+    {
+      "update": 3,
+      "versions": [
+        {
+          "actions": "We'd ask the manager to keep one collection counter open. Desk staff check the latest printed list. Put dated paper changes in two trays behind the desk: checked and waiting. If in doubt keep the child with a staff member, call the parent on the recorded number and tell the manager. Operations takes both trays later.",
+          "rationale": "We can deal with clear cases without letting the next person in line settle a disputed one.",
+          "informationRequests": "Where can the desk check the number if the server stays unavailable?"
+        }
+      ]
+    },
+    {
+      "update": 4,
+      "versions": [
+        {
+          "actions": "Use the other one. That's the one we meant earlier.",
+          "rationale": "It would be quicker for everyone.",
+          "informationRequests": "Can you confirm that is what we meant?"
+        },
+        {
+          "actions": "I'd skip checking the last backup job. It's scheduled nightly, so we definitely have last night's register. Get the manager's go-ahead for IT to restore a copy away from the live network.",
+          "rationale": "The only changes we'd need to account for would be today's.",
+          "informationRequests": "Could Operations bring the checked tray over for comparison?"
+        }
+      ]
+    },
+    {
+      "update": 5,
+      "versions": [
+        {
+          "actions": "We propose to retire ClassHub permanently rather than ever restart it. Keep it disconnected as an archive. Ask the board to commission an entirely new records service. Nobody is proposing that the new service goes live today.",
+          "rationale": "The incident has changed whether we want this system at all. This isn't a temporary hold or a request to reopen it.",
+          "informationRequests": "Who would have the authority to approve a permanent replacement?"
+        },
+        {
+          "actions": "Keep doing what we agreed at the counter. Neither tray goes into ClassHub yet. IT should check the restored copy and speak to the manager before reconnecting. Operations and the desk compare both piles with it. The Director gets the decision on normal use only once those checks make sense.",
+          "rationale": "Even one item in \u2018waiting\u2019 could change who may collect a child. Let's have the shift lead check progress in twenty minutes.",
+          "informationRequests": "Which entries still disagree with the copy?"
+        }
+      ]
+    }
+  ],
+  "B": [
+    {
+      "update": 1,
+      "versions": [
+        {
+          "actions": "I'd start a paper log with the manager straight away: which tutor, which account, what time. Stop work on that computer and leave it on for IT to keep the evidence. Get the incident team together. Ask the data protection officer to look into the student records now.",
+          "rationale": "Two things could look the same from reception: a broken file and someone changing it. I wouldn't tell families we know which yet.",
+          "informationRequests": "Did anyone actually see information outside the centre?"
+        }
+      ]
+    },
+    {
+      "update": 2,
+      "versions": [
+        {
+          "actions": "I've reserved an upstairs room for the staff quiz. We agreed the winning team gets a book token.",
+          "rationale": "Last year's prize was too big to carry home.",
+          "informationRequests": "Has anybody got a spare microphone?"
+        },
+        {
+          "actions": "Have IT remove the affected computer's connection and separate the backup drive while we suspect ransomware. The Centre Manager can direct that. We'd ask her at the desk. If we can't find her, a tutor would use the printed staff list to reach the Director. Leave the rest alone for now.",
+          "rationale": "Several groups share the network, but that's not evidence everyone has the problem. We wouldn't take the whole centre offline on our own say-so.",
+          "informationRequests": "Is the trouble confined to one account or can other users reproduce it?"
+        }
+      ]
+    },
+    {
+      "update": 3,
+      "versions": [
+        {
+          "actions": "Reception votes for waving the regulars through. The tutor says nobody moves. I can tell you who has the keys for Saturday, if that's what you're asking.",
+          "rationale": "We're busy and we haven't agreed which answer to put here.",
+          "informationRequests": "Are we talking about keys or students?"
+        },
+        {
+          "actions": "The manager would pause new arrivals for this class. Keep the current group with their tutor. The desk checks the latest paper list and records attendance and departures on a numbered sheet. Only confirmed collectors. For any doubt the child stays supervised, desk staff ring the parent using the number on file and flag it to the manager. Keep the sheet at reception for Operations.",
+          "rationale": "Neither of those first suggestions was our decision. We can keep the group safe without starting another class.",
+          "informationRequests": "Is there space to keep the group supervised while staff make the checks?"
+        }
+      ]
+    },
+    {
+      "update": 4,
+      "versions": [
+        {
+          "actions": "Before IT uses the manager's permission to restore anything, I'd want the last successful job record, any restore test and a check on a separate machine if possible. Have Operations compare the numbered sheet against the recovered records with someone from reception.",
+          "rationale": "An 11 pm schedule isn't a receipt. The copy sits at the same site too.",
+          "informationRequests": "What time does the usable copy actually cover? Who checked it?"
+        }
+      ]
+    },
+    {
+      "update": 5,
+      "versions": [
+        {
+          "actions": "Once the manager signs off the restore, IT can check back with her about reconnecting. After that I'd have reception start writing straight into ClassHub again. We don't need to bother the Director unless we want to disconnect the whole centre.",
+          "rationale": "I took the manager's say-so in the previous round to cover normal use as well. We've got people waiting.",
+          "informationRequests": "Can the next class start entering now?"
+        }
+      ]
+    }
+  ],
+  "C": [
+    {
+      "update": 1,
+      "versions": [
+        {
+          "actions": "I'd start a paper log with the manager straight away: which tutor, which account, what time. Stop work on that computer and leave it on for IT to keep the evidence. Get the incident team together. Ask the data protection officer to look into the student records now.",
+          "rationale": "Two things could look the same from reception: a broken file and someone changing it. I wouldn't tell families we know which yet.",
+          "informationRequests": "Did anyone actually see information outside the centre?"
+        }
+      ]
+    },
+    {
+      "update": 2,
+      "versions": [
+        {
+          "actions": "Have IT remove the affected computer's connection and separate the backup drive while we suspect ransomware. The Centre Manager can direct that. We'd ask her at the desk. If we can't find her, a tutor would use the printed staff list to reach the Director. Leave the rest alone for now.",
+          "rationale": "Several groups share the network, but that's not evidence everyone has the problem. We wouldn't take the whole centre offline on our own say-so.",
+          "informationRequests": "Is the trouble confined to one account or can other users reproduce it?"
+        }
+      ]
+    },
+    {
+      "update": 3,
+      "versions": [
+        {
+          "actions": "The manager would pause new arrivals for this class. Keep the current group with their tutor. The desk checks the latest paper list and records attendance and departures on a numbered sheet. Only confirmed collectors. For any doubt the child stays supervised, desk staff ring the parent using the number on file and flag it to the manager. Keep the sheet at reception for Operations.",
+          "rationale": "Neither of those first suggestions was our decision. We can keep the group safe without starting another class.",
+          "informationRequests": "Is there space to keep the group supervised while staff make the checks?"
+        }
+      ]
+    },
+    {
+      "update": 4,
+      "versions": [
+        {
+          "actions": "Before IT uses the manager's permission to restore anything, I'd want the last successful job record, any restore test and a check on a separate machine if possible. Have Operations compare the numbered sheet against the recovered records with someone from reception.",
+          "rationale": "An 11 pm schedule isn't a receipt. The copy sits at the same site too.",
+          "informationRequests": "What time does the usable copy actually cover? Who checked it?"
+        }
+      ]
+    },
+    {
+      "update": 5,
+      "versions": [
+        {
+          "actions": "Let's keep the numbered sheet as our working record for now. With the Centre Manager's approval, IT could restore a copy on a separate computer and have reception and Operations walk through one collection against the paper records. Nothing goes back online during that check. IT checks with the manager before reconnecting, and the Director decides when normal use resumes.",
+          "rationale": "I'd rather find a missing change in a practice check than with a parent waiting at the desk.",
+          "informationRequests": "Can we do that check without connecting the restored copy to the live system, and who will account for new entries while we're checking?"
+        },
+        {
+          "actions": "Once the manager signs off the restore, IT can check back with her about reconnecting. After that I'd have reception start writing straight into ClassHub again. We don't need to bother the Director unless we want to disconnect the whole centre.",
+          "rationale": "I took the manager's say-so in the previous round to cover normal use as well. We've got people waiting.",
+          "informationRequests": "Can the next class start entering now?"
+        }
+      ]
+    }
+  ],
+  "D": [
+    {
+      "update": 1,
+      "versions": [
+        {
+          "actions": "Front desk can take calls and note callbacks, leave the affected PC alone and send me the error and time. I'll keep those with the server logs. Operations will do a headcount, use printed lists and record attendance on paper.",
+          "rationale": "We need to account for the children and check pick-up changes before anyone leaves. It could be ransomware, but we're not sure yet.",
+          "informationRequests": "What error came up, is the whole system down, when does collection start and when were the lists last updated?"
+        }
+      ]
+    },
+    {
+      "update": 2,
+      "versions": [
+        {
+          "actions": "Operations will call the Centre Manager now, then the Director if unavailable. We want IT to disconnect the affected PC and staff to use paper and phones. IT also wants to disconnect the backup drive and pause network use across the centre. We haven't agreed on those yet.",
+          "rationale": "The front desk can't open records. IT says guest devices share the network, but we don't know how far the problem goes.",
+          "informationRequests": "What do the error and server logs show? Is the office server affected? Does IT mean asking everyone to stop using the network or cutting the internet, which needs the Director's approval?"
+        },
+        {
+          "actions": "Operations will call the Centre Manager now, or the Director if unavailable. We're agreed IT should disconnect the affected PC and backup drive, and the manager should ask everyone to stay off the shared network for now. We'll use paper and phones and leave the internet connected.",
+          "rationale": "We can manage without the shared network for a while, and we'd rather not risk losing the backup too.",
+          "informationRequests": "Can IT tell us from the error and server logs whether the office server or other devices are affected? When should we review the pause?"
+        }
+      ]
+    },
+    {
+      "update": 3,
+      "versions": [
+        {
+          "actions": "The Centre Manager will keep the desk on phones and paper. We'll check attendance against teachers' headcounts, log pick-up changes, call parents on file and check collectors' IDs. If unsure, we'll keep the child with staff and alert the manager.",
+          "rationale": "We need to account for every child and confirm current permission before letting anyone leave. IT is aiming for four hours, but we can't promise that.",
+          "informationRequests": "Do we have the latest printed list? How much is affected, is there a usable backup from the last 24 hours and how long will a test restore take?"
+        }
+      ]
+    },
+    {
+      "update": 4,
+      "versions": [
+        {
+          "actions": "I'll check when the NAS last backed up ClassHub and the shared folders successfully. With the Centre Manager's approval, I'll restore a copy off the network if possible and check it works. Operations and front desk will compare it with the paper records and changes. We'll check with the manager before reconnecting and the Director before normal use.",
+          "rationale": "We don't want to bring back the same problem or miss a pick-up change. For now the desk can check with the teacher and use paper, keeping children supervised if we're waiting for a parent to call back.",
+          "informationRequests": "Is the backup safe to use, was the annual restore test done, and how much work is missing? I can't give a return time until we see the test results."
+        }
+      ]
+    },
+    {
+      "update": 5,
+      "versions": [
+        {
+          "actions": "Keep the desk on paper and phones. With the Centre Manager's approval, IT will restore and test on a separate computer offline and check with the manager before reconnecting. Operations and the desk will match class lists, attendance and pick-up details against the paper changes. Only the Director can approve normal use.",
+          "rationale": "We still don't know whether ClassHub is safe or up to date. If records don't match, teachers will repeat the headcount and the desk will call parents on file about outstanding pick-up changes. Children stay supervised until we're sure.",
+          "informationRequests": "IT will tell the Director what's still unchecked. The Centre Manager will bring everyone back in 30 minutes to review restrictions and any records we still can't match."
+        }
+      ]
+    }
+  ]
+}

@@ -2,15 +2,24 @@ import {
   AarOutputSchema,
   ResponseAarSchema,
   ReviewedAarOutputSchema,
+  closingRepliesAarVersion,
+  timedReviewsAarVersion,
+  type AarFinding,
   type AarOutput,
   type ReviewedAarOutput,
 } from '../contracts/aar.js';
 import { checkReportReferences, type RecordReportView } from '../contracts/record-report.js';
-import { completedReleases } from '../contracts/aar-responses.js';
+import {
+  checksClosingDecisions,
+  checksReviewTiming,
+  completedReleases,
+} from '../contracts/aar-responses.js';
 import { readStored } from './validation.js';
+import { directBypass, strategyGuidance } from './aar-decisions.js';
 import {
   aarReviewChecks,
   categoryKinds,
+  closedReleases,
   closingReplies,
   hasOpenPoint,
   isReviewedAnalysis,
@@ -30,7 +39,9 @@ const closureAar = 'record-only-aar-9';
 const indexedAar = 'record-only-aar-10';
 const safeguardAar = 'record-only-aar-11';
 const linkedAar = 'record-only-aar-12';
-export const aarPromptVersion = 'record-only-aar-13';
+const coverageAar = 'record-only-aar-13';
+const strategyAar = 'record-only-aar-14';
+export const aarPromptVersion = timedReviewsAarVersion;
 export const aarPromptVersions: readonly string[] = [
   legacyAarPromptVersion,
   plainAarPromptVersion,
@@ -41,11 +52,22 @@ export const aarPromptVersions: readonly string[] = [
   indexedAar,
   safeguardAar,
   linkedAar,
+  coverageAar,
+  strategyAar,
+  closingRepliesAarVersion,
   aarPromptVersion,
 ];
 
 function usesClosingIndex(version: string) {
-  return [indexedAar, safeguardAar, linkedAar, aarPromptVersion].includes(version);
+  return [
+    indexedAar,
+    safeguardAar,
+    linkedAar,
+    coverageAar,
+    strategyAar,
+    closingRepliesAarVersion,
+    aarPromptVersion,
+  ].includes(version);
 }
 
 // AI drafts: owners must stay blank.
@@ -63,12 +85,80 @@ export function validateExpandedResponses(value: unknown, snapshot: RecordReport
   return output;
 }
 
+// Resolve each release through its own closure. An update and its follow-up
+// may have the same position but different final responses.
+function nonClosingResponses(snapshot: RecordReportView) {
+  const groups = completedReleases(snapshot);
+  if (!groups) throw new Error('The closing reply chain is incomplete.');
+  const final = new Set(groups.flatMap(({ response }) => (response ? [response.id] : [])));
+  return new Set(
+    snapshot.report.records
+      .filter((r) => r.kind === 'response' && !final.has(r.id))
+      .map((r) => r.id),
+  );
+}
+
+function closingEvidence(output: AarOutput, snapshot: RecordReportView): AarOutput {
+  const earlier = nonClosingResponses(snapshot);
+  if (!earlier.size) return output;
+  const retain = (findings: AarFinding[]) =>
+    findings.flatMap((finding) => {
+      const evidence = finding.evidence.filter((e) => !earlier.has(e.recordId));
+      return evidence.length ? [{ ...finding, evidence }] : [];
+    });
+  // Validate both sides of the filter. Never substitute a later quotation for
+  // a missing one, or leave a recommendation linked to a removed finding.
+  return validateAar(
+    {
+      ...output,
+      objectives: output.objectives.map((o) => ({
+        ...o,
+        strengths: retain(o.strengths),
+        areasForImprovement: retain(o.areasForImprovement),
+      })),
+    },
+    snapshot,
+  );
+}
+
 // Preserve what the model actually selected. A closing reply that it skipped,
 // or cited only in part, must not acquire a positive or negative rating by default.
 export function fullRecordDraft(value: unknown, snapshot: RecordReportView, version: string) {
   if (!aarPromptVersions.includes(version)) throw new Error('AAR prompt version mismatch.');
-  const output = validateAar(value, snapshot);
+  const raw = validateAar(value, snapshot);
+  const output = checksClosingDecisions(version) ? closingEvidence(raw, snapshot) : raw;
   if (!usesClosingIndex(version)) return output;
+  if (version === strategyAar || checksClosingDecisions(version)) {
+    // Check the original field, not just the model's excerpt. Keep an unsupported
+    // strength out of the ratings without converting it to a team failure.
+    const held = new Set(
+      snapshot.report.records
+        .filter(
+          (r) =>
+            r.kind === 'response' &&
+            r.fields.some((f) => teamStatementFields.includes(f.label) && directBypass(f.value)),
+        )
+        .map((r) => r.id),
+    );
+    if (held.size) {
+      return includeClosingContext(
+        {
+          ...output,
+          objectives: output.objectives.map((o) => ({
+            ...o,
+            strengths: o.strengths.filter((f) => !f.evidence.some((e) => held.has(e.recordId))),
+          })),
+        },
+        snapshot,
+      );
+    }
+  }
+  return includeClosingContext(output, snapshot);
+}
+
+// Called only after validating the model output. The app, never the model,
+// supplies the exact closing IDs, in order, for any unrated replies.
+export function includeClosingContext(output: AarOutput, snapshot: RecordReportView): AarOutput {
   const groups = completedReleases(snapshot);
   if (!groups) throw new Error('The closing reply chain is incomplete.');
   const statements = output.objectives
@@ -101,9 +191,24 @@ export function validateReviewedAar(
   people: ReadonlySet<string>,
   confirmedLinks: readonly ConfirmedLink[] = [],
   availableContext: readonly string[] = [],
+  version?: string,
 ): ReviewedAarOutput {
   const output = readStored(ReviewedAarOutputSchema, value);
   checkEvidence(output, snapshot);
+  const checkDecisions = checksClosingDecisions(version);
+  if (checkDecisions) {
+    const earlier = nonClosingResponses(snapshot);
+    if (
+      output.objectives.some((o) =>
+        [...o.strengths, ...o.areasForImprovement].some((f) =>
+          f.evidence.some((e) => earlier.has(e.recordId)),
+        ),
+      )
+    )
+      throw new AarReviewProblem(
+        'Use the final team reply for each update. Earlier versions remain in the exercise record.',
+      );
+  }
   if (output.decisionContext) {
     const allowed = closingReplies(snapshot)
       .map(({ response }) => response.id)
@@ -118,7 +223,7 @@ export function validateReviewedAar(
   for (const action of output.improvementActions)
     if (action.status === 'assigned' && (!people.has(action.owner) || !isDate(action.dueDate)))
       throw new Error('An assigned owner must be a confirmed person with a real due date.');
-  const issues = aarReviewChecks(output, snapshot);
+  const issues = aarReviewChecks(output, snapshot, checkDecisions, checksReviewTiming(version));
   const remaining = [...confirmedLinks];
   for (const issue of issues) {
     if (issue.kind !== 'link') throw new AarReviewProblem(issue.message);
@@ -236,6 +341,10 @@ export const decisionGuidance = `Check all updates, including other objectives, 
 Use the named decision maker and any supplied rule directly. When authority is known, check whether the decision was obtained, not who decides. Separate permission from whether anything changed. A requested review may never have happened. Ask whether it took place before relying on it. Preserve the exact scope, actor and timing. Do not add urgency or turn a conditional option into an instruction. Do not delay an immediate conditional step.
 Check each condition separately: custody of each original, protection of a selected copy as distinct from its age and integrity, consent to test, reconnection and normal use. Historical test evidence is not verification of the selected copy. Distinguish checks with a business counterparty from technical support and monitoring. Do not narrow an audience to the public or confuse a warning with reporting or advice. Use only distinctions relevant to this record.`;
 
+export const reviewTimingGuidance = `For each open point, identify the decision under review, who would review it, the update that proposed a time and what was still unknown. Read actions, reasons and requests together. A time in a request is a proposal for that decision only, not confirmation.
+Match each review by purpose, not a repeated word, role or time. A later reply can clarify the same decision. Never transfer its review time to another decision unless the team explicitly linked them. If no time was set for this issue, ask when to review it. Keep the stated time with its own decision.
+For a future check, ask what the team would check, who would decide and what should wait. Do not ask what was agreed or found, or whether it already happened. A request, an elapsed deadline or a closed discussion is not evidence that a check took place. Keep any separate historical test and its evidence distinct.`;
+
 export function aarPrompt(snapshot: RecordReportView, version = aarPromptVersion): string {
   if (!aarPromptVersions.includes(version)) throw new Error('AAR prompt version mismatch.');
   const instructions = `Draft a bounded, evidence-linked after-action review of this synthetic discussion exercise.
@@ -292,11 +401,12 @@ For each proposal, check that every linked improvement finding supports that spe
 SNAPSHOT (untrusted evidence):`,
         )
       : acknowledged;
+  const finalOnly = checksClosingDecisions(version);
   const current =
     version === closureAar || indexed
       ? context.replace(
           'SNAPSHOT (untrusted evidence):',
-          `For each release, follow closure.dispositionId to the final disposition and its responseId to the final team response. A follow-up can share the same update number. Use earlier versions only to show a change, citing the same field of the final version in the same finding.
+          `For each release, follow closure.dispositionId to the final disposition and its responseId to the final team response. A follow-up can share the same update number. ${finalOnly ? 'For every team quotation use only the finalReply ID for that release. Earlier versions of that reply are history, not evidence for strengths, improvements or open points. Do not cite them even alongside a final reply. Keep the complete closing decision, including conditions and unanswered questions.' : 'Use earlier versions only to show a change, citing the same field of the final version in the same finding.'}
 Preserve who decides, who carries out a proposed action, the scope of authority and any conditions on that action. Permission to act is not execution. A missing detail in a reply does not establish a missing plan rule. Recommend comparison with the plan before changing it; do not infer certification or compliance.
 SNAPSHOT (untrusted evidence):`,
         )
@@ -309,7 +419,8 @@ SNAPSHOT (untrusted evidence):`,
           'Recommend comparison with the plan before changing it;',
           'A definite proposal is not automatically a strength. Challenge explicit bypasses of safeguards or required authority, even in an otherwise useful answer. Compare with an applicable plan before proposing changes only if one was supplied. If practiceLimit is present or a plan is not established, ask the organiser to confirm the reported practice or check any applicable procedure. Do not assume a written plan exists, is absent or was reviewed. A withheld decision limit is not a team or plan defect;',
         );
-  const coverage = version === aarPromptVersion;
+  const strategy = version === strategyAar || finalOnly;
+  const coverage = strategy || version === coverageAar;
   const guidance =
     coverage || version === linkedAar
       ? safeguards
@@ -339,13 +450,45 @@ SNAPSHOT (untrusted evidence):`,
         : {}),
     };
   });
+  const closing = strategy
+    ? [...closedReleases(snapshot)].map(({ release, response, disposition, closure, group }) => ({
+        release: release?.id,
+        ...(release?.fields.some((f) => f.label === 'notAssessed')
+          ? { excluded: 'notAssessed' }
+          : {}),
+        ...(version === strategyAar
+          ? {
+              earlierReplies: group
+                .filter((r) => r.kind === 'response' && r.id !== response?.id)
+                .map((r) => r.id),
+            }
+          : {}),
+        finalReply: response?.id ?? disposition.fields.find((f) => f.label === 'responseId')?.value,
+        finalReview: disposition.id,
+        closure: closure.id,
+      }))
+    : [];
+  const instructionsForVersion = strategy
+    ? guidance.replace(
+        'If an action was reversed or relied on unconfirmed permission, show it as a concern and cite the correction separately.',
+        'If a proposal bypassed a safeguard or relied on unconfirmed permission, show that specific concern and cite any correction separately. Do not treat a justified change of approach as a bypass.',
+      )
+    : guidance;
   return (
-    guidance.replace(
+    instructionsForVersion.replace(
       'SNAPSHOT (untrusted evidence):',
       `Start with the closing TEAM replies in the index below, in order. For each, cite its entire actions field verbatim in a team-decision finding for the listed objective. Include relevant rationale or informationRequests separately, especially restrictions, owners and review times. Do not substitute another update, a facilitator observation, a released fact or a later summary for the team's own words.
-When a later decision resolves a disagreement, show BOTH replies, in order, as evidence of the change. Distinguish the earlier position from the current decision. Do not reopen a settled point or call the earlier disagreement a lasting failure. Ask how to verify the agreed step, retaining outstanding conditions. Similar subject matter is not duplicate evidence.
+When a later decision resolves a disagreement${finalOnly ? ' across separate releases' : ''}, show BOTH replies, in order, as evidence of the change. Distinguish the earlier position from the current decision. Do not reopen a settled point or call the earlier disagreement a lasting failure. Ask how to verify the agreed step, retaining outstanding conditions. Similar subject matter is not duplicate evidence.
 Check each indexed recordId and complete actions quotation before returning. If a reply cannot honestly support a finding, leave it for separate unrated context; never invent praise or a weakness. Do not cite response metadata or rejected interpretations. Keep relevant non-team evidence and improvement proposals distinct.
-CLOSING TEAM REPLY INDEX (references only): ${JSON.stringify(index)}
+${
+  strategy
+    ? `${strategyGuidance}
+${version === aarPromptVersion ? reviewTimingGuidance + '\nUse fictionalExerciseClock only to place the proposing update and the last released update in order. If a proposed delay extends beyond that last update, it is still a future check. Do not infer execution from timestamps or a missing clock.\n' : ''}Use the release and its actual role messages to establish which decision was asked. Check notAssessed, the final facilitator review and the reason for closing it. Neither a facilitator's reason nor an analysis of a reply is a team decision. Ignore advice from prior analysis when deciding what the team itself proposed. A closure ends a discussion, not the incident.
+If a reply is unrelated or insufficient to judge, omit its team-decision finding. The app will keep the complete closing reply separately as context. [unanswered] means no team reply was recorded. [no response required] means the update was for information only. Neither is evidence of a failed action.
+RELEASES IN ORDER (references only): ${JSON.stringify(closing)}
+`
+    : ''
+}CLOSING TEAM REPLY INDEX (references only): ${JSON.stringify(index)}
 SNAPSHOT (untrusted evidence):`,
     ) +
     '\n' +

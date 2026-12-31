@@ -1,6 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { PackageDraftSchema, type PackageDraft } from '../contracts/generation.js';
-import { contentHash } from './integrity.js';
+import {
+  PackageDraftSchema,
+  SelectPackageTargetSchema,
+  type PackageDraft,
+  type SelectPackageTarget,
+} from '../contracts/generation.js';
+import { contentHash, fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 
 export function migrateGeneration(db: DatabaseSync): void {
@@ -23,8 +28,57 @@ export function migrateGeneration(db: DatabaseSync): void {
   `);
 }
 
+export function migratePackageSelections(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE package_selections (
+      actor_id TEXT NOT NULL REFERENCES actors(id), revision INTEGER NOT NULL,
+      command_id TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)),
+      content_hash TEXT NOT NULL, selected_at TEXT NOT NULL,
+      PRIMARY KEY(actor_id,revision), UNIQUE(actor_id,command_id)
+    ) STRICT;
+    PRAGMA user_version = 14;
+  `);
+}
+
 export class GenerationStore {
   constructor(private readonly db: DatabaseSync) {}
+
+  // Each immutable selection doubles as a receipt, including an explicit return to the example.
+  selection(actorId: string, commandId?: string) {
+    const row =
+      commandId === undefined
+        ? this.db
+            .prepare(
+              'SELECT * FROM package_selections WHERE actor_id=? ORDER BY revision DESC LIMIT 1',
+            )
+            .get(actorId)
+        : this.db
+            .prepare('SELECT * FROM package_selections WHERE actor_id=? AND command_id=?')
+            .get(actorId, commandId);
+    if (!row) return null;
+    const input = readStored(SelectPackageTargetSchema, JSON.parse(String(row.payload)));
+    const revision = input.expectedSelectionRevision + 1;
+    if (
+      input.commandId !== row.command_id ||
+      revision !== row.revision ||
+      fingerprint({ actorId, input }) !== row.content_hash
+    )
+      throw new Error('Package selection integrity failure.');
+    return { input, revision };
+  }
+
+  select(actorId: string, input: SelectPackageTarget): void {
+    this.db
+      .prepare('INSERT INTO package_selections VALUES (?,?,?,?,?,?)')
+      .run(
+        actorId,
+        input.expectedSelectionRevision + 1,
+        input.commandId,
+        JSON.stringify(input),
+        fingerprint({ actorId, input }),
+        new Date().toISOString(),
+      );
+  }
 
   get(id: string): { draft: PackageDraft; hash: string } | null {
     const row = this.db.prepare('SELECT * FROM package_drafts WHERE id=?').get(id);
@@ -76,19 +130,25 @@ export class GenerationStore {
       .run(actorId, commandId, hash, id);
   }
 
-  isFrozen(id: string, packageHash: string): boolean {
+  isFrozen(id: string, packageHash: string, runId: string): boolean {
     const draft = this.get(id)?.draft;
-    return draft?.status === 'frozen' && draft.frozenPackageHash === packageHash;
+    const locked = draft?.status === 'frozen' && draft.frozenPackageHash === packageHash;
+    return locked && draft.runId === runId;
   }
 
-  recover(): void {
-    for (const draft of this.list().filter((item) => item.status === 'running')) {
+  recover(includeQueued = false): void {
+    for (const draft of this.list().filter(
+      (item) => item.status === 'running' || (includeQueued && item.status === 'queued'),
+    )) {
       this.save(
         {
           ...draft,
           revision: draft.revision + 1,
           status: 'failed',
-          error: 'Generation interrupted. No automatic retry; request a new draft explicitly.',
+          error:
+            draft.status === 'queued'
+              ? 'The app closed before sending this request. Review a new request to try again.'
+              : 'The AI helper stopped before the draft was ready. Review a new request to try again.',
           updatedAt: new Date().toISOString(),
         },
         'interrupted',

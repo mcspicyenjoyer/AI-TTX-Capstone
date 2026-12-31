@@ -43,7 +43,7 @@ export class DebriefService {
           .find((r) => r.id === (previous.result as { id: string }).id)!;
       }
       if (context.run.state !== 'completed')
-        conflict('Record the debrief after the run is completed.');
+        conflict('Record the debrief after the exercise is completed.');
       if (this.store.debriefs.list(runId).length >= 20)
         conflict('The debrief record limit is reached.');
       if (
@@ -60,7 +60,7 @@ export class DebriefService {
             ),
         )
       )
-        invalid('Respondents must be participants in this run.');
+        invalid('Respondents must be participants in this exercise.');
       if (value.participantFeedback.trim() && !value.respondentIds.length)
         invalid('Name the participants whose feedback is summarised.');
       const record: Debrief = {
