@@ -343,6 +343,14 @@ export const familyContent = {
 >;
 export type ThreatFamilyId = (typeof threatFamilyIds)[number];
 export const ransomwareFamilyId: ThreatFamilyId = 'suspected-ransomware-file-unavailability';
+
+// Profile review and scenario selection must agree on what can be prepared without AI.
+export function exerciseOptions(families: GenerationContext['families']) {
+  const eligible = families.filter((item) => item.reviewed && item.applicable);
+  const fileScenario = eligible.find((item) => item.familyId === ransomwareFamilyId);
+  const paths = fileScenario?.targets.filter((item) => item.internalSupportRoleIds?.length) ?? [];
+  return { eligible, fileScenario, paths };
+}
 export function usesInternalReview(version: PackageDraft['branchWordingVersion']) {
   return (
     version === 'decision-evidence-4' ||

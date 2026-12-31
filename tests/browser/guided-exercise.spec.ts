@@ -8,6 +8,76 @@ test.use({ trace: 'off', screenshot: 'off', actionTimeout: 9000 });
 test.describe('AI-assisted start', () => {
   test.use({ subscriptionEnabled: true });
 
+  test('saving an incomplete review asks only for missing support before confirmation', async ({
+    page,
+  }, info) => {
+    test.setTimeout(60000);
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await page.goto('/?guided=1');
+    await signIn(page, access('facilitator'));
+    await click('Prepare a new exercise');
+    await page.getByLabel('Organisation name').fill('Fictional Hall');
+    await page.getByLabel(/What will you start with/).selectOption('answers');
+    await page
+      .getByLabel(/What do you want the team/)
+      .selectOption({ label: 'Agree who to contact first' });
+    await page.getByLabel(/This is an exercise organisation/).check();
+    await click('Continue');
+    await page.getByLabel(/Which business service/).fill('Hall bookings');
+    await page.getByLabel(/Which shared file system/).fill('Office server');
+    await page.getByLabel(/Which internal role/).fill('IT support');
+    await page.getByLabel(/Which role represents/).fill('Reception');
+    await page.getByLabel(/Which other role/).fill('Duty manager');
+    await page.getByLabel(/I checked these statements/).check();
+    await click('Accept answers');
+    await expect(page.getByLabel('Answer for Escalation')).toBeVisible();
+    await page.getByRole('tab', { name: /Statements/ }).click();
+    await page.getByLabel('Statement review decision 2').selectOption('rejected');
+    await page
+      .getByLabel('Reason for these changes')
+      .fill('Check the server assignment separately.');
+    await click('Save review');
+
+    const details = page.getByRole('region', { name: 'Complete the exercise details' });
+    const support = details.getByLabel('Which internal role directly supports Office server?');
+    const confirm = page.getByRole('button', { name: 'Confirm and use this version' });
+    await expect(details).toBeFocused();
+    await expect(details.getByRole('combobox')).toHaveCount(1);
+    await expect(support).toHaveValue('');
+    await expect(page.getByLabel('Answer for Escalation')).toHaveCount(0);
+    await expect(page.getByLabel(/The reviewer has checked the sources/)).toBeDisabled();
+    await expect(confirm).toBeDisabled();
+    await page.screenshot({ path: info.outputPath('missing-support.png') });
+    await page.reload();
+    await page.getByRole('button', { name: /Fictional Hall.*Awaiting review/ }).click();
+    await expect(support).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await support.fill('IT support');
+    await expect(details).toContainText('IT support directly supports Office server.');
+    await expect(page.getByRole('tab', { name: /Statements/ })).toBeDisabled();
+    await expect(confirm).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: info.outputPath('check-answer.png') });
+    await click('Discard answers');
+    await expect(support).toHaveValue('');
+    await support.fill('IT support');
+    await page.getByLabel(/I checked these statements/).check();
+    const added = page.waitForRequest((r) => r.url().endsWith('/answers'));
+    await click('Accept answers');
+    expect((await added).postDataJSON().answers).toEqual({ support: 'IT support' });
+    await expect(details).toHaveCount(0);
+    await expect(confirm).toBeDisabled();
+    await page.getByLabel('Answer for Escalation').selectOption({ label: 'Unknown' });
+    await page.getByLabel(/The reviewer has checked the sources/).check();
+    const confirmation = page.waitForRequest((r) => r.url().endsWith('/confirm'));
+    await click('Confirm and use this version');
+    expect((await confirmation).postDataJSON().forExercise).toBe(true);
+    await expect(page.getByRole('radio', { name: 'Draft with AI' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: /without AI/ })).toBeVisible();
+  });
+
   test('AI leads from an empty installation but the facilitator can cancel and prepare offline', async ({
     page,
   }, info) => {

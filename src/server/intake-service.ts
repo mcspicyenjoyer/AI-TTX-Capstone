@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   IntakeSchema,
+  intakeSourceLimit,
   IntakeSourceSchema,
   ProposalSchema,
   type Intake,
@@ -16,7 +17,8 @@ import {
   type ReviewIntake,
   type ConfirmIntake,
 } from '../contracts/intake.js';
-import type { PackageTarget } from '../contracts/generation.js';
+import { exerciseOptions, type PackageTarget } from '../contracts/generation.js';
+import { assessFamilies, internalSupportLinks } from './threat-library.js';
 import type { Actor, Profile, ProfileView } from '../contracts/profile.js';
 import { Store } from './storage.js';
 import { ProfileService } from './profile-service.js';
@@ -35,6 +37,35 @@ import {
   extractionPrompt,
   extractionProviderSchema,
 } from './extraction-prompt.js';
+
+function reviewedEnvironment(draft: Intake) {
+  const entities = draft.entities
+    .filter((item) => item.review === 'accepted')
+    .map(({ id, kind, name, evidence }) => ({ id, kind, name, evidence }));
+  const claims = draft.claims
+    .filter((item) => item.review === 'accepted')
+    .map(({ id, subjectId, predicate, objectId, value, status, explanation, evidence }) => ({
+      id,
+      subjectId,
+      predicate,
+      objectId,
+      value,
+      status,
+      explanation,
+      evidence,
+    }));
+  return { entities, claims };
+}
+
+function checkScenarios(
+  environment: NonNullable<Profile['environment']>,
+  ai: boolean,
+): NonNullable<IntakeView['scenarioCheck']> {
+  const families = assessFamilies({ environment }).filter((family) => family.reviewed);
+  const { eligible, paths } = exerciseOptions(families);
+  if (eligible.length) return { status: ai || paths.length ? 'ready' : 'needs-ai', gaps: [] };
+  return { status: 'needs-details', gaps: families.map(({ title, unmet }) => ({ title, unmet })) };
+}
 
 function evidenceQuestions(draft: Intake): string[] {
   if (draft.confirmedProfile) return [];
@@ -115,7 +146,7 @@ const idFor = (sourceId: string, unitId: string) =>
   `entity-${createHash('sha256').update(`${sourceId}:${unitId}`).digest('hex').slice(0, 24)}`;
 
 function appendReportedSource(draft: Intake, lines: GuidedLine[], title: string) {
-  if (draft.sources.length >= 10) invalid('A draft can contain up to ten sources.');
+  if (draft.sources.length >= intakeSourceLimit) invalid('A draft can contain up to ten sources.');
   const source: IntakeSource = {
     id: 'source-' + randomUUID(),
     kind: 'setup',
@@ -221,12 +252,17 @@ export class IntakeService {
     const result = this.store.intakes.get(id, revision);
     if (!result) throw new AppError(404, 'NOT_FOUND', 'Preparation draft not found.');
     const { draft } = result;
-    const accepted = draft.entities.filter((item) => item.review === 'accepted');
-    const claims = draft.claims.filter((item) => item.review === 'accepted');
+    const environment = reviewedEnvironment(draft);
+    const { entities: accepted, claims } = environment;
+    const pending = [...draft.entities, ...draft.claims].some((item) => item.review === 'pending');
     // Contradictions block confirmation, so they come first.
     const questions = scalarContradictions(accepted, claims).map((q) => q.slice(0, 500));
     questions.push(...evidenceQuestions(draft));
-    if ([...draft.entities, ...draft.claims].some((item) => item.review === 'pending')) {
+    const scenarioCheck =
+      !draft.confirmedProfile && draft.sources.length && !pending && !questions.length
+        ? checkScenarios(environment, this.subscriptionEnabled)
+        : undefined;
+    if (pending) {
       questions.push('Review the pending items and statements before filling any gaps.');
     } else if (!claims.length) {
       questions.push('Which service is affected, and what does it depend on?');
@@ -247,8 +283,10 @@ export class IntakeService {
       else if (!systems.length) questions.push('Which system does the affected service rely on?');
       else if (
         systems.length === 1 &&
-        !accepted.some((e) => e.kind === 'third-party') &&
-        !claims.some((c) => c.subjectId === systems[0]!.id && c.predicate === 'supported-by')
+        scenarioCheck?.status === 'needs-details' &&
+        !services.some(
+          (service) => internalSupportLinks({ environment }, systems[0]!.id, service.id).length,
+        )
       )
         questions.push(
           'Who directly supports ' +
@@ -278,6 +316,7 @@ export class IntakeService {
     const changes = changedPlanClaims(draft, this.store.intakes.proposals(draft, events));
     return {
       ...result,
+      ...(scenarioCheck ? { scenarioCheck } : {}),
       ...(changes.length ? { planChanges: changes } : {}),
       questions:
         questions.length <= 20
@@ -359,15 +398,19 @@ export class IntakeService {
     input: IntakeCommand,
     action: string,
     requestHash: string,
-    change: (draft: Intake, changes: PlanChange[]) => void,
+    change: (
+      draft: Intake,
+      changes: PlanChange[],
+      scenarioCheck: IntakeView['scenarioCheck'],
+    ) => void,
     rationale: string,
   ): IntakeView {
     return this.store.transaction(() => {
       this.reviewer(actor, id);
       const prior = this.replay(actor, requestHash, input.commandId);
       if (prior) return prior;
-      const { draft, planChanges } = this.current(actor, id, input);
-      change(draft, planChanges ?? []);
+      const { draft, planChanges, scenarioCheck } = this.current(actor, id, input);
+      change(draft, planChanges ?? [], scenarioCheck);
       draft.revision++;
       draft.updatedAt = new Date().toISOString();
       try {
@@ -700,25 +743,11 @@ export class IntakeService {
       input,
       'confirmed',
       fingerprint({ action: 'confirmed', id, input }),
-      (draft, changes) => {
+      (draft, changes, scenarioCheck) => {
         if (!input.acknowledgeUncertainties) invalid('Acknowledge unresolved uncertainty.');
         if ([...draft.entities, ...draft.claims].some((item) => item.review === 'pending'))
           invalid('Review or reject every pending candidate before confirmation.');
-        const entities = draft.entities
-          .filter((item) => item.review === 'accepted')
-          .map(({ id, kind, name, evidence }) => ({ id, kind, name, evidence }));
-        const claims = draft.claims
-          .filter((item) => item.review === 'accepted')
-          .map(({ id, subjectId, predicate, objectId, value, status, explanation, evidence }) => ({
-            id,
-            subjectId,
-            predicate,
-            objectId,
-            value,
-            status,
-            explanation,
-            evidence,
-          }));
+        const { entities, claims } = reviewedEnvironment(draft);
         if (!entities.length || !claims.length)
           invalid(
             'Confirm at least one sourced entity and claim; do not invent information to fill gaps.',
@@ -735,6 +764,12 @@ export class IntakeService {
           );
         const [problem] = evidenceQuestions(draft);
         if (problem) invalid(problem);
+        if (input.forExercise && scenarioCheck?.status !== 'ready')
+          invalid(
+            scenarioCheck?.status === 'needs-ai'
+              ? 'This scenario needs AI. Open this draft with AI on or review the offline option.'
+              : 'Complete the missing exercise details in Review before confirming this profile.',
+          );
         const decisions = input.planReview ?? [];
         const accepted = new Set(claims.map((claim) => claim.id));
         if (

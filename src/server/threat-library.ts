@@ -3,6 +3,8 @@ import { claimWording } from '../contracts/claim-wording.js';
 import type { GeneratedPlan, ThreatFamilyId } from '../contracts/generation.js';
 import type { FamilyAssessment, PathwayClaim, ThreatPathway } from '../contracts/threat.js';
 
+type ScenarioProfile = Pick<Profile, 'environment'>;
+
 // Controlled threat library (ADR-037, ADR-054). Rules use claim predicates and knowledge states,
 // never organisation names, so any confirmed profile with the same structure can be mapped.
 export const threatLibraryVersion = 'threat-library-3' as const;
@@ -101,20 +103,28 @@ const isoTime = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?(Z|[+-]\d{2}:\d{2})/;
 const supplierPredicates: readonly Claim['predicate'][] = ['supported-by', 'monitored-by'];
 const accessPredicates: readonly Claim['predicate'][] = ['access-to', 'connects-to'];
 
-function facts(profile: Profile): Claim[] {
+function facts(profile: ScenarioProfile): Claim[] {
   return (profile.environment?.claims ?? []).filter((claim) => claim.status === 'fact');
 }
-function hasConflict(profile: Profile, subjectId: string, predicate: Claim['predicate']): boolean {
+function hasConflict(
+  profile: ScenarioProfile,
+  subjectId: string,
+  predicate: Claim['predicate'],
+): boolean {
   return !!profile.environment?.claims.some(
     (other) =>
       other.status === 'conflict' && other.subjectId === subjectId && other.predicate === predicate,
   );
 }
-function entities(profile: Profile): Map<string, Entity> {
+function entities(profile: ScenarioProfile): Map<string, Entity> {
   return new Map(profile.environment?.entities.map((entity) => [entity.id, entity]));
 }
 
-export function dependsOnFact(profile: Profile, serviceId: string, systemId: string): boolean {
+export function dependsOnFact(
+  profile: ScenarioProfile,
+  serviceId: string,
+  systemId: string,
+): boolean {
   return facts(profile).some(
     (claim) =>
       claim.predicate === 'depends-on' &&
@@ -149,7 +159,11 @@ export function isReferenceTime(claim: Claim | undefined): boolean {
 
 // Systems and services on the mapped pathway: the target, the selected service, what either
 // depends on, and systems with a confirmed access or connection to the target.
-export function pathwayNodes(profile: Profile, systemId: string, serviceId: string): Set<string> {
+export function pathwayNodes(
+  profile: ScenarioProfile,
+  systemId: string,
+  serviceId: string,
+): Set<string> {
   const known = entities(profile);
   const nodes = new Set([systemId, serviceId]);
   for (const claim of facts(profile)) {
@@ -169,7 +183,11 @@ export function pathwayNodes(profile: Profile, systemId: string, serviceId: stri
   return nodes;
 }
 
-export function supplierLinks(profile: Profile, supplierId: string, nodes: Set<string>): Claim[] {
+export function supplierLinks(
+  profile: ScenarioProfile,
+  supplierId: string,
+  nodes: Set<string>,
+): Claim[] {
   return facts(profile).filter(
     (claim) =>
       (supplierPredicates.includes(claim.predicate) &&
@@ -183,7 +201,7 @@ export function supplierLinks(profile: Profile, supplierId: string, nodes: Set<s
 }
 
 export function internalSupportLinks(
-  profile: Profile,
+  profile: ScenarioProfile,
   systemId: string,
   serviceId: string,
 ): Claim[] {
@@ -202,14 +220,18 @@ export function internalSupportLinks(
   );
 }
 
-export function monitoringFacts(profile: Profile, systemId: string): Claim[] {
+export function monitoringFacts(profile: ScenarioProfile, systemId: string): Claim[] {
   return facts(profile).filter(
     (claim) => claim.predicate === 'monitored-by' && claim.subjectId === systemId,
   );
 }
 
 // Suppliers with confirmed access to the system (ADR-054, data theft through a supplier).
-export function supplierAccess(profile: Profile, systemId: string, current = true): string[] {
+export function supplierAccess(
+  profile: ScenarioProfile,
+  systemId: string,
+  current = true,
+): string[] {
   const known = entities(profile);
   return facts(profile)
     .filter(
@@ -222,7 +244,7 @@ export function supplierAccess(profile: Profile, systemId: string, current = tru
     .map((claim) => claim.subjectId);
 }
 
-export function paymentScopeLinks(profile: Profile, systemId: string, serviceId: string) {
+export function paymentScopeLinks(profile: ScenarioProfile, systemId: string, serviceId: string) {
   const known = entities(profile);
   const confirmed = facts(profile).filter(
     (link) =>
@@ -248,7 +270,7 @@ export function paymentScopeLinks(profile: Profile, systemId: string, serviceId:
 // What a family needs of the target system beyond the shared pathway rules, in order. Empty
 // when every need is met.
 export function familyTargetProblems(
-  profile: Profile,
+  profile: ScenarioProfile,
   familyId: ThreatFamilyId,
   systemId: string,
   serviceId: string | undefined,
@@ -302,7 +324,7 @@ export function familyTargetProblems(
   return problems;
 }
 export function familyTargetProblem(
-  profile: Profile,
+  profile: ScenarioProfile,
   familyId: ThreatFamilyId,
   systemId: string,
   serviceId: string | undefined,
@@ -310,12 +332,12 @@ export function familyTargetProblem(
   return familyTargetProblems(profile, familyId, systemId, serviceId)[0] ?? null;
 }
 
-export function assessFamilies(profile: Profile): FamilyAssessment[] {
+export function assessFamilies(profile: ScenarioProfile): FamilyAssessment[] {
   return (Object.keys(threatFamilies) as ThreatFamilyId[]).map((id) => assessFamily(profile, id));
 }
 
 export function assessFamily(
-  profile: Profile,
+  profile: ScenarioProfile,
   familyId: ThreatFamilyId = 'suspected-ransomware-file-unavailability',
 ): FamilyAssessment {
   const family = threatFamilies[familyId];
@@ -392,9 +414,9 @@ export function assessFamily(
   }
   if (!referenceClaimIds.length && !eligible.some((t) => t.internalSupportRoleIds?.length))
     unmet.push(
-      'Record a confirmed starting date and time with its time zone (for example, 09:00 +08:00).',
+      'For a supplier scenario, record a confirmed starting date and time with its time zone (for example, 2026-11-20T09:00+08:00).',
     );
-  if (people < 3) unmet.push('Identify three different people for the three team roles.');
+  if (people < 3) unmet.push('Identify three different roles for the exercise.');
   return {
     libraryVersion: threatLibraryVersion,
     familyId,

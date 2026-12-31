@@ -8,6 +8,7 @@ import {
   SourceSchema,
 } from './profile.js';
 import { ExtractionJobSchema } from './extraction.js';
+import { FamilyAssessmentSchema } from './threat.js';
 
 const strict = { additionalProperties: false };
 const text = (maxLength: number) => Type.String({ minLength: 1, maxLength, pattern: '\\S' });
@@ -98,6 +99,7 @@ export const InterviewSchema = Type.Object(
   },
   strict,
 );
+export const intakeSourceLimit = 10;
 export const IntakeSchema = Type.Object(
   {
     id: IdSchema,
@@ -110,7 +112,7 @@ export const IntakeSchema = Type.Object(
     updatedAt: Type.String({ format: 'date-time' }),
     interview: Type.Optional(InterviewSchema),
     interviewSourceId: Type.Optional(IdSchema),
-    sources: Type.Array(IntakeSourceSchema, { maxItems: 10 }),
+    sources: Type.Array(IntakeSourceSchema, { maxItems: intakeSourceLimit }),
     ...ProposalSchema.properties,
     planReview: Type.Optional(PlanReviewSchema),
     confirmedProfile: Type.Union([
@@ -127,6 +129,19 @@ export const IntakeViewSchema = Type.Object(
     contentHash: Type.String({ pattern: '^[a-f0-9]{64}$' }),
     extractionAvailable: Type.Boolean(),
     extractionJob: Type.Union([ExtractionJobSchema, Type.Null()]),
+    scenarioCheck: Type.Optional(
+      Type.Object(
+        {
+          status: Type.Union([
+            Type.Literal('ready'),
+            Type.Literal('needs-details'),
+            Type.Literal('needs-ai'),
+          ]),
+          gaps: Type.Array(Type.Pick(FamilyAssessmentSchema, ['title', 'unmet']), { maxItems: 10 }),
+        },
+        strict,
+      ),
+    ),
     questions: Type.Array(text(500), { maxItems: 20 }),
     events: Type.Array(
       Type.Object(
@@ -209,6 +224,7 @@ export const ConfirmIntakeSchema = Type.Object(
   {
     ...command,
     acknowledgeUncertainties: Type.Literal(true),
+    forExercise: Type.Optional(Type.Literal(true)),
     exerciseNotes: ProfileSchema.properties.exerciseNotes,
     planReview: Type.Optional(PlanReviewSchema),
   },

@@ -1299,6 +1299,17 @@ test('an IRP alone can be confirmed; the guide reuses reviewed evidence and neve
     ],
   });
   const guide = sharedFilesGuide(review.draft, {});
+  assert.equal(review.scenarioCheck?.status, 'needs-details');
+  assert.throws(
+    () =>
+      service.confirm(actor, id, {
+        ...command(review),
+        acknowledgeUncertainties: true,
+        forExercise: true,
+      }),
+    /missing exercise details/,
+  );
+  assert.deepEqual(service.get(actor, id), review);
   assert.deepEqual(
     guide.fields.map((field) => field.key),
     ['support'],
@@ -1332,9 +1343,185 @@ test('an IRP alone can be confirmed; the guide reuses reviewed evidence and neve
   assert.ok(!assessFamilies(profile.profile).some((f) => f.applicable));
 });
 
+test('an insurer and a service contact cannot hide missing system support in guided review', async (t) => {
+  const { store, service } = setup(t);
+  const ai = new IntakeService(store, undefined, 5000, true);
+  let v = practiceWithAim(service, 'Decide who coordinates the response.');
+  const id = v.draft.id;
+  v = await service.upload(actor, id, {
+    ...command(v),
+    title: 'Response plan',
+    kind: 'irp',
+    format: 'text',
+    version: '1',
+    synthetic: true,
+    content: Buffer.from(
+      'IT and security supports Bookings. Claims go to Example Insurer.',
+    ).toString('base64'),
+  });
+  const source = v.draft.sources.at(-1)!;
+  const unit = source.units[0]!;
+  const evidence = [{ sourceId: source.id, locator: unit.locator, excerpt: unit.text }];
+  const serviceId = v.draft.entities.find((e) => e.kind === 'service')!.id;
+  const [dependency, support] = v.draft.claims;
+  const review = ai.review(actor, id, {
+    ...command(v),
+    organisationName: v.draft.organisationName,
+    rationale: 'The plan names a service contact, not a system assignment.',
+    entities: [
+      ...v.draft.entities,
+      { id: 'insurer', name: 'Example Insurer', kind: 'third-party', review: 'accepted', evidence },
+    ],
+    claims: [
+      dependency!,
+      { ...support!, review: 'rejected' },
+      { ...support!, id: 'service-contact', subjectId: serviceId, evidence },
+    ],
+  });
+  assert.equal(review.scenarioCheck?.status, 'needs-details');
+  assert.match(review.questions.join(' '), /Who directly supports Booking files/);
+  assert.deepEqual(
+    sharedFilesGuide(review.draft, {}).fields.map((q) => q.key),
+    ['support'],
+  );
+  const confirm = (view: IntakeView) =>
+    ai.confirm(actor, id, {
+      ...command(view),
+      acknowledgeUncertainties: true,
+      forExercise: true,
+    });
+  assert.throws(() => confirm(review), /missing exercise details/);
+  const done = ai.answer(actor, id, {
+    ...command(review),
+    answers: { support: answers.support },
+    synthetic: true,
+    reviewedAnswers: true,
+  });
+  assert.equal(done.scenarioCheck?.status, 'ready');
+  assert.equal(service.get(actor, id).scenarioCheck?.status, 'ready');
+  assert.deepEqual(done.questions, []);
+  assert.equal(done.draft.entities.length, review.draft.entities.length);
+  assert.equal(done.draft.claims.at(-1)?.objectId, support!.objectId);
+  assert.equal(done.draft.claims.at(-1)?.evidence[0]?.sourceId, done.draft.sources.at(-1)?.id);
+  assert.equal(done.draft.sources.at(-1)?.format, 'guided');
+  assert.throws(() => confirm(review), /draft changed/);
+  const result = confirm(done);
+  assert.equal(result.intake.scenarioCheck, undefined);
+  const family = assessFamilies(result.profile.profile).find((item) => item.applicable);
+  assert.deepEqual(family?.referenceClaimIds, []);
+  assert.deepEqual(family?.targets[0]?.internalSupportRoleIds, [support!.objectId]);
+});
+
+test('a disputed support link must be reviewed, not overwritten by a guided answer', (t) => {
+  const { service } = setup(t);
+  const v = practiceWithAim(service, 'Decide who coordinates the response.');
+  const id = v.draft.id;
+  const disputed = service.review(actor, id, {
+    ...command(v),
+    organisationName: v.draft.organisationName,
+    rationale: 'The team disagrees about the support assignment.',
+    entities: v.draft.entities,
+    claims: v.draft.claims.map((c) =>
+      c.predicate === 'supported-by' ? { ...c, status: 'conflict', objectId: null } : c,
+    ),
+  });
+  assert.equal(disputed.scenarioCheck?.status, 'needs-details');
+  assert.match(sharedFilesGuide(disputed.draft, {}).problem, /Statements/);
+  assert.throws(
+    () =>
+      service.answer(actor, id, {
+        ...command(disputed),
+        answers: { support: 'New support role' },
+        synthetic: true,
+        reviewedAnswers: true,
+      }),
+    /Statements/,
+  );
+  assert.deepEqual(service.get(actor, id), disputed);
+});
+
+test('a supplier scenario with a start time needs AI, not a made-up internal role', async (t) => {
+  const { store, service } = setup(t);
+  const ai = new IntakeService(store, undefined, 5000, true);
+  let v = practiceWithAim(service, 'Decide who coordinates the response.');
+  const id = v.draft.id;
+  const start = 'Exercise starts at 2026-11-20T09:00+08:00.';
+  v = await service.upload(actor, id, {
+    ...command(v),
+    title: 'Response plan',
+    kind: 'irp',
+    format: 'text',
+    version: '1',
+    synthetic: true,
+    content: Buffer.from('Alpha and Beta support Booking files. ' + start).toString('base64'),
+  });
+  const source = v.draft.sources.at(-1)!;
+  const unit = source.units[0]!;
+  const evidence = [{ sourceId: source.id, locator: unit.locator, excerpt: unit.text }];
+  const support = v.draft.claims.find((c) => c.predicate === 'supported-by')!;
+  const suppliers = ['Alpha', 'Beta'];
+  const withoutTime = service.review(actor, id, {
+    ...command(v),
+    organisationName: v.draft.organisationName,
+    rationale: 'Checked both support contracts.',
+    entities: [
+      ...v.draft.entities,
+      ...suppliers.map((name) => ({
+        id: name.toLowerCase(),
+        name,
+        kind: 'third-party' as const,
+        review: 'accepted' as const,
+        evidence,
+      })),
+    ],
+    claims: [
+      ...v.draft.claims.map((c) => (c === support ? { ...c, review: 'rejected' as const } : c)),
+      ...suppliers.map((name) => ({
+        ...support,
+        id: 'supports-' + name.toLowerCase(),
+        objectId: name.toLowerCase(),
+        evidence,
+      })),
+    ],
+  });
+  assert.equal(withoutTime.scenarioCheck?.status, 'needs-details');
+  assert.match(withoutTime.scenarioCheck.gaps[0]!.unmet[0]!, /starting date and time/);
+  const review = service.review(actor, id, {
+    ...command(withoutTime),
+    organisationName: v.draft.organisationName,
+    rationale: 'Checked the exercise clock.',
+    entities: withoutTime.draft.entities,
+    claims: [
+      ...withoutTime.draft.claims,
+      { ...support, id: 'clock', predicate: 'description', value: start, objectId: null, evidence },
+    ],
+  });
+  assert.equal(review.scenarioCheck?.status, 'needs-ai');
+  assert.throws(
+    () =>
+      service.confirm(actor, id, {
+        ...command(review),
+        acknowledgeUncertainties: true,
+        forExercise: true,
+      }),
+    /needs AI/,
+  );
+  const online = ai.get(actor, id);
+  assert.equal(online.contentHash, review.contentHash);
+  assert.deepEqual(online.scenarioCheck, { status: 'ready', gaps: [] });
+  assert.deepEqual(online.questions, []);
+  const { profile } = ai.confirm(actor, id, {
+    ...command(online),
+    acknowledgeUncertainties: true,
+    forExercise: true,
+  });
+  assert.ok(assessFamilies(profile.profile).some((f) => f.applicable));
+});
+
 test('guided answers cannot silently accept pending source suggestions', async (t) => {
   const { service } = setup(t);
   const v = await network(service, startPractice(service));
+  assert.equal(v.scenarioCheck, undefined);
   assert.throws(
     () =>
       service.answer(actor, v.draft.id, {

@@ -113,7 +113,12 @@ For AI suggestions, choose Suggest items with AI now. This can send text from
 all sources. Check each suggestion against the original. You can also answer
 the shared-files questions and link supporting passages in Statements.
 Participants may see explanations in a briefing or update. Keep notes private.
-Save your review, leave gaps unknown and choose Confirm and use this version.
+Choose Save review. If no scenario fits yet, Review asks for missing details.
+For example, who supports the server? Check the answer before choosing
+Accept answers. This does not change the plan. If the question does not fit,
+choose Review statements to check the sources. Do not guess. You can return
+to your draft under Saved organisations. Check any planning notes before
+choosing Confirm and use this version.
 
 With AI: Draft with AI is selected for a suitable profile. Check the
 scenario and choose Review AI request.

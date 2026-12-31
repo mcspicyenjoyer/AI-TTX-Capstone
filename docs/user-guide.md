@@ -58,7 +58,9 @@ Choose **Prepare a new exercise**. Name the fictional organisation and choose th
 
 **Checking an answer against a document:** before confirmation, open **Statements** and select the statement. In **Source evidence**, choose the document and search for the relevant words. Use **Add selected evidence** and check the quote. Adding or removing a quote does not rewrite the explanation. Participants may see the explanation in a briefing or update. Leave private notes out. Say what the team reported and what the document actually supports. Moving between a proposal, a fact and an assumption keeps the value or link but asks for a new decision. **Unknown** and **Conflict** clear the unsupported value. Check the decision, give your reason, choose **Save review** and return to **Review**.
 
-Check the planning notes. Use **Unknown** rather than guessing.
+**Complete the exercise details.** Once you have checked all the suggestions, **Save review** opens **Review**. If no scenario fits yet, the app asks for missing details before you confirm. For example, a plan might name the IT team without saying who supports the office server. If your team supports it, select or enter the role, check the statement and choose **Accept answers**. This records what you reported separately from the plan.
+
+If the question does not fit, open **What is missing for each scenario?** and choose **Review statements** to check the evidence. Do not invent a role or a supplier. You can reopen the draft from **Saved organisations**. If a suitable scenario needs AI, reopen the draft with AI on. Check any changes to the plan statements and the planning notes. Use **Unknown** rather than guessing.
 
 - **With AI:** follow [AI-assisted preparation](#ai-assisted-preparation) before confirming the version.
 - **Without AI:** choose **Confirm and use this version** and select **Shared files unavailable, without AI** if offered. Match the service and three different roles, then **Prepare offline draft**. If shared files and internal support do not fit, do not invent them. Use the example or check whether another scenario fits with an approved AI helper.

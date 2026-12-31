@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import {
-  ransomwareFamilyId,
+  exerciseOptions,
   type GeneratePackage,
   type GenerationContext,
   type OpenTemplate,
@@ -24,9 +24,7 @@ export function GuidedDraft({
 }) {
   const { profile, target, families } = context;
   const people = profile?.environment?.entities.filter((item) => item.kind === 'role') ?? [];
-  const eligible = families.filter((item) => item.reviewed && item.applicable);
-  const fileScenario = eligible.find((item) => item.familyId === ransomwareFamilyId);
-  const paths = fileScenario?.targets.filter((item) => item.internalSupportRoleIds?.length) ?? [];
+  const { eligible, fileScenario, paths } = exerciseOptions(families);
   const [method, setMethod] = useState<'ai' | 'offline'>('ai');
   const [selected, setSelected] = useState(paths.length === 1 ? '0' : '');
   const [leadershipId, setLead] = useState('');

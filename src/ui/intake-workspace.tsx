@@ -26,6 +26,7 @@ import {
   ConfirmIntakeResultSchema,
   IntakeListSchema,
   IntakeViewSchema,
+  intakeSourceLimit,
   type GuidedAnswers,
   type Interview,
   type Intake,
@@ -233,6 +234,7 @@ export function IntakeWorkspace({
   const [evidenceVisit, visitEvidence] = useState(0);
   const [expandedItem, setExpandedItem] = useState('');
   const planNext = useRef<HTMLDivElement>(null);
+  const missingDetails = useRef<HTMLElement>(null);
   const extractionStatus = useRef<HTMLDivElement>(null);
   const questionsStart = useRef<HTMLDivElement>(null);
   const [reviewDirty, setDirty] = useState(false);
@@ -322,7 +324,12 @@ export function IntakeWorkspace({
       setLinkedEvidence(null);
       setPickedQuote('');
       setExpandedItem('');
-      setTab(guided && next.draft.confirmedProfile ? 'review' : 'sources');
+      const resumeReview =
+        next.scenarioCheck &&
+        ['reviewed', 'answers-reviewed', 'interview-reviewed'].includes(
+          next.events.at(-1)?.action ?? '',
+        );
+      setTab(guided && (next.draft.confirmedProfile || resumeReview) ? 'review' : 'sources');
       setMode(initialMode(next.draft));
       setOtherKind('network');
       setPublished(null);
@@ -444,7 +451,13 @@ export function IntakeWorkspace({
           setNotice(`Imported ${sourceTitle(imported.title)}.`);
         } else if (command.path.endsWith('/extract') && result.extractionJob) {
           requestAnimationFrame(() => extractionStatus.current?.focus());
-        } else setNotice('Source review draft saved.');
+        } else {
+          setNotice('Source review draft saved.');
+          if (guided && command.path.endsWith('/review') && result.scenarioCheck) {
+            setTab('review');
+            window.scrollTo(0, 0);
+          }
+        }
       }
       setPending(null);
     } catch (cause) {
@@ -537,8 +550,17 @@ export function IntakeWorkspace({
   const pendingDecisions = edit
     ? [...edit.entities, ...edit.claims].filter((item) => item.review === 'pending').length
     : 0;
-  const reviewLocked =
-    unavailable || reviewDirty || answering || checks.length > 0 || pendingDecisions > 0;
+  const reviewed = !reviewDirty && !pendingDecisions && !checks.length;
+  const scenario = guided && reviewed ? view?.scenarioCheck : undefined;
+  const needsDetails = scenario && scenario.status !== 'ready';
+  const readyForReview =
+    reviewed && (!guided || !!edit?.confirmedProfile || scenario?.status === 'ready');
+  useEffect(() => {
+    if (tab !== 'review' || !needsDetails) return;
+    missingDetails.current?.focus({ preventScroll: true });
+    missingDetails.current?.scrollIntoView({ block: 'nearest' });
+  }, [tab, needsDetails, view?.draft.id]);
+  const reviewLocked = unavailable || answering || !readyForReview;
   const changes = view?.planChanges ?? [];
   const completeReview = changes.every(({ original }) =>
     planReview.some((item) => item.claimId === original.id),
@@ -686,6 +708,27 @@ export function IntakeWorkspace({
       if (alive.current) setBusy(false);
     }
   }
+  const answerForm = edit && (
+    <IntakeAnswers
+      draft={edit}
+      answers={answers}
+      locked={locked || reviewDirty || planReview.length > 0}
+      change={(next) => {
+        setNotice('');
+        setAcknowledged(false);
+        setAnswers(next);
+      }}
+      submit={(visible) =>
+        void send(
+          command('answers', {
+            answers: visible,
+            reviewedAnswers: true,
+            synthetic: true,
+          }),
+        )
+      }
+    />
+  );
   return (
     <section className="intake-workspace">
       {ai.dialog}
@@ -861,7 +904,7 @@ export function IntakeWorkspace({
                     role="tab"
                     aria-selected={tab === name}
                     className={tab === name ? 'active' : ''}
-                    disabled={answering && name !== 'sources'}
+                    disabled={answering && name !== tab}
                     onClick={() => setTab(name)}
                   >
                     {name === 'sources'
@@ -1003,24 +1046,7 @@ export function IntakeWorkspace({
                           Start with a response plan instead
                         </button>
                       )}
-                      <IntakeAnswers
-                        draft={edit}
-                        answers={answers}
-                        locked={locked || reviewDirty || planReview.length > 0}
-                        change={(next) => {
-                          setNotice('');
-                          setAnswers(next);
-                        }}
-                        submit={(visible) =>
-                          void send(
-                            command('answers', {
-                              answers: visible,
-                              reviewedAnswers: true,
-                              synthetic: true,
-                            }),
-                          )
-                        }
-                      />
+                      {answerForm}
                     </>
                   )}
                   {(mode === 'plan' || mode === 'file' || mode === 'guided') &&
@@ -1740,6 +1766,54 @@ export function IntakeWorkspace({
                         ? 'Questions still to resolve'
                         : 'Profile review'}
                   </h3>
+                  {needsDetails && (
+                    <section
+                      className="plan-next guide-details"
+                      ref={missingDetails}
+                      tabIndex={-1}
+                      aria-labelledby="missing-heading"
+                    >
+                      <h4 id="missing-heading">Complete the exercise details</h4>
+                      {scenario.status === 'needs-ai' ? (
+                        <p>
+                          This scenario needs AI. Your draft is saved. Open it with AI on, or use
+                          the offline option if your own team supports the shared files.
+                        </p>
+                      ) : (
+                        <p>{scenario.gaps[0]?.unmet[0]}</p>
+                      )}
+                      {edit.exerciseAim && edit.sources.length < intakeSourceLimit ? (
+                        answerForm
+                      ) : (
+                        <p>Review the people, resources and statements in the existing sources.</p>
+                      )}
+                      {!!scenario.gaps.length && (
+                        <details>
+                          <summary>What is missing for each scenario?</summary>
+                          {scenario.gaps.map(({ title, unmet }) => (
+                            <div key={title}>
+                              <strong>{title}</strong>
+                              <ul>
+                                {unmet.map((item) => (
+                                  <li key={item}>{item}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </details>
+                      )}
+                      <div className="run-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          disabled={answering || unavailable}
+                          onClick={() => setTab('claims')}
+                        >
+                          Review statements
+                        </button>
+                      </div>
+                    </section>
+                  )}
                   {guided && edit.claims.length > 0 && (
                     <ul className="guide-claims">
                       {edit.claims
@@ -1754,7 +1828,7 @@ export function IntakeWorkspace({
                     <input
                       value={edit.organisationName}
                       maxLength={120}
-                      disabled={locked}
+                      disabled={locked || answering}
                       onChange={(event) =>
                         update((draft) => {
                           draft.organisationName = event.target.value;
@@ -1762,7 +1836,7 @@ export function IntakeWorkspace({
                       }
                     />
                   </label>
-                  {!reviewDirty && !!otherQuestions?.length && (
+                  {!reviewDirty && !needsDetails && !!otherQuestions?.length && (
                     <ul className="run-references">
                       {otherQuestions.map((question) => (
                         <li key={question}>{reviewQuestion(question)}</li>
@@ -1780,7 +1854,7 @@ export function IntakeWorkspace({
                     </span>
                     {pendingDecisions > 0 && <strong>Awaiting review: {pendingDecisions}</strong>}
                   </p>
-                  {!reviewDirty && !pendingDecisions && !checks.length && changes.length > 0 && (
+                  {readyForReview && changes.length > 0 && (
                     <PlanChanges
                       draft={edit}
                       changes={changes}
@@ -1794,7 +1868,10 @@ export function IntakeWorkspace({
                       restore={(original) => {
                         const restored = update((next) => {
                           const index = next.claims.findIndex((item) => item.id === original.id);
-                          next.claims[index] = { ...structuredClone(original), review: 'pending' };
+                          next.claims[index] = {
+                            ...structuredClone(original),
+                            review: 'pending',
+                          };
                         });
                         if (restored) openStatement(original.id);
                       }}
@@ -1804,7 +1881,7 @@ export function IntakeWorkspace({
                   <ExerciseNotes notes={edit.exerciseNotes} />
                   {!edit.confirmedProfile ? (
                     <>
-                      {!reviewDirty && !pendingDecisions && !checks.length && completeReview && (
+                      {readyForReview && completeReview && (
                         <AimQuestions
                           questions={prompts}
                           notes={notes}
@@ -1842,6 +1919,7 @@ export function IntakeWorkspace({
                             void send(
                               command('confirm', {
                                 acknowledgeUncertainties: true,
+                                ...(guided ? { forExercise: true } : {}),
                                 ...(notes.length ? { exerciseNotes: notes } : {}),
                                 ...(planReview.length ? { planReview } : {}),
                               }),
