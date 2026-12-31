@@ -210,6 +210,37 @@ test('a diagram label, a clipped qualification or an edited link cannot join dir
   assert.equal(separate.length, 6);
 });
 
+test('bulk review keeps clipped questions and surrounding qualifications out of a group', () => {
+  const saved = suggestions(6);
+  for (const item of saved.entities) {
+    item.review = 'accepted';
+    item.evidence[0]!.excerpt = item.name;
+  }
+  const units = saved.sources[0]!.units;
+  const links = saved.claims;
+  for (const link of links) {
+    const ref = link.evidence[0]!;
+    ref.excerpt = ref.excerpt.slice(0, -1);
+  }
+  units[0]!.text = 'Bookings 1 depends on Office server? No, it moved to another system.';
+  units[1]!.text = 'Bookings 2 depends on Office server! That was a mistake.';
+  units[2]!.text = 'Previous arrangement. Bookings 3 depends on Office server.';
+  units[3]!.text = 'Bookings 4 depends on Office server. Only during maintenance.';
+  units[4]!.text = 'Bookings 5 depends on Office server';
+  units[5]!.text = 'Bookings 6 depends on\nOffice server.';
+  const draft = structuredClone(saved);
+  const { groups, separate } = reviewQueue(draft, saved, []);
+  assert.deepEqual(
+    groups.map((group) => group.rows),
+    [links.slice(4)],
+  );
+  assert.deepEqual(separate, links.slice(0, 4));
+  decideSuggestions(draft, groups[0]!.rows, 'accepted');
+  assert.deepEqual(draft.claims.slice(0, 4), links.slice(0, 4));
+  links[4]!.explanation = 'Does this still rely on Office server?';
+  assert.equal(reviewQueue(saved, saved, []).groups.length, 0);
+});
+
 test('the review flags incompatible targets before a save and clears them only after a decision', () => {
   const draft = suggestions();
   for (const item of draft.entities) item.review = 'accepted';

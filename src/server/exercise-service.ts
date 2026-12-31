@@ -85,7 +85,7 @@ export class ExerciseService {
     return { run, definition, hash, members, member, assignmentHash: fingerprint(members) };
   }
 
-  list(actor: Actor, track: Track, room?: string): RunList {
+  list(actor: Actor, track: Track, room?: string, includeCompletion = false): RunList {
     const ids = room
       ? track === 'technical'
         ? [room]
@@ -93,7 +93,19 @@ export class ExerciseService {
       : this.store.exercises.listRunIds(actor.id, track);
     return ids.map((id) => {
       const { run, definition } = this.context(actor, track, id, false);
-      return { id, track, title: definition.title, state: run.state, kind: definition.kind };
+      // Older clients reject extra fields. Only the facilitator's history asks for this date.
+      const completedAt =
+        includeCompletion && actor.role === 'facilitator' && run.state === 'completed'
+          ? this.store.outcomes.completion(id)?.recordedAt
+          : undefined;
+      return {
+        id,
+        track,
+        title: definition.title,
+        state: run.state,
+        kind: definition.kind,
+        ...(completedAt && { completedAt }),
+      };
     });
   }
 

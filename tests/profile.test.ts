@@ -133,6 +133,26 @@ test('interpreted browser validation uses the same strict contract and date-time
   invalidDate.profile.createdAt = '2026-02-30T00:00:00Z';
   assert.throws(() => readResponse(ProfileViewSchema, invalidDate));
 });
+test('saved profiles and browser replies count planning notes in Unicode code points', () => {
+  const withNote = (detail: unknown) => ({
+    ...snapshot,
+    profile: {
+      ...snapshot.profile,
+      exerciseNotes: [{ topic: 'authority', status: 'reported', detail }],
+    },
+  });
+  const character = '\u{20000}';
+  for (const detail of ['x'.repeat(239) + character, character.repeat(240)]) {
+    const view = withNote(detail);
+    assert.deepEqual(readProfile(view.profile), view.profile);
+    assert.deepEqual(readResponse(ProfileViewSchema, view), view);
+  }
+  for (const detail of [character.repeat(241), 'x'.repeat(241), '', '  ', 1, null]) {
+    const view = withNote(detail);
+    assert.throws(() => readProfile(view.profile));
+    assert.throws(() => readResponse(ProfileViewSchema, view));
+  }
+});
 test('facilitator role without profile membership does not grant access', () => {
   const store = new Store(join(directory, 'ttx.sqlite'));
   try {

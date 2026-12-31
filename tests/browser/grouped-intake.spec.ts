@@ -70,26 +70,20 @@ function proposal(): ExtractionOutput {
       ]),
     ],
     claims: [
-      link(
-        'classhub',
-        'office-server',
-        's1u3',
-        register,
-        'The service register lists the office server.',
-      ),
+      link('classhub', 'office-server', 's1u3', register, 'ClassHub runs on the office server.'),
       link(
         'shared-folders',
         'office-server',
         's1u3',
         'Shared folders Teaching materials, student files and admin records Office server IT Executive',
-        'The register lists the same server for the shared folders.',
+        'Shared folders reside on the office server.',
       ),
       link(
         'centre-website',
         'public-web-server',
         's2u1',
         'Public web server Centre website; links to BookSlot and FeeLink',
-        'The diagram places the website on the public web server.',
+        'Centre website runs on the public web server. The diagram does not give an approval role.',
       ),
       {
         ...link(
@@ -174,6 +168,40 @@ test('check the two documents in groups, correct a limit and confirm the exact r
       network: resolve(folder, '01-Merlion-Network-Diagram.pdf'),
     });
     const current = () => service.get(actor, intakeId!).draft;
+    const next = page.getByRole('region', { name: 'Next step after importing the plan' });
+    await expect(next.getByRole('button').first()).toHaveAccessibleName('Suggest items with AI');
+    await expect(next.locator('button.primary')).toHaveCount(1);
+    await expect(next.getByRole('button')).toHaveCount(2);
+    await expect(page.getByRole('tab', { name: '17 guiding questions' })).toBeEnabled();
+    await expect(page.getByRole('tab', { name: 'People and resources (0)' })).toBeEnabled();
+    await expect(next.getByRole('button', { name: /Answer five questions/ })).toBeEnabled();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await capture('00-import');
+    await click('Suggest items with AI');
+    const preview = page.getByRole('dialog', { name: 'Review AI request' });
+    const scope = preview.getByRole('region', { name: 'Sources in this request' });
+    await expect(scope).toContainText('2 sources in this request');
+    await expect(scope.getByRole('listitem')).toHaveCount(2);
+    for (const [index, source] of current().sources.entries()) {
+      const line = scope.getByRole('listitem').nth(index);
+      await expect(line).toContainText(source.title);
+      await expect(line).toContainText(source.units.length + ' passage');
+    }
+    await expect(preview).toContainText('The original files are not included');
+    await expect(scope.getByText(/PDF text order/).filter({ visible: true })).toHaveCount(1);
+    await capture('00-preview');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await capture('00-preview-mobile');
+    await scope.getByText('All text and source details').click();
+    const passages = scope.locator('details dt:text-is("Text") + dd');
+    await expect(passages.first()).toBeVisible();
+    expect(await passages.allTextContents()).toEqual(
+      current().sources.flatMap((source) => source.units.map((unit) => unit.text)),
+    );
+    await page.keyboard.press('Escape');
+    await expect(preview).toBeHidden();
+    expect(jobs.claim()).toBeNull();
+    await page.setViewportSize({ width: 1410, height: 970 });
     await click('Suggest items with AI');
     await approveAi(page, /SOURCE PACKET/);
     await expect(page.getByText('AI suggestions: Waiting to start')).toBeVisible();
@@ -196,6 +224,7 @@ test('check the two documents in groups, correct a limit and confirm the exact r
     const count = (n: number) =>
       expect(review.getByRole('status')).toHaveText(n + ' of 24 checked');
     await count(0);
+    await expect(review.getByText('3 name decisions left')).toBeVisible();
     await expect(page.locator('.intake-source-pane')).toHaveCount(0);
     await expect(review).not.toContainText(/text segment|Linked passage|Passage \d+ of/);
     await expect(page.getByRole('tab', { name: 'Review', exact: true })).toHaveAttribute(
@@ -242,11 +271,31 @@ test('check the two documents in groups, correct a limit and confirm the exact r
     await capture('02-mobile');
     await keep('People and roles');
     await count(16);
+    await expect(review.getByText('8 statement decisions left')).toBeVisible();
     const separate = review.getByRole('region', { name: 'Check separately' });
     const row = (text: string) => separate.getByRole('listitem').filter({ hasText: text });
     // A table or diagram in plain text can put unrelated names next to each other.
     await expect(review.getByRole('button', { name: /^Keep these/ })).toHaveCount(0);
     await expect(separate.getByRole('listitem')).toHaveCount(8);
+    await expect(separate.getByRole('heading', { name: 'Office server' })).toBeVisible();
+    const dependency = row('ClassHub runs on the office server.');
+    await expect(
+      dependency.getByText('ClassHub runs on the office server.', { exact: true }),
+    ).toBeVisible();
+    await expect(dependency.getByText(/ClassHub depends on Office server/)).toBeHidden();
+    await dependency.getByText('Full suggestion').click();
+    await expect(
+      dependency.getByText(
+        'ClassHub depends on Office server. ClassHub runs on the office server.',
+      ),
+    ).toBeVisible();
+    await dependency.getByText('Full suggestion').click();
+    await expect(row('Shared folders reside').getByText('Full suggestion')).toBeVisible();
+    await expect(
+      row('Centre website depends on').getByText(/does not give an approval role/),
+    ).toBeVisible();
+    await expect(row('Centre website depends on').getByText('Full suggestion')).toHaveCount(0);
+    await count(16);
     await expect(row('disconnection').getByRole('button', { name: 'Keep' })).toHaveCount(0);
     await expect(row('disconnection')).toContainText('Keep that limit');
     await expect(row('disconnection').locator('blockquote')).toHaveText(director);
@@ -311,7 +360,12 @@ test('check the two documents in groups, correct a limit and confirm the exact r
       .getByLabel('Reason for these changes')
       .fill('Restored the internet limit and checked the open test result.');
     await click('Save review');
+    const details = page.getByRole('region', { name: 'Complete the exercise details' });
     await page.getByLabel(/Which business service would be disrupted/).fill('ClassHub');
+    await expect(details.getByText(/suppliers?/i).filter({ visible: true })).toHaveCount(0);
+    await details.getByText('What is missing for each scenario?').click();
+    await expect(details.getByText(/suppliers?/i).first()).toBeVisible();
+    await details.getByText('What is missing for each scenario?').click();
     await page
       .getByLabel(/Which internal role directly supports Office server/)
       .fill('IT Executive');
@@ -319,18 +373,60 @@ test('check the two documents in groups, correct a limit and confirm the exact r
     await click('Accept answers');
     await expect(page.getByLabel(/The reviewer has checked/)).toBeDisabled();
     await page.getByLabel('Reason for statement 5').selectOption('corrected');
-    await page.getByLabel('Answer for Escalation').selectOption({ label: 'Unknown' });
-    await page.getByLabel(/The reviewer has checked/).check();
+    const note = page.getByRole('textbox', { name: /Which role should be contacted/ });
+    const acknowledge = page.getByLabel(/The reviewer has checked/);
+    const original =
+      'Staff tell the Centre Manager immediately, in person or by phone. If the Centre Manager cannot be reached, report directly to the Director. Outside office hours, call the Centre Manager. This changes who receives the report, not who can approve a change.';
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(note).toHaveAccessibleDescription('0 / 240 characters');
+    await note.focus();
+    await page.keyboard.insertText(original);
+    await expect(note).toHaveValue(original);
+    await expect(note).toHaveAttribute('aria-invalid', 'true');
+    await expect(note).toHaveAccessibleDescription(
+      'Shorten this note by 14 characters. 254 / 240 characters',
+    );
+    await expect(acknowledge).toBeDisabled();
+    await expect(confirm).toBeDisabled();
+    await note.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await capture('06-note-mobile');
+    await page.setViewportSize({ width: 1410, height: 970 });
+    await note.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await capture('06-note');
+    const revised = original.replace(
+      'This changes who receives the report',
+      'It changes who is told',
+    );
+    await note.fill(revised);
+    await expect(note).toHaveAccessibleDescription('240 / 240 characters');
+    await acknowledge.check();
+    await note.fill(revised + '!');
+    await expect(note).toHaveAccessibleDescription(
+      'Shorten this note by 1 character. 241 / 240 characters',
+    );
+    await expect(acknowledge).not.toBeChecked();
+    await expect(confirm).toBeDisabled();
+    await note.fill(revised);
+    await acknowledge.check();
     expect(current().confirmedProfile).toBeNull();
+    expect(current().exerciseNotes).toBeUndefined();
     await capture('06-before-confirm');
     await confirm.click();
     await expect(page.getByRole('radio', { name: 'Draft with AI' })).toBeChecked();
     const final = current();
+    expect(final.exerciseNotes).toEqual([
+      { topic: 'escalation', status: 'reported', detail: revised },
+    ]);
     const ref = final.confirmedProfile!;
     const environment = store.profile(ref.profileId, ref.revisionId)!.profile.environment!;
     expect(environment.entities).toHaveLength(15);
     expect(environment.entities.map((item) => item.name)).not.toContain('FeeLink');
     expect(environment.claims).toHaveLength(9);
+    expect(environment.claims[0]).toMatchObject({
+      predicate: 'depends-on',
+      explanation: 'ClassHub runs on the office server.',
+      evidence: [{ excerpt: register }],
+    });
     expect(environment.claims[4]).toMatchObject({
       value: correction,
       status: 'fact',
@@ -349,9 +445,10 @@ test('check the two documents in groups, correct a limit and confirm the exact r
       access('facilitator'),
       async (step) => {
         if (step === 'overview') await capture('07-package');
+        if (step === 'waiting') await capture('07-waiting');
         if (step === 'participant') {
           await expect(page.locator('.participant-shell')).not.toContainText(
-            /Focus on records|Restored the internet limit|Organisation summary|Changes to plan statements/,
+            /Focus on records|Restored the internet limit|Organisation summary|Changes to plan statements|It changes who is told/,
           );
         }
         if (step === 'reviewed') await capture('08-report');
@@ -547,6 +644,88 @@ test('63 suggestions: direct links can share a decision but duties and conflicti
     await expect(separate.getByText(/Estimating was left out/)).toHaveCount(2);
     await expect(separate.getByRole('button', { name: 'Keep', exact: true })).toHaveCount(0);
     expect(service.get(actor, id).draft).toEqual(actual.draft);
+  } finally {
+    store.close();
+  }
+});
+
+test('a clipped question stays pending when the facilitator keeps other dependencies', async ({
+  page,
+  exerciseServer,
+}) => {
+  const store = new Store(join(exerciseServer, 'ttx.sqlite'));
+  try {
+    const service = new IntakeService(store);
+    const actor = store.loginIdentity('facilitator')!.actor;
+    const created = service.create(actor, {
+      commandId: 'create',
+      organisationName: 'Practice office',
+      exerciseAim: 'Keep essential work running',
+      synthetic: true,
+    });
+    const { id } = created.draft;
+    const names = ['Bookings', 'Payroll', 'Billing'];
+    const quotes = names.map((name) => name + ' depends on Office server');
+    const question = quotes[0] + '? No, bookings moved to another system.';
+    const source = await service.upload(actor, id, {
+      commandId: 'upload',
+      expectedRevision: created.draft.revision,
+      expectedHash: created.contentHash,
+      title: 'Office response plan',
+      kind: 'irp',
+      version: '1',
+      format: 'text',
+      content: Buffer.from([question, ...quotes.slice(1)].join('\n')).toString('base64'),
+      synthetic: true,
+    });
+    const evidence = (index: number, excerpt: string) => [
+      { sourceId: source.draft.sources[0]!.id, locator: 'line ' + (index + 1), excerpt },
+    ];
+    service.review(actor, id, {
+      commandId: 'review',
+      expectedRevision: source.draft.revision,
+      expectedHash: source.contentHash,
+      organisationName: source.draft.organisationName,
+      rationale: 'Checked names. The links still need review.',
+      entities: [...names, 'Office server'].map((name, i) => ({
+        id: 'n' + i,
+        kind: i === names.length ? 'system' : 'service',
+        name,
+        review: 'accepted',
+        evidence: evidence(i === names.length ? 1 : i, name),
+      })),
+      claims: quotes.map((excerpt, i) => ({
+        id: 's' + i,
+        subjectId: 'n' + i,
+        predicate: 'depends-on',
+        objectId: 'n3',
+        status: 'fact',
+        value: null,
+        review: 'pending',
+        explanation: excerpt,
+        evidence: evidence(i, excerpt),
+      })),
+    });
+    await page.goto('/?guided=1');
+    await signIn(page, access('facilitator'));
+    await page.getByRole('button', { name: /Practice office.*Awaiting review/ }).click();
+    const group = page.getByRole('region', { name: 'Service dependencies' });
+    await expect(group.locator('blockquote')).toHaveText(quotes.slice(1));
+    await group.getByRole('button', { name: 'Keep these 2 dependencies' }).click();
+    const separate = page.getByRole('region', { name: 'Check separately' });
+    await separate.getByRole('button', { name: 'Response plan, line 1' }).click();
+    await expect(page.getByRole('dialog').locator('pre')).toHaveText(question);
+    await page.getByRole('button', { name: 'Close source' }).click();
+    await page.getByLabel('Reason for these changes').fill('Check where bookings moved.');
+    await page.getByRole('button', { name: 'Save review' }).click();
+    await expect(page.getByText('Source review draft saved.')).toBeVisible();
+    expect(service.get(actor, id).draft.claims.map((c) => c.review)).toEqual([
+      'pending',
+      'accepted',
+      'accepted',
+    ]);
+    await separate.getByRole('button', { name: /^Leave out Bookings/ }).click();
+    await expect(page.getByText('Left out (1)')).toBeVisible();
   } finally {
     store.close();
   }

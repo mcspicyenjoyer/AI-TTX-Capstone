@@ -29,6 +29,7 @@ export function PlanChanges({
   draft,
   changes,
   decisions,
+  canRecordReasons,
   change,
   locked,
   edit,
@@ -38,6 +39,7 @@ export function PlanChanges({
   draft: Intake;
   changes: PlanChange[];
   decisions: PlanReview;
+  canRecordReasons: boolean;
   change: (decisions: PlanReview) => void;
   locked: boolean;
   edit: (id: string) => void;
@@ -53,7 +55,7 @@ export function PlanChanges({
   return (
     <section className="intake-checks plan-changes" aria-label="Changes to plan statements">
       <h3>Changes to plan statements</h3>
-      {!frozen && (
+      {!frozen && canRecordReasons && (
         <p role="status">
           Reasons selected: {decisions.length} of {changes.length}. The source plan is unchanged.
         </p>
@@ -124,29 +126,34 @@ export function PlanChanges({
                     <p>{decision && reasons[decision]}</p>
                   ) : (
                     <div className="check-actions">
-                      <label>
-                        Reason for statement {number}
-                        <select
-                          disabled={locked}
-                          value={decision ?? ''}
-                          onChange={(event) => {
-                            const value = event.target.value as PlanReview[number]['decision'] | '';
-                            const remaining = decisions.filter((item) => item.claimId !== id);
-                            change(
-                              value ? [...remaining, { claimId: id, decision: value }] : remaining,
-                            );
-                          }}
-                        >
-                          <option value="">Choose a reason</option>
-                          {Object.entries(reasons).map(([value, label]) =>
-                            excluded && value === 'corrected' ? null : (
-                              <option key={value} value={value}>
-                                {label}
-                              </option>
-                            ),
-                          )}
-                        </select>
-                      </label>
+                      {canRecordReasons && (
+                        <label>
+                          Reason for statement {number}
+                          <select
+                            disabled={locked}
+                            value={decision ?? ''}
+                            onChange={(event) => {
+                              const value = event.target.value as
+                                PlanReview[number]['decision'] | '';
+                              const remaining = decisions.filter((item) => item.claimId !== id);
+                              change(
+                                value
+                                  ? [...remaining, { claimId: id, decision: value }]
+                                  : remaining,
+                              );
+                            }}
+                          >
+                            <option value="">Choose a reason</option>
+                            {Object.entries(reasons).map(([value, label]) =>
+                              excluded && value === 'corrected' ? null : (
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </label>
+                      )}
                       <button
                         type="button"
                         className="secondary"

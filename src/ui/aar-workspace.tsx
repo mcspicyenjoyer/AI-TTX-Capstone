@@ -35,7 +35,13 @@ import {
   localResponsesVersion,
   supportingNotes,
 } from '../contracts/aar-responses.js';
-import { citationFields, findingDefault, sourceFits, startFollowUp } from './aar-draft.js';
+import {
+  citationFields,
+  findingDefault,
+  numberedFindings,
+  sourceFits,
+  startFollowUp,
+} from './aar-draft.js';
 import { ApiError, request } from './api.js';
 import { useAiReview } from './ai-review.js';
 import { date } from './exercise-format.js';
@@ -77,6 +83,7 @@ const categoryLabels: Record<AarFinding['category'], string> = {
 };
 function Finding({
   value,
+  reference,
   snapshot,
   positions,
   limits,
@@ -90,6 +97,7 @@ function Finding({
   remove,
 }: {
   value: AarFinding;
+  reference: string;
   snapshot: RecordReportView;
   positions: number[];
   limits: ReturnType<typeof responseLimits>;
@@ -110,6 +118,7 @@ function Finding({
     <div className="aar-finding" data-finding-id={value.id}>
       {editing ? (
         <div className="run-actions">
+          <strong>{reference}</strong>
           <select
             aria-label="Finding category"
             value={value.category}
@@ -144,7 +153,9 @@ function Finding({
           </button>
         </div>
       ) : (
-        <h5>{categoryLabels[value.category]}</h5>
+        <h5>
+          {reference} / {categoryLabels[value.category]}
+        </h5>
       )}
       {context && <p>{context}</p>}
       {value.evidence.map((evidence, index) => {
@@ -602,8 +613,8 @@ function AarReview({
       });
   }
   const findings = output.objectives.flatMap((o) => o.areasForImprovement);
-  const findingCount =
-    findings.length + output.objectives.reduce((total, o) => total + o.strengths.length, 0);
+  const { labels } = numberedFindings(output);
+  const findingCount = labels.size;
   const unassigned = output.improvementActions.filter(
     (action) => action.status === 'proposed',
   ).length;
@@ -689,6 +700,81 @@ function AarReview({
           </button>
         )}
       </div>
+    );
+  }
+  function actionEvidence(action: ImprovementAction, index: number) {
+    const linkedRecords = new Map<string, Set<string>>();
+    for (const finding of findings) {
+      if (!action.findingIds.includes(finding.id)) continue;
+      for (const { recordId } of finding.evidence) {
+        const references = linkedRecords.get(recordId) ?? new Set<string>();
+        references.add(labels.get(finding.id)!);
+        linkedRecords.set(recordId, references);
+      }
+    }
+    const atLimit = action.findingIds.length >= 4;
+    return (
+      <>
+        {[...linkedRecords].map(([id, references]) => {
+          const source = snapshot.report.records.find((r) => r.id === id);
+          return (
+            <Citation
+              key={id}
+              id={id}
+              label={
+                source &&
+                [...references].join(', ') +
+                  ' / ' +
+                  (source.position ? 'Update ' + source.position + ': ' : '') +
+                  recordTitles[source.kind]
+              }
+            />
+          );
+        })}
+        {relatedEvidence(action, index)}
+        {needsLink(action) && (
+          <p className="error">Choose a supporting finding or remove this action.</p>
+        )}
+        {editing && findings.length > 0 && (
+          <details className="aar-action-evidence">
+            <summary aria-label={'Change evidence for action ' + (index + 1)}>
+              Change evidence
+            </summary>
+            {atLimit && findings.length > 4 && (
+              <p role="status">Four findings linked. Remove one to choose another.</p>
+            )}
+            {findings.map((finding) => {
+              const selected = action.findingIds.includes(finding.id);
+              const excerpt = finding.evidence[0]!;
+              const source = snapshot.report.records.find((r) => r.id === excerpt.recordId);
+              return (
+                <label key={finding.id}>
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    disabled={atLimit && !selected}
+                    onChange={(e) =>
+                      setAction(index, {
+                        ...action,
+                        findingIds: e.target.checked
+                          ? [...action.findingIds, finding.id]
+                          : action.findingIds.filter((id) => id !== finding.id),
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>
+                      {labels.get(finding.id)}
+                      {source?.position ? ' / Update ' + source.position : ''}
+                    </strong>
+                    {excerpt.quote}
+                  </span>
+                </label>
+              );
+            })}
+          </details>
+        )}
+      </>
     );
   }
   function review(decision: 'accept' | 'edit' | 'reject' | 'override') {
@@ -870,6 +956,7 @@ function AarReview({
                     <Finding
                       key={finding.id}
                       value={finding}
+                      reference={labels.get(finding.id)!}
                       positions={snapshot.report.objectives[oi]!.positions}
                       notes={context}
                       strength={section === 'strengths'}
@@ -991,66 +1078,7 @@ function AarReview({
                           action.proposal
                         )}
                       </td>
-                      <td data-label="Evidence">
-                        {relatedEvidence(action, index)}
-                        {needsLink(action) && (
-                          <p className="error">
-                            Choose a supporting finding or remove this action.
-                          </p>
-                        )}
-                        {editing
-                          ? findings.map((f, fi) => (
-                              <label key={f.id}>
-                                <input
-                                  type="checkbox"
-                                  checked={action.findingIds.includes(f.id)}
-                                  disabled={
-                                    action.findingIds.length >= 4 &&
-                                    !action.findingIds.includes(f.id)
-                                  }
-                                  onChange={(e) =>
-                                    setOutput({
-                                      ...output,
-                                      improvementActions: output.improvementActions.map((a, i) =>
-                                        i === index
-                                          ? {
-                                              ...a,
-                                              findingIds: e.target.checked
-                                                ? [...a.findingIds, f.id]
-                                                : a.findingIds.filter((id) => id !== f.id),
-                                            }
-                                          : a,
-                                      ),
-                                    })
-                                  }
-                                />
-                                Finding {fi + 1}: {f.evidence[0]?.quote}
-                              </label>
-                            ))
-                          : [
-                              ...new Set(
-                                action.findingIds.flatMap(
-                                  (id) =>
-                                    findings
-                                      .find((f) => f.id === id)
-                                      ?.evidence.map((e) => e.recordId) ?? [],
-                                ),
-                              ),
-                            ].map((id) => {
-                              const source = snapshot.report.records.find((r) => r.id === id);
-                              return (
-                                <Citation
-                                  key={id}
-                                  id={id}
-                                  label={
-                                    source &&
-                                    (source.position ? 'Update ' + source.position + ': ' : '') +
-                                      recordTitles[source.kind]
-                                  }
-                                />
-                              );
-                            })}
-                      </td>
+                      <td data-label="Evidence">{actionEvidence(action, index)}</td>
                       {editing ? (
                         <>
                           <td data-label="Owner">

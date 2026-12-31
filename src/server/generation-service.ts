@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Actor, Profile } from '../contracts/profile.js';
 import {
+  distinctRoleAssignments,
+  draftFailures,
   GeneratedPlanOutputSchema,
   generationProviderSchema,
   generationSchemaVersion,
@@ -27,7 +29,6 @@ import { contentHash, fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import {
   compileGeneratedPackage,
-  generationPacket,
   generationPrompt,
   generationWordingFor,
   packageCoverageProblems,
@@ -42,6 +43,10 @@ import { aiPreview, type AiApproval } from './ai-review.js';
 import { merlionProfile } from './merlion-profile.js';
 import { merlionSample } from './merlion-sample.js';
 import { sharedFilesTemplate } from './generation-template.js';
+import { boundedGenerationInput } from './generation-input.js';
+
+const oversizedProfile =
+  'This profile is too large for AI drafting. Use a smaller profile or prepare without AI if available.';
 
 function conflict(message: string): never {
   throw new AppError(409, 'PACKAGE_CONFLICT', message);
@@ -257,17 +262,21 @@ export class GenerationService {
           'The selected profile has changed. Choose a confirmed version before preparing an exercise.',
       };
     }
+    const oversized =
+      !example && this.enabled && !!profile.environment && !boundedGenerationInput(profile, target);
     return {
       ...selected,
       profile,
       families: example ? [assessFamily(profile, ransomwareFamilyId)] : assessFamilies(profile),
-      ready: !example && this.enabled,
+      ready: !example && this.enabled && !oversized,
       imageReady: this.imagesAllowed(target),
       reason: example
         ? 'ClassHub is unavailable during student pick-up. This example is prepared locally without AI.'
-        : this.enabled
-          ? ''
-          : 'AI drafting is off. You can still review saved exercise materials.',
+        : oversized
+          ? oversizedProfile
+          : this.enabled
+            ? ''
+            : 'AI drafting is off. You can still review saved exercise materials.',
       drafts: this.store.generation
         .list(actor.id)
         .filter((draft) => sameBinding(draft.target, target))
@@ -343,12 +352,14 @@ export class GenerationService {
     const familyId = input.familyId ?? 'suspected-ransomware-file-unavailability';
     const family = assessFamily(profile, familyId);
     if (!family.reviewed || !family.applicable) conflict('Select an available scenario first.');
+    const data = boundedGenerationInput(profile, target);
+    if (!data) conflict(oversizedProfile);
     const branchWordingVersion = generationWordingFor(family.targets);
     return aiPreview(actor, this.approvalCommand(actor, input), () => ({
       operation: 'exercise',
       instruction: aiInstructions.exercise,
       prompt: generationPrompt(profile, target, familyId, branchWordingVersion),
-      data: generationPacket(profile, target),
+      data: data.packet,
       schema: generationProviderSchema(familyId, profile, {
         schemaVersion: generationSchemaVersion,
         branchWordingVersion,
@@ -441,6 +452,7 @@ export class GenerationService {
         conflict(
           ('No available scenario fits the confirmed profile. ' + family.unmet[0]).slice(0, 300),
         );
+      if (!boundedGenerationInput(profile, target)) conflict(oversizedProfile);
       this.expire();
       const all = this.store.generation.list();
       if (all.some((draft) => ['queued', 'running'].includes(draft.status)))
@@ -510,8 +522,8 @@ export class GenerationService {
           ...(draft.schemaVersion ? { schemaVersion: draft.schemaVersion } : {}),
           familyId: draft.familyId ?? 'suspected-ransomware-file-unavailability',
         };
-      } catch {
-        this.fail(draft, 'The confirmed profile binding changed before generation.');
+      } catch (error) {
+        this.fail(draft, error instanceof AppError ? 'profile' : 'start');
         return null;
       }
     });
@@ -523,12 +535,19 @@ export class GenerationService {
       this.expire();
       const draft = this.store.generation.get(input.id)?.draft;
       if (!draft || draft.status !== 'running') return { saved: false };
+      if (input.failed) {
+        this.fail(draft, 'helper');
+        return { saved: false };
+      }
+      let stage: keyof typeof draftFailures = 'profile';
       try {
-        if (input.failed) throw new Error('Provider failure');
         const profile = this.requireTarget(this.store.actor(draft.ownerId)!, draft.target);
         // A new proposal must carry its storyline; stored older plans may omit it (ADR-038).
+        stage = 'format';
+        const proposal = readStored(GeneratedPlanOutputSchema, input.output);
+        stage = 'checks';
         const plan = validateGeneratedPlan(
-          readStored(GeneratedPlanOutputSchema, input.output),
+          proposal,
           profile,
           draft.target,
           !!draft.branchWordingVersion,
@@ -553,25 +572,23 @@ export class GenerationService {
           outputTokens: input.outputTokens < 0 ? null : input.outputTokens,
         };
         compileGeneratedPackage(next, profile);
+        stage = 'save';
         this.store.generation.save(next, 'proposal-saved');
         return { saved: true };
       } catch {
-        this.fail(
-          draft,
-          'Generation failed or its proposal did not satisfy the profile/content rules. No automatic retry.',
-        );
+        this.fail(draft, stage);
         return { saved: false };
       }
     });
   }
 
-  private fail(draft: PackageDraft, error: string): void {
+  private fail(draft: PackageDraft, stage: keyof typeof draftFailures): void {
     this.store.generation.save(
       {
         ...draft,
         revision: draft.revision + 1,
         status: 'failed',
-        error,
+        error: draftFailures[stage],
         updatedAt: new Date().toISOString(),
       },
       'generation-failed',
@@ -586,10 +603,7 @@ export class GenerationService {
           (item.status === 'running' || (!this.target && item.status === 'queued')) &&
           Date.now() - Date.parse(item.updatedAt) > 300_000,
       ))
-      this.fail(
-        draft,
-        'The AI helper did not finish the draft within five minutes. No automatic retry.',
-      );
+      this.fail(draft, 'timeout');
   }
 
   private editable(actor: Actor, id: string, input: FreezePackage): PackageDraftView {
@@ -710,8 +724,15 @@ export class GenerationService {
       if (next.followUpReviews) next.followUpReviews = next.followUpReviews.map(() => 'pending');
       next.revision++;
       next.updatedAt = new Date().toISOString();
+      const profile = this.requireTarget(actor, next.target);
+      if (!distinctRoleAssignments(profile, next.plan!.roles))
+        throw new AppError(
+          400,
+          'INVALID_PACKAGE',
+          'Choose different roles from this profile for each team.',
+        );
       try {
-        compileGeneratedPackage(next, this.requireTarget(actor, next.target));
+        compileGeneratedPackage(next, profile);
       } catch {
         throw new AppError(
           400,
@@ -751,7 +772,10 @@ export class GenerationService {
         updatedAt: new Date().toISOString(),
         runId: `run-${randomUUID()}`,
       };
-      const definition = compileGeneratedPackage(next, this.requireTarget(actor, next.target));
+      const profile = this.requireTarget(actor, next.target);
+      if (!distinctRoleAssignments(profile, next.plan!.roles))
+        conflict('Choose different roles for each team before you lock the package.');
+      const definition = compileGeneratedPackage(next, profile);
       for (const attachment of next.images ?? []) {
         const job = this.store.artefactImages.get(attachment.image.id);
         if (

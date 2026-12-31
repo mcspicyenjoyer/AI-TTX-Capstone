@@ -8,6 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/server/app.js';
 import { Store } from '../src/server/storage.js';
 import { GenerationService } from '../src/server/generation-service.js';
+import { sharedFilesTemplate } from '../src/server/generation-template.js';
 import { RecordReportService } from '../src/server/record-report-service.js';
 import {
   compileGeneratedPackage,
@@ -40,6 +41,7 @@ import {
 import { checkReportReferences } from '../src/contracts/record-report.js';
 import { ExtractionOutputSchema } from '../src/contracts/extraction.js';
 import {
+  draftFailures,
   familyContent,
   type GeneratedPlan,
   type PackageDraft,
@@ -99,6 +101,93 @@ function draft(plan: GeneratedPlan, plain = true): PackageDraft {
     outputTokens: null,
   };
 }
+
+test('different source IDs for the same role do not count twice for fit or assignment', () => {
+  const profile = structuredClone(generationProfile);
+  const { entities, claims } = profile.environment!;
+  const lead = entities.find((item) => item.id === 'ethan')!;
+  lead.name = 'Workshop Foreman';
+  entities.find((item) => item.id === 'nadia')!.name = '  workshop   FOREMAN ';
+  assert.equal(assessFamily(profile).applicable, false);
+  assert.match(assessFamily(profile).unmet.join(' '), /three different roles/);
+
+  entities.push({ ...lead, id: 'director', name: 'Director' });
+  assert.equal(assessFamily(profile).applicable, true);
+  const proposal = withFollowUps();
+  const validate = () => validateGeneratedPlan(proposal, profile, generationTarget);
+  assert.throws(validate, /different role names/);
+  proposal.roles[0]!.personIds = ['director'];
+  validate();
+
+  claims.find((item) => item.id === 'fs-support')!.objectId = 'imran';
+  const input = {
+    ...generationTarget,
+    commandId: randomUUID(),
+    serviceId: 'service',
+    systemId: 'fs',
+    leadershipId: 'ethan',
+    operationsId: 'nadia',
+    itId: 'imran',
+  };
+  const original = structuredClone(profile);
+  const offline = () => sharedFilesTemplate(profile, generationTarget, input);
+  assert.throws(offline, /three different roles/);
+  input.leadershipId = 'director';
+  assert.deepEqual(
+    offline().plan.roles.flatMap((role) => role.personIds),
+    ['director', 'nadia', 'imran'],
+  );
+  assert.deepEqual(profile, original);
+});
+
+test('role aliases block a new AI proposal and locking, but not reading and correcting a stored draft', () => {
+  const actor = store.loginIdentity('facilitator')!.actor;
+  const profile = structuredClone(generationProfile);
+  const entities = profile.environment!.entities;
+  entities.push({ ...entities.find((e) => e.id === 'ethan')!, id: 'alias', name: 'ETHAN' });
+  const target = {
+    ...generationTarget,
+    profileHash: createHash('sha256').update(JSON.stringify(profile)).digest('hex'),
+  };
+  const service = new GenerationService(store, target, true);
+  const plan = generationPlan(target);
+  plan.roles[1]!.personIds = ['alias'];
+  const saved = {
+    ...draft(plan, false),
+    ownerId: actor.id,
+    target,
+    reviews: Array(5).fill('accepted'),
+  };
+  store.transaction(() => {
+    store.publishIntakeProfile(profile, actor);
+    store.generation.save(saved, 'proposal-saved');
+  });
+  const { id } = service.generate(actor, { ...target, commandId: randomUUID() }).draft;
+  assert.equal(service.claim()?.id, id);
+  const output = withFollowUps(plan);
+  const result = service.complete({ id, failed: false, output, inputTokens: 1, outputTokens: 1 });
+  assert.equal(result.saved, false);
+  assert.equal(service.get(actor, id).draft.error, draftFailures.checks);
+
+  const view = service.get(actor, saved.id);
+  assert.deepEqual(view.draft.plan!.roles, plan.roles);
+  const command = {
+    commandId: randomUUID(),
+    expectedRevision: saved.revision,
+    expectedHash: view.hash,
+  };
+  assert.throws(() => service.freeze(actor, saved.id, command), /different roles/);
+  const input = {
+    ...command,
+    roles: structuredClone(plan.roles),
+    preparation: { sharedEvidence: [], exercisedPlanSourceId: 'test-plan' },
+  };
+  assert.throws(() => service.reviewPreparation(actor, saved.id, input), /different roles/);
+  input.roles[1]!.personIds = ['nadia'];
+  const corrected = service.reviewPreparation(actor, saved.id, input);
+  assert.deepEqual(corrected.draft.plan!.roles, input.roles);
+  assert.deepEqual(corrected.draft.reviews, Array(5).fill('pending'));
+});
 
 test('direct internal support permits elapsed-time ransomware, not missing, disputed or unrelated support', () => {
   const profile = structuredClone(generationProfile),

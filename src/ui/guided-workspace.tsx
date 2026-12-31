@@ -19,6 +19,7 @@ import {
   merlionProfileId,
   PackageDraftViewSchema,
   PackageTargetSchema,
+  ransomwareFamilyId,
   type GenerationContext,
   type PackageTarget,
   type SelectPackageTarget,
@@ -84,7 +85,9 @@ function reviewPlace(context: GenerationContext, draftId?: string): Place {
 }
 
 const pendingDrafts = (context: GenerationContext) =>
-  context.drafts.filter(({ draft }) => draft.status !== 'frozen').reverse();
+  context.drafts
+    .filter(({ draft }) => draft.status !== 'frozen' && draft.status !== 'failed')
+    .reverse();
 
 async function openExample(context: GenerationContext, commandId: string) {
   const target = context.target;
@@ -102,16 +105,22 @@ async function openExample(context: GenerationContext, commandId: string) {
 
 function DraftRows({
   context,
+  drafts,
   go,
   disabled = false,
 }: {
   context: GenerationContext;
+  drafts: GenerationContext['drafts'];
   go: Go;
   disabled?: boolean;
 }) {
-  return pendingDrafts(context).map(({ draft }) => {
+  return drafts.map(({ draft }) => {
     const decisions = [...draft.reviews, ...(draft.followUpReviews ?? [])];
     const accepted = decisions.filter((value) => value === 'accepted').length;
+    const failed = draft.status === 'failed';
+    const scenario = context.families.find(
+      (item) => item.familyId === (draft.familyId ?? ransomwareFamilyId),
+    );
     return (
       <button
         className="guide-row"
@@ -119,19 +128,27 @@ function DraftRows({
         key={draft.id}
         onClick={() => go(reviewPlace(context, draft.id))}
       >
-        <FilePenLine size={19} />
+        {failed ? <CircleAlert size={19} /> : <FilePenLine size={19} />}
         <span>
-          <strong>{context.profile?.organisationName}</strong>
+          <strong>
+            {context.profile?.organisationName}
+            {failed && context.profile && ' / Profile version ' + context.profile.revisionNumber}
+          </strong>
           <small>
+            {failed && scenario && scenario.title + ' / '}
             {draft.status === 'review'
               ? accepted + ' of ' + decisions.length + ' entries accepted'
-              : draft.status === 'failed'
-                ? 'Draft needs attention'
-                : 'Preparing draft'}{' '}
+              : failed
+                ? 'Draft not ready'
+                : draft.status === 'queued'
+                  ? 'Waiting to start'
+                  : 'Preparing draft'}{' '}
             / {new Date(draft.createdAt).toLocaleString('en-SG')}
           </small>
         </span>
-        <b>Review draft</b>
+        <b>
+          {failed ? 'See options' : draft.status === 'review' ? 'Review draft' : 'Check status'}
+        </b>
         <ChevronRight size={16} />
       </button>
     );
@@ -158,7 +175,7 @@ function DraftChoice({ context, go, fail }: { context: GenerationContext; go: Go
       <p className="eyebrow">SAVED DRAFTS</p>
       <h1>Continue a draft or start another?</h1>
       <section className="guide-saved">
-        <DraftRows context={context} go={go} disabled={busy} />
+        <DraftRows context={context} drafts={pendingDrafts(context)} go={go} disabled={busy} />
       </section>
       <button className="secondary" disabled={busy} onClick={() => void create()}>
         <FilePenLine size={16} />
@@ -215,7 +232,7 @@ function Home({ go, fail }: { go: Go; fail: Fail }) {
     let active = true;
     void Promise.all([
       request(GenerationContextSchema, '/api/packages'),
-      request(RunListSchema, '/api/tracks/technical/runs'),
+      request(RunListSchema, '/api/tracks/technical/runs?include=completion-time'),
       request(IntakeListSchema, '/api/intakes'),
     ])
       .then(([context, exercises, sources]) => {
@@ -261,7 +278,12 @@ function Home({ go, fail }: { go: Go; fail: Fail }) {
   const { context, exercises, sources } = data;
   const selectable = context.selectionRevision !== undefined;
   const live = exercises.filter((ex) => ex.state !== 'completed');
-  const complete = exercises.filter((ex) => ex.state === 'completed');
+  const complete = exercises
+    .filter((ex) => ex.state === 'completed')
+    .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
+  const pending = pendingDrafts(context);
+  // A failed request has no exercise ID. Never infer a retry link from a shared profile.
+  const attempts = context.drafts.filter(({ draft }) => draft.status === 'failed').reverse();
   const prepare = (
     <button
       className="guide-option"
@@ -288,11 +310,20 @@ function Home({ go, fail }: { go: Go; fail: Fail }) {
           ? 'Brief team for'
           : 'Continue';
     const created = context.drafts.find(({ draft }) => draft.runId === item.id)?.draft.createdAt;
+    const finished = item.completedAt && new Date(item.completedAt).toLocaleString('en-SG');
+    const completionLabel =
+      item === complete[0] &&
+      complete[1]?.completedAt &&
+      item.completedAt !== complete[1].completedAt
+        ? 'Most recently completed'
+        : 'Discussion complete';
     return (
       <button
         key={item.id}
         className="guide-row"
-        aria-label={action + ' ' + item.title}
+        aria-label={
+          action + ' ' + item.title + (finished ? ', ' + completionLabel + ' ' + finished : '')
+        }
         onClick={() => go({ kind: 'exercise', id: item.id })}
       >
         {item.state === 'completed' ? <FileCheck2 size={19} /> : <Users size={19} />}
@@ -300,14 +331,17 @@ function Home({ go, fail }: { go: Go; fail: Fail }) {
           <strong>{item.title}</strong>
           <small>
             {item.state === 'completed'
-              ? 'Discussion complete'
+              ? completionLabel
               : item.state === 'draft'
                 ? 'Ready for briefing'
                 : item.state === 'paused'
                   ? 'Paused'
                   : 'In progress'}
             {' / '}
-            {created ? new Date(created).toLocaleString('en-SG') : 'Exercise ' + item.id.slice(-8)}
+            {finished ||
+              (created
+                ? 'Prepared ' + new Date(created).toLocaleString('en-SG')
+                : 'Exercise ' + item.id.slice(-8))}
           </small>
         </span>
         <b>
@@ -330,12 +364,27 @@ function Home({ go, fail }: { go: Go; fail: Fail }) {
       <p className="muted">
         One person leads the discussion. The team agrees what it would do and why.
       </p>
-      {(live.length > 0 || pendingDrafts(context).length > 0) && (
+      {(live.length > 0 || pending.length > 0) && (
         <section className="guide-saved">
           <h2>Continue an exercise</h2>
           {live.map(entry)}
-          <DraftRows context={context} go={go} />
+          <DraftRows context={context} drafts={pending} go={go} />
         </section>
+      )}
+      {complete.length > 0 && (
+        <section className="guide-saved">
+          <h2>Debriefs and reports</h2>
+          {complete.map(entry)}
+        </section>
+      )}
+      {attempts.length > 0 && (
+        <details
+          className="guide-saved guide-evidence"
+          open={!live.length && !pending.length && !complete.length}
+        >
+          <summary>Earlier attempts ({attempts.length})</summary>
+          <DraftRows context={context} drafts={attempts} go={go} />
+        </details>
       )}
       <div className="guide-options">
         {selectable ? (
@@ -391,12 +440,6 @@ function Home({ go, fail }: { go: Go; fail: Fail }) {
               <ChevronRight size={16} />
             </button>
           ))}
-        </section>
-      )}
-      {complete.length > 0 && (
-        <section className="guide-saved">
-          <h2>Debriefs and reports</h2>
-          {complete.map(entry)}
         </section>
       )}
     </section>

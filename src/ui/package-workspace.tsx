@@ -14,6 +14,7 @@ import {
   PackageDraftViewSchema,
   artefactKinds,
   ctmResponseGroups,
+  distinctRoleAssignments,
   draftContent,
   isPlanSource,
   updateTitles,
@@ -119,11 +120,13 @@ export function PackageWorkspace({
   const first = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
   const refreshId = useRef(0);
+  const drafting = view?.draft.status === 'queued' || view?.draft.status === 'running';
+  const failedDraft = guided && view?.draft.status === 'failed' ? view.draft : null;
   useEffect(() => {
     if (!guided || !heading.current) return;
     heading.current.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [!!guided, step, entry?.inject.id, editing, error]);
+  }, [!!guided, step, entry?.inject.id, editing, error, drafting, failedDraft?.id]);
   const imagePending = view?.imageRequests?.some((job) =>
     ['queued', 'running'].includes(job.status),
   );
@@ -316,6 +319,12 @@ export function PackageWorkspace({
       .sort((a, b) => Number(b.kind === 'irp') - Number(a.kind === 'irp')) ?? [];
   const entities = context?.profile?.environment?.entities ?? [];
   const people = entities.filter((entity) => entity.kind === 'role');
+  const repeatedRole = !!(
+    editable &&
+    boundProfile &&
+    preparation &&
+    !distinctRoleAssignments(boundProfile, preparation.roles)
+  );
   const roleName = (id: string) => view?.preview?.roles.find((role) => role.id === id)?.name ?? id;
   const claimDescription = (id: string) => {
     const claim = claims.find((item) => item.id === id);
@@ -362,7 +371,11 @@ export function PackageWorkspace({
   // An older draft may lack a step the last one had.
   const shown =
     steps.some((item) => item.id === step) || (guided && step === 'approval') ? step : 'profile';
-  const drafting = view?.draft.status === 'queued' || view?.draft.status === 'running';
+  const draftTitle = failedDraft
+    ? 'The draft was not ready for review'
+    : drafting
+      ? 'Preparing the exercise'
+      : 'Choose a scenario';
   const title = !guided
     ? 'Prepare the exercise'
     : view?.draft.status === 'frozen'
@@ -375,7 +388,7 @@ export function PackageWorkspace({
             ? 'Edit the entry'
             : view?.preview
               ? 'Review the exercise'
-              : 'Choose a scenario';
+              : draftTitle;
   return (
     <>
       {ai.dialog}
@@ -458,7 +471,7 @@ export function PackageWorkspace({
           </select>
         </label>
       )}
-      {view && (!guided || !view.preview) && (
+      {view && !failedDraft && (!guided || !view.preview) && (
         <p className="run-notice" role="status">
           {view.draft.status === 'queued'
             ? 'Waiting for the exercise draft to start.'
@@ -497,6 +510,7 @@ export function PackageWorkspace({
       {guided && context && !view?.preview && !drafting && (
         <GuidedDraft
           context={context}
+          failedDraft={failedDraft}
           disabled={disabled}
           onSetup={guided.onSetup}
           prepare={(body) => void send({ url: '/api/packages/template', body })}
@@ -851,6 +865,11 @@ export function PackageWorkspace({
                     </select>
                   </label>
                 )}
+                {repeatedRole && (
+                  <p className="run-notice" role="status">
+                    Choose a different role for each team. Two entries for the same role count once.
+                  </p>
+                )}
                 {preparation.roles.map((role) => {
                   const name = `${view.preview!.roles.find((item) => item.id === role.roleId)!.name} people`;
                   return (
@@ -1021,6 +1040,7 @@ export function PackageWorkspace({
                       disabled ||
                       dirty ||
                       !preparationDirty ||
+                      repeatedRole ||
                       (plans.length > 0 && !preparation.preparation.exercisedPlanSourceId) ||
                       preparation.roles.some((role) => !role.personIds.length)
                     }
@@ -1549,6 +1569,11 @@ export function PackageWorkspace({
               </>
             ) : (
               <>
+                {repeatedRole && !preparationDirty && (
+                  <p className="run-notice">
+                    Check the roles in Briefing before locking the package.
+                  </p>
+                )}
                 {view.coverage.length > 0 && (
                   <div className="run-notice" role="status" aria-label="Objective coverage">
                     <strong>Some exercise objectives still need a response check.</strong>
@@ -1573,6 +1598,7 @@ export function PackageWorkspace({
                   disabled={
                     disabled ||
                     unsaved ||
+                    repeatedRole ||
                     view.coverage.length > 0 ||
                     reviewList.length !== reviewTotal ||
                     reviewList.some((decision) => decision !== 'accepted')

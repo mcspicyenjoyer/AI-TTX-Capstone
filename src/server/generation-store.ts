@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  draftFailures,
   PackageDraftSchema,
   SelectPackageTargetSchema,
   type PackageDraft,
@@ -145,10 +146,7 @@ export class GenerationStore {
           ...draft,
           revision: draft.revision + 1,
           status: 'failed',
-          error:
-            draft.status === 'queued'
-              ? 'The app closed before sending this request. Review a new request to try again.'
-              : 'The AI helper stopped before the draft was ready. Review a new request to try again.',
+          error: draft.status === 'queued' ? draftFailures.notSent : draftFailures.stopped,
           updatedAt: new Date().toISOString(),
         },
         'interrupted',

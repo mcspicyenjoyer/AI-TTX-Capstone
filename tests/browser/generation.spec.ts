@@ -470,7 +470,11 @@ test('generated package review edit reject freeze at desktop and mobile widths',
   await page.getByLabel('Shared references', { exact: true }).selectOption('shared-route');
   await page.getByLabel('Internal IT briefing', { exact: true }).selectOption(['it', 'restore']);
   await page.getByLabel('Business leadership people', { exact: true }).selectOption(['imran']);
+  const repeated = page.getByText(/Choose a different role for each team/);
+  await expect(repeated).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save briefing', exact: true })).toBeDisabled();
   await page.getByLabel('Internal IT people', { exact: true }).selectOption(['ethan']);
+  await expect(repeated).toHaveCount(0);
   await page
     .getByLabel('Background 1', { exact: true })
     .fill('EDITED_BACKGROUND: a client moved the review meeting forward.');

@@ -643,6 +643,63 @@ async function answerForBookings(page: Page) {
   await page.getByLabel(/Which other role/).fill('Duty manager');
 }
 
+test('both editors reopen the system and its links before a same-save correction', async ({
+  page,
+}) => {
+  await createDraft(page);
+  await answerForBookings(page);
+  await page.getByLabel(/I checked these statements/).check();
+  const result = page.waitForResponse((r) => r.url().endsWith('/answers'));
+  await page.getByRole('button', { name: 'Accept answers' }).click();
+  const { draft } = (await (await result).json()) as IntakeView;
+  for (const guided of [false, true]) {
+    if (guided) {
+      await page.goto('/?guided=1');
+      await page
+        .getByRole('button', { name: /Synthetic intake demonstration.*Awaiting review/ })
+        .click();
+    }
+    await page.getByRole('tab', { name: /People and resources/ }).click();
+    await page
+      .getByLabel('Item name 2', { exact: true })
+      .fill(guided ? 'Booking files' : 'Booking Files');
+    const system = page.getByLabel('Item review decision 2', { exact: true });
+    await expect(system).toHaveValue('pending');
+    await expect(page.getByLabel('Item review decision 1', { exact: true })).toHaveValue(
+      'accepted',
+    );
+    await system.selectOption('accepted');
+    await page.getByRole('tab', { name: /^Statements/ }).click();
+    for (const n of [1, 2]) {
+      const decision = page.getByLabel('Statement review decision ' + n);
+      await expect(decision).toHaveValue('pending');
+      if (!guided) await decision.selectOption('accepted');
+    }
+    if (guided) {
+      await page.getByRole('tab', { name: 'Review', exact: true }).click();
+      const keep = page.getByRole('button', { name: 'Keep', exact: true });
+      await expect(keep).toHaveCount(2);
+      await keep.first().click();
+      await keep.click();
+    }
+    await page
+      .getByLabel('Reason for these changes')
+      .fill('Checked the system name, service and IT support.');
+    const save = page.waitForResponse((r) => r.url().endsWith('/review'));
+    await page.getByRole('button', { name: 'Save review' }).click();
+    const response = await save;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON().rechecked).toEqual({
+      entityIds: [draft.entities[1]!.id],
+      claimIds: draft.claims.map((c) => c.id),
+    });
+    const saved = (await response.json()) as IntakeView;
+    expect(saved.draft.claims).toEqual(draft.claims);
+    expect(saved.draft.confirmedProfile).toBeNull();
+    await expect(page.getByText('Source review draft saved.')).toBeVisible();
+  }
+});
+
 test('goal-first practice with no files or AI asks only for missing answers and keeps confirmation separate', async ({
   page,
 }, info) => {

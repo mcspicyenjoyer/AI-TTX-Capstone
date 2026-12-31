@@ -128,19 +128,44 @@ test('facilitator reviews interpretations on a completed run without changing it
       panel.getByText('Waiting for the AI assessment to start.', { exact: true }),
     ).toBeVisible();
     const job = service.claim()!;
+    const suggestion = fakeHostedInterpretation(job.input);
+    const { actions, rationale, informationRequests } = job.input.response;
+    suggestion.actions[0]!.evidence = [
+      { field: 'actions', quote: actions },
+      { field: 'rationale', quote: rationale },
+      { field: 'informationRequests', quote: informationRequests },
+    ];
+    suggestion.risks.push({
+      kind: 'unverified-team-claim',
+      evidence: [{ field: 'rationale', quote: rationale }],
+    });
     expect(
       service.complete({
         id: job.id,
         failed: false,
-        output: fakeHostedInterpretation(job.input),
+        output: suggestion,
         inputTokens: 100,
         outputTokens: 50,
       }).saved,
     ).toBe(true);
     await page.getByRole('button', { name: 'Refresh assessments', exact: true }).click();
-    await expect(
-      panel.getByLabel('Record who is responsible and when to check again: coverage'),
-    ).toHaveValue('partial');
+    const reading = panel.getByRole('list', { name: 'Coverage by action' });
+    await expect(reading.getByRole('listitem')).toHaveCount(job.input.expectedActions.length);
+    await expect(panel.locator('.assessment-reading > blockquote')).toHaveText(actions);
+    const first = reading.getByRole('listitem').first();
+    await expect(first).toContainText(job.input.expectedActions[0]!.text);
+    await expect(first).toContainText('Partly covered');
+    await expect(first.locator('q')).toHaveText([actions, rationale, informationRequests]);
+    await expect(panel.getByText('Unverified team claim', { exact: true })).toBeVisible();
+    await expect(panel.getByRole('combobox')).toHaveCount(0);
+    await expect(panel.getByRole('textbox')).toHaveCount(1);
+    const edit = panel.getByRole('button', { name: 'Edit assessment', exact: true });
+    const reason = panel.getByLabel('Reason for the assessment decision', { exact: true });
+    const accept = panel.getByRole('button', { name: 'Accept assessment', exact: true });
+    await expect(accept).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Reject assessment' })).toBeDisabled();
+    await panel.screenshot({ path: testInfo.outputPath('assessment-reading.png') });
+    await panel.getByText('Approved criteria for this update', { exact: true }).click();
     await expect(
       panel.getByRole('list', { name: 'Approved criteria for this update' }).getByRole('listitem'),
     ).toHaveText(job.input.evaluationCriteria);
@@ -148,11 +173,25 @@ test('facilitator reviews interpretations on a completed run without changing it
     await expect(
       panel.getByText(/A team can make a clear decision while facts are unknown/),
     ).toBeVisible();
-    await panel
-      .getByLabel('Reason for the assessment decision', { exact: true })
-      .fill('Reviewed against the team statement, not verified execution.');
-    await panel.getByRole('button', { name: 'Accept assessment', exact: true }).click();
+    const note = 'Reviewed against the team statement, not verified execution.';
+    await reason.fill(note);
+    await edit.focus();
+    await page.keyboard.press('Enter');
+    const firstCoverage = panel.getByRole('combobox', { name: /: coverage$/ }).first();
+    await expect(firstCoverage).toBeFocused();
+    await expect(firstCoverage).toHaveValue('partial');
+    await firstCoverage.selectOption('present');
+    await expect(accept).toBeDisabled();
+    await panel.getByRole('button', { name: 'Cancel edits' }).press('Space');
+    await expect(edit).toBeFocused();
+    await expect(reason).toHaveValue(note);
+    await expect(first).toContainText('Partly covered');
+    await expect(accept).toBeEnabled();
+    await accept.click();
     await expect(panel.locator('.badge')).toHaveText('Accepted');
+    await expect(reason).toHaveValue('');
+    await expect(panel.getByRole('combobox')).toHaveCount(0);
+    await edit.click();
     await panel
       .getByLabel('Record who is responsible and when to check again: coverage')
       .selectOption('present');
@@ -161,6 +200,8 @@ test('facilitator reviews interpretations on a completed run without changing it
       .fill('Facilitator edit for this software test.');
     await panel.getByRole('button', { name: 'Save edited assessment', exact: true }).click();
     await expect(panel.locator('.badge')).toHaveText('Edited and saved');
+    await expect(reading.getByText('Covered', { exact: true })).toHaveCount(1);
+    await expect(panel.getByRole('combobox')).toHaveCount(0);
     await expect(
       panel.getByRole('button', { name: 'Accept assessment', exact: true }),
     ).toBeDisabled();
@@ -169,6 +210,7 @@ test('facilitator reviews interpretations on a completed run without changing it
       .fill('Reject this test proposal.');
     await panel.getByRole('button', { name: 'Reject assessment', exact: true }).click();
     await expect(panel.locator('.badge')).toHaveText('Rejected');
+    await expect(reading).toHaveCount(0);
     await panel.getByRole('button', { name: 'Ask AI to assess the response', exact: true }).click();
     await approveAi(page, /UNTRUSTED_POSITION_AND_RESPONSE_JSON/);
     await expect(panel).toContainText('Waiting for the AI assessment to start.');
@@ -385,7 +427,10 @@ test('the notification review shows whom to update, who owns it and who handles 
     await page.getByLabel('Exercise', { exact: true }).selectOption('technical/' + runId);
     await page.getByRole('heading', { name: 'Update 5', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Update 5', exact: true });
-    await expect(panel.getByLabel('Recommended follow-up')).toHaveValue('');
+    await expect(panel.getByText(/No AI recommendation/)).toContainText(
+      'who will contact the bank if money may have moved',
+    );
+    await expect(panel.getByLabel('Recommended follow-up')).toHaveCount(0);
     const summaryLine = panel.getByText('Original AI checks', { exact: true });
     await summaryLine.click();
     const checks = summaryLine.locator('..');
@@ -398,6 +443,8 @@ test('the notification review shows whom to update, who owns it and who handles 
     await summaryLine.scrollIntoViewIfNeeded();
     await fits(page);
     await checks.screenshot({ path: info.outputPath('notice-checks.png') });
+    await panel.getByRole('button', { name: 'Edit assessment', exact: true }).click();
+    await expect(panel.getByLabel('Recommended follow-up')).toHaveValue('');
     await expect(page.getByRole('option', { name: /Update or bank decision open/ })).toHaveCount(1);
   } finally {
     store.close();
@@ -471,9 +518,15 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
           'No AI recommendation. Clarify who can authorise containment.',
         );
         const id = (option: string) => job.input.followUps!.find((f) => f.option === option)!.id;
-        await expect(choice).toHaveValue(
-          status === 'unclear' ? '' : id(status === 'omitted' ? 'b' : 'a'),
-        );
+        await expect(panel.getByRole('list', { name: 'Coverage by action' })).toBeVisible();
+        await expect(choice).toHaveCount(0);
+        const recommendation = panel.locator('.interpretation-recommendation');
+        if (status === 'unclear')
+          await expect(recommendation).not.toContainText('Suggested follow-up');
+        else
+          await expect(recommendation).toContainText(
+            'Suggested follow-up ' + (status === 'omitted' ? 'B' : 'A'),
+          );
         const openCheck = panel.getByRole('status').filter({ hasText: 'not approval to proceed' });
         if (status === 'supported') {
           await expect(openCheck).toContainText('Not covered');
@@ -502,15 +555,16 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
           await expect(
             panel.getByText(/The response does not say who can authorise containment/),
           ).toBeVisible();
+          await panel.getByRole('button', { name: 'Edit assessment', exact: true }).click();
+          await expect(choice).toHaveValue(id('b'));
           return;
         }
-        const quotes = panel.getByLabel(/Quote supporting the recommendation quote/);
-        await expect(quotes).toHaveCount(2);
+        await expect(recommendation.locator('.assessment-quote q')).toHaveText([scope, authority]);
         await panel.getByText('When each follow-up applies').click();
         for (const item of job.input.followUps!) {
           await expect(panel.getByText(item.trigger)).toBeVisible();
         }
-        await choice.scrollIntoViewIfNeeded();
+        await recommendation.scrollIntoViewIfNeeded();
         await fits(page);
         await page.screenshot({ path: testInfo.outputPath('supported-containment.png') });
         await page.setViewportSize({ width: 375, height: 900 });
@@ -518,6 +572,11 @@ for (const status of ['supported', 'omitted', 'unclear'] as const) {
         await fits(page);
         await expect(openCheck.locator('p')).toHaveCount(2);
         await openCheck.screenshot({ path: testInfo.outputPath('open-checks-mobile.png') });
+        await panel.screenshot({ path: testInfo.outputPath('assessment-reading-mobile.png') });
+        await panel.getByRole('button', { name: 'Edit assessment', exact: true }).click();
+        await expect(choice).toHaveValue(id('a'));
+        const quotes = panel.getByLabel(/Quote supporting the recommendation quote/);
+        await expect(quotes).toHaveCount(2);
         await choice.selectOption(id('b'));
         await expect(openCheck).toHaveCount(0);
         await expect(quotes).toHaveCount(0);
@@ -568,6 +627,7 @@ test('a revised response disables the old interpretation review', async ({
       name: 'Assessment of the team response',
       exact: true,
     });
+    await panel.getByRole('button', { name: 'Edit assessment', exact: true }).click();
     await expect(
       panel.getByLabel('Record who is responsible and when to check again: coverage'),
     ).toBeEnabled();

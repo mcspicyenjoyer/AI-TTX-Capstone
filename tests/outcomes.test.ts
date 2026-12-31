@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/server/app.js';
+import { RunListSchema } from '../src/contracts/exercise.js';
 import { OutcomeReviewSchema, TeamOutcomesSchema } from '../src/contracts/outcomes.js';
 import { readResponse } from '../src/ui/api.js';
 
@@ -275,6 +276,16 @@ test('current response and reviewed disposition are mandatory for closure, with 
   assert.equal(completion.statusCode, 200, completion.body);
   assert.deepEqual((await query(`${root}/complete`, completeInput)).json(), completion.json());
   assert.equal((await view()).run.state, 'completed');
+  const list = '/api/tracks/technical/runs';
+  const history = list + '?include=completion-time';
+  assert.doesNotMatch((await query(list)).body, /completedAt/);
+  const entries = readResponse(RunListSchema, (await query(history)).json());
+  const finished = entries.find((item) => item.id === 'technical-check-01');
+  assert.equal(finished?.completedAt, completion.json().recordedAt);
+  const participant = await query(history, undefined, 'participant');
+  assert.equal(participant.statusCode, 200);
+  assert.match(participant.body, /technical-check-01/);
+  assert.doesNotMatch(participant.body, /completedAt|Exercise record closed|PRIVATE OBSERVATION/);
   assert.equal(
     (await view()).positions[0]!.dispositions.at(-1)!.unresolvedGaps,
     'The extent remains unknown.',

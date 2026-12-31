@@ -105,9 +105,13 @@ export class AarService {
       snapshot.report.packageRevisionId !== definition.revisionId
     )
       conflict('The approved exercise does not match this saved record.');
+    const assigned = view?.record.review?.output?.improvementActions.some(
+      (action) => action.status === 'assigned',
+    );
+    const owners = assigned ? this.people(actor, runId) : [];
     // The snapshot supplies the recipients and final answers. Recover the criteria from
     // the exact locked package, never from the current writing templates or later reviews.
-    return aarWorksheet(snapshot, view, (release) => {
+    return aarWorksheet(snapshot, view, owners, (release) => {
       const fields = new Map(release.fields.map((f) => [f.label, f.value]));
       const inject = definition.injects.find((item) => item.id === fields.get('injectId'));
       if (!inject || inject.revisionId !== fields.get('injectRevisionId'))

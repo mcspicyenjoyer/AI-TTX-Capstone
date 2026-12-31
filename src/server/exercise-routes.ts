@@ -40,11 +40,15 @@ export function registerExerciseRoutes(
   service: ExerciseService,
   errors: Record<number, TSchema>,
 ): void {
-  app.get<{ Params: { track: Track } }>(
+  app.get<{ Params: { track: Track }; Querystring: { include?: 'completion-time' } }>(
     '/api/tracks/:track/runs',
     {
       schema: {
         params: Type.Object({ track: TrackSchema }, { additionalProperties: false }),
+        querystring: Type.Object(
+          { include: Type.Optional(Type.Literal('completion-time')) },
+          { additionalProperties: false },
+        ),
         response: { 200: RunListSchema, ...errors },
       },
     },
@@ -53,6 +57,7 @@ export function registerExerciseRoutes(
         sessions.actor(req.cookies.ttx_session),
         req.params.track,
         sessions.room(req.cookies.ttx_session),
+        req.query.include === 'completion-time',
       ),
   );
   app.get<{ Params: Path }>(

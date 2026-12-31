@@ -67,6 +67,22 @@ const keepLabels = {
 
 const questions = 'Assumptions and open questions';
 
+// Shorten only a direct restatement of this exact link. Never discard a condition,
+// infer that managing a service means supporting it, or rewrite the saved text.
+function repeatsDependency(explanation: string, service: string, system: string) {
+  const normal = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+  const line = normal(explanation).replace(/\.$/, '');
+  const start = normal(service) + ' ';
+  const end = ' ' + normal(system);
+  return (
+    line.startsWith(start) &&
+    line.endsWith(end) &&
+    /^(?:depends? on|rel(?:y|ies) on|runs? on|resides? on|(?:is|are) hosted on)(?: the)?$/.test(
+      line.slice(start.length, -end.length),
+    )
+  );
+}
+
 function topic(row: Suggestion) {
   if ('name' in row) return row.kind === 'unclassified' ? 'Other items' : titles[row.kind];
   if (row.status !== 'fact') return questions;
@@ -153,6 +169,7 @@ export function ProfileReview({
   const done = kept.length + excluded.length;
   const reviewing = done < all.length;
   const { groups, separate, reviewingItems, disagreements } = reviewQueue(draft, saved, checks);
+  const decisions = groups.length + separate.length;
   const items = new Map(draft.entities.map((item) => [item.id, item]));
   const name = (id: string) => items.get(id)?.name || 'Unnamed item';
 
@@ -190,6 +207,23 @@ export function ProfileReview({
     return missing(row);
   }
 
+  // Headings join adjacent facts visually. Order, keyboard focus and the queue of
+  // individual decisions stay the same, including any warnings at the front.
+  const sections: { about: string | null; rows: Suggestion[] }[] = [];
+  for (const row of separate) {
+    const about =
+      'name' in row ||
+      row.status !== 'fact' ||
+      problem(row) ||
+      checks.some((check) => check.claimId === row.id) ||
+      disagreements.some((conflict) => conflict.ids.includes(row.id))
+        ? null
+        : (row.objectId ?? row.subjectId);
+    const previous = sections.at(-1);
+    if (previous && previous.about === about) previous.rows.push(row);
+    else sections.push({ about, rows: [row] });
+  }
+
   function entry(row: Suggestion, grouped = false) {
     const item = 'name' in row;
     const pending = row.review === 'pending';
@@ -202,13 +236,19 @@ export function ProfileReview({
       !item &&
       showQuote &&
       row.evidence.some((ref) => ref.excerpt.trim() === row.explanation.trim());
-    const label = item
+    const subject = item ? name(row.id) : name(row.subjectId);
+    const object = !item && row.objectId ? name(row.objectId) : null;
+    const full = item
       ? name(row.id)
-      : claimWording(
-          repeated ? { ...row, explanation: '' } : row,
-          name(row.subjectId),
-          row.objectId ? name(row.objectId) : null,
-        );
+      : claimWording(repeated ? { ...row, explanation: '' } : row, subject, object);
+    const compact =
+      !item &&
+      !showQuote &&
+      row.status === 'fact' &&
+      row.predicate === 'depends-on' &&
+      object &&
+      repeatsDependency(row.explanation, subject, object);
+    const label = compact ? row.explanation.trim() : full;
     const key = reviewId(row);
     return (
       <li
@@ -218,11 +258,19 @@ export function ProfileReview({
         tabIndex={-1}
       >
         <div>
-          <span>{label}</span>
+          <span className={compact ? 'profile-fact' : undefined}>{label}</span>
           {item && !grouped && <small className="muted"> / {optionLabel(row.kind)}</small>}
           {warning && <p className="intake-warning">{warning}</p>}
           {pending && !item && <SourceMixWarning sources={draft.sources} evidence={row.evidence} />}
-          <Quotes draft={draft} row={row} focus={focus} show={showQuote} />
+          <div className={compact ? 'profile-fact-links' : undefined}>
+            <Quotes draft={draft} row={row} focus={focus} show={showQuote} />
+            {compact && (
+              <details>
+                <summary>Full suggestion</summary>
+                <p>{full}</p>
+              </details>
+            )}
+          </div>
           {check && !incomplete && (
             <button
               type="button"
@@ -318,6 +366,12 @@ export function ProfileReview({
           <span role="status">
             {done} of {all.length} checked
           </span>
+          {reviewing && (
+            <span>
+              {decisions} {reviewingItems ? 'name' : 'statement'}{' '}
+              {decisions === 1 ? 'decision' : 'decisions'} left
+            </span>
+          )}
         </div>
         <div>
           {last.length > 0 && (
@@ -365,8 +419,16 @@ export function ProfileReview({
           ))}
           {separate.length > 0 && (
             <section className="profile-separate" aria-label="Check separately">
-              <h4>Check separately ({separate.length})</h4>
-              <ul>{separate.map((row) => entry(row))}</ul>
+              <h4>Check separately{groups.length > 0 && ' (' + separate.length + ')'}</h4>
+              {sections.map(({ about, rows }) => (
+                <div
+                  key={reviewId(rows[0]!)}
+                  className={about && rows.length > 1 ? 'profile-related' : undefined}
+                >
+                  {about && rows.length > 1 && <h5>{name(about)}</h5>}
+                  <ul>{rows.map((row) => entry(row))}</ul>
+                </div>
+              ))}
             </section>
           )}
         </>

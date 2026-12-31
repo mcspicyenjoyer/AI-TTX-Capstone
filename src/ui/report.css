@@ -42,6 +42,7 @@
 .aar-options summary,
 .aar-questions > summary,
 .aar-context > summary,
+.aar-action-evidence > summary,
 .aar-findings > summary {
   color: #215f50;
   cursor: pointer;
@@ -195,6 +196,35 @@
 .aar-actions-heading {
   margin: 10px 0;
   justify-content: space-between;
+}
+.aar-action-evidence {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.aar-actions .aar-action-evidence label {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #d8e0de;
+  font-size: inherit;
+  font-weight: 400;
+  white-space: pre-wrap;
+  cursor: pointer;
+}
+.aar-action-evidence strong {
+  display: block;
+}
+.aar-action-evidence input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: #215f50;
+}
+.aar-action-evidence label:has(:disabled) {
+  cursor: not-allowed;
+  color: #526764;
 }
 .aar-editor textarea {
   padding: 10px;

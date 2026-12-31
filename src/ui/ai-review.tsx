@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Cloud, HardDrive, LoaderCircle, Send } from 'lucide-react';
+import { Type } from '@sinclair/typebox';
+import { Value } from '@sinclair/typebox/value';
 import { AiReviewSchema, type AiReview } from '../contracts/ai-review.js';
+import { SourceSchema } from '../contracts/profile.js';
 import { ApiError, request } from './api.js';
+import { documentTypeLabel } from './exercise-format.js';
 
 const scopes: Record<AiReview['operation'], string> = {
-  extraction: 'All source passages, including passages behind rejected suggestions',
+  extraction:
+    'All extracted text and source details, even for suggestions you left out. The original files are not included.',
   exercise: 'Confirmed profile, exercise aim, planning notes and supporting excerpts',
   image: 'Sender, headline and body of the saved message',
   interpretation:
@@ -88,6 +93,53 @@ function Information({ value }: { value: unknown }) {
           </div>
         ))}
     </dl>
+  );
+}
+
+// Summarise the actual preview, never a possibly newer set of files on the page.
+const sourceList = Type.Object({
+  sources: Type.Array(
+    Type.Object({
+      id: SourceSchema.properties.id,
+      title: SourceSchema.properties.title,
+      kind: SourceSchema.properties.kind,
+      warnings: Type.Array(Type.String()),
+    }),
+  ),
+  units: Type.Array(Type.Object({ sourceId: SourceSchema.properties.id })),
+});
+
+function SourceInformation({ value }: { value: unknown }) {
+  if (!Value.Check(sourceList, value)) return <Information value={value} />;
+  const warnings = new Set(value.sources.flatMap((source) => source.warnings));
+  return (
+    <section className="ai-sources" aria-label="Sources in this request">
+      <strong>
+        {value.sources.length} {value.sources.length === 1 ? 'source' : 'sources'} in this request
+      </strong>
+      <ul>
+        {value.sources.map((source) => {
+          const count = value.units.filter((unit) => unit.sourceId === source.id).length;
+          return (
+            <li key={source.id}>
+              <strong>{source.title}</strong>
+              <span className="muted">
+                {documentTypeLabel(source.kind)} / {count} {count === 1 ? 'passage' : 'passages'}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {[...warnings].map((warning) => (
+        <p className="intake-warning" key={warning}>
+          {warning}
+        </p>
+      ))}
+      <details>
+        <summary>All text and source details</summary>
+        <Information value={value} />
+      </details>
+    </section>
   );
 }
 
@@ -175,6 +227,8 @@ function ReviewDialog({
           <p role="status">
             <LoaderCircle className="spinner" size={16} /> Preparing a local preview...
           </p>
+        ) : tab === 'Information' && review.operation === 'extraction' ? (
+          <SourceInformation value={info} />
         ) : tab === 'Information' ? (
           <Information value={info} />
         ) : tab === 'Exact prompt' ? (

@@ -15,7 +15,7 @@ import {
   responseDraftMethod,
   supportingNotes,
 } from '../contracts/aar-responses.js';
-import { citationFields } from './aar-draft.js';
+import { citationFields, numberedFindings } from './aar-draft.js';
 import { date } from './exercise-format.js';
 import { recordFieldLabel, recordTitles, reviewDecision } from '../contracts/record-language.js';
 import './aar-print.css';
@@ -92,6 +92,25 @@ export function AarPrint({ view, snapshot, people }: Props) {
   );
   const notes = supportingNotes(record.promptVersion, snapshot, review.output);
   const earlier = supersededEvidence(snapshot);
+  const records = new Map(report.records.map((r) => [r.id, r]));
+  const { findings, labels: number } = numberedFindings(output);
+  // Number only the sources this review shows, once each in saved record order.
+  const cited = new Set(findings.flatMap((f) => f.evidence.map((e) => e.recordId)));
+  for (const { response } of additional) cited.add(response.id);
+  for (const { id } of [...limits.values(), ...notes.values()]) cited.add(id);
+  const sources = report.records.filter((r) => cited.has(r.id));
+  const references = new Map(sources.map((r, i) => [r.id, '[S' + (i + 1) + ']']));
+  const versions = [
+    ['Exercise', report.runId],
+    ['Locked package', report.packageId],
+    ['Package revision', report.packageRevisionId],
+    ['Package SHA-256', report.packageHash],
+    ['Saved record', report.id],
+    ['Saved record SHA-256', snapshot.hash],
+    ['Report', record.id],
+    ['Report revision', record.revision],
+    ['Report SHA-256', view.hash],
+  ] as const;
   const openPoint = (id: string) => {
     const note = limits.get(id);
     return note ? (
@@ -100,13 +119,10 @@ export function AarPrint({ view, snapshot, people }: Props) {
           <strong>Open at {note.update}: </strong>
           {note.text}
         </p>
-        <p className="print-source">Facilitator review / {note.id}</p>
+        <p className="print-source">Facilitator review {references.get(note.id)}</p>
       </div>
     ) : null;
   };
-  const records = new Map(report.records.map((r) => [r.id, r]));
-  const findings = objectives.flatMap((o) => [...o.strengths, ...o.areasForImprovement]);
-  const number = new Map(findings.map((f, i) => [f.id, 'F' + (i + 1)]));
   const decision = coverage.latest;
   const count = (kind: ReportRecord['kind']) =>
     report.records.filter((r) => r.kind === kind).length;
@@ -129,7 +145,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
               <p className="print-source">
                 {source.position ? 'Update ' + source.position + ' / ' : ''}
                 {earlier.has(recordId) && 'Earlier version, since replaced / '}
-                {recordTitles[source.kind]} / {recordFieldLabel(label)} / {recordId}
+                {recordTitles[source.kind]} / {recordFieldLabel(label)} {references.get(recordId)}
               </p>
               <blockquote>{text}</blockquote>
               {text !== quote && <p className="print-excerpt">Cited excerpt: {quote}</p>}
@@ -142,7 +158,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
           return (
             note && (
               <div key={id}>
-                <p className="print-source">Facilitator observation / {note.id}</p>
+                <p className="print-source">Facilitator observation {references.get(note.id)}</p>
                 <blockquote>{note.text}</blockquote>
               </div>
             )
@@ -169,7 +185,8 @@ export function AarPrint({ view, snapshot, people }: Props) {
             <>
               <p>
                 Latest team reply included in the report: {decision.update}
-                {coverage.uncited.has(decision.response.id) && ' (context only)'}
+                {coverage.uncited.has(decision.response.id) && ' (context only)'}{' '}
+                {references.get(decision.response.id)}
               </p>
               <blockquote>{field(decision.response, 'actions')}</blockquote>
               {openPoint(decision.response.id)}
@@ -211,7 +228,7 @@ export function AarPrint({ view, snapshot, people }: Props) {
               {additional.map(({ response, update }) => (
                 <div key={response.id}>
                   <p className="print-source">
-                    {update} / Team response / {response.id}
+                    {update} / Team response {references.get(response.id)}
                   </p>
                   {citationFields(response).map(
                     ({ label, value }) =>
@@ -272,8 +289,8 @@ export function AarPrint({ view, snapshot, people }: Props) {
                 <p>{action.proposal}</p>
                 {related && (
                   <p>
-                    Related: {related.update} / {recordFieldLabel(related.field)} /{' '}
-                    {related.recordId}
+                    Related: {related.update} / {recordFieldLabel(related.field)}{' '}
+                    {references.get(related.recordId)}
                   </p>
                 )}
                 <p>
@@ -293,17 +310,44 @@ export function AarPrint({ view, snapshot, people }: Props) {
             {reviewDecision[review.decision]} / {date(review.recordedAt)}
           </p>
           <blockquote>{review.notes}</blockquote>
-          <footer>
-            <p>
-              Run {report.runId} / Package {report.packageId} / Revision {report.packageRevisionId}
-            </p>
-            <p>Package SHA-256 {report.packageHash}</p>
-            <p>
-              Snapshot {report.id} / SHA-256 {snapshot.hash}
-            </p>
-            <p>
-              Report {record.id} / Revision {record.revision} / SHA-256 {view.hash}
-            </p>
+          <footer aria-label="Source references">
+            <table>
+              <caption>Source references</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Source</th>
+                  <th scope="col">Record</th>
+                  <th scope="col">Full record ID</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sources.map((source) => (
+                  <tr key={source.id}>
+                    <th scope="row">{references.get(source.id)}</th>
+                    <td>
+                      {source.position ? 'Update ' + source.position + ' / ' : ''}
+                      {recordTitles[source.kind]}
+                    </td>
+                    <td>
+                      <code>{source.id}</code>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <table className="print-versions">
+              <caption>Saved versions</caption>
+              <tbody>
+                {versions.map(([label, value]) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    <td>
+                      <code>{value}</code>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </footer>
         </article>,
         document.body,

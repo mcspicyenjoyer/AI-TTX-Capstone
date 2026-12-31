@@ -303,7 +303,7 @@ export function ParticipantExercise({
       <div className="participant-summary">
         <p className="summary-role">{roleName}</p>
         <span className={`badge ${briefing.state === 'active' ? 'confirmed' : 'pending'}`}>
-          {optionLabel(briefing.state)}
+          {briefing.state === 'draft' ? 'Waiting for the facilitator' : optionLabel(briefing.state)}
         </span>
         {active !== newest && clock !== null && (
           <p className="muted">Latest update: {storyTime(clock)}</p>

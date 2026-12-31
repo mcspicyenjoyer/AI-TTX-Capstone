@@ -1,4 +1,4 @@
-import type { Intake } from './intake.js';
+import type { Intake, Proposal } from './intake.js';
 import { scalarDisagreements, type ClaimCheck } from './reconciliation.js';
 
 type Item = Intake['entities'][number];
@@ -15,19 +15,14 @@ const words = (text: string) =>
     .trim() +
   ' ';
 
-// Two nearby labels in a flattened table or diagram don't establish a dependency.
-// Prefer a separate decision to guessing about indirect or qualified wording.
+// Bulk review needs a standalone statement. Splitting a passage into sentences
+// can hide a question mark or the qualification immediately before or after it.
 function directLink(source: string, quote: string, service: string, system: string) {
   const text = normal(quote).replace(/\.$/, '');
+  if (normal(source).replace(/\.$/, '') !== text) return false;
   const start = normal(service);
   const end = normal(system);
   if (!text.startsWith(start + ' ') || !text.endsWith(' ' + end)) return false;
-  if (
-    !normal(source)
-      .split(/\. |[!?] /)
-      .some((sentence) => sentence.replace(/\.$/, '') === text)
-  )
-    return false;
   return /^(depends? on|rel(?:y|ies) on|runs? on|(?:is|are) hosted on) (the )?$/.test(
     text.slice(start.length + 1, -end.length),
   );
@@ -106,7 +101,7 @@ export function reviewQueue(draft: Intake, saved: Intake, checks: ClaimCheck[]) 
     if (
       unit &&
       directLink(unit.text, quote.excerpt, service.name, system.name) &&
-      !/\b(no|not|never|unless|may|might|could|would|should|must|if|except|cannot|unknown|unclear|uncertain|unconfirmed|possibl\w*|assum\w*|approv\w*|authori[sz]\w*|authority|permission|recover\w*|restor\w*|backups?)\b/i.test(
+      !/[!?]|\b(no|not|never|unless|may|might|could|would|should|must|if|except|cannot|unknown|unclear|uncertain|unconfirmed|possibl\w*|assum\w*|approv\w*|authori[sz]\w*|authority|permission|recover\w*|restor\w*|backups?)\b/i.test(
         quote.excerpt + ' ' + row.explanation,
       )
     )
@@ -163,23 +158,33 @@ export function decideSuggestions(draft: Intake, rows: Suggestion[], review: Sug
   }
 }
 
-// A change to a reviewed name also changes what its linked statements mean.
-export function revisitChangedItems(before: Intake, next: Intake) {
+// Compare both ends of a link, even if the same edit also moved the statement.
+function affectedAcceptances(before: Intake, next: Proposal) {
   const previous = new Map(before.entities.map((item) => [item.id, item]));
   const changed = new Set<string>();
   for (const item of next.entities) {
     const original = previous.get(item.id);
     if (original?.review !== 'accepted') continue;
-    if (item.name !== original.name || item.kind !== original.kind || item.review !== 'accepted') {
-      if (item.review === 'accepted') item.review = 'pending';
+    if (item.name !== original.name || item.kind !== original.kind || item.review !== 'accepted')
       changed.add(item.id);
-    }
   }
-  for (const claim of next.claims) {
-    if (
-      claim.review === 'accepted' &&
-      (changed.has(claim.subjectId) || (claim.objectId && changed.has(claim.objectId)))
-    )
-      claim.review = 'pending';
-  }
+  const linked = (c: Statement) =>
+    changed.has(c.subjectId) || (c.objectId !== null && changed.has(c.objectId));
+  const oldLinks = new Set(before.claims.filter(linked).map((c) => c.id));
+  return {
+    entities: next.entities.filter((item) => item.review === 'accepted' && changed.has(item.id)),
+    claims: next.claims.filter((c) => c.review === 'accepted' && (linked(c) || oldLinks.has(c.id))),
+  };
+}
+
+export function revisitChangedItems(before: Intake, next: Intake) {
+  const { entities, claims } = affectedAcceptances(before, next);
+  for (const item of [...entities, ...claims]) item.review = 'pending';
+}
+
+// Edits reopen decisions immediately. Only explicitly kept rows can appear here at save time.
+export function recheckedItems(before: Intake, next: Proposal) {
+  const { entities, claims } = affectedAcceptances(before, next);
+  if (!entities.length && !claims.length) return;
+  return { entityIds: entities.map((e) => e.id), claimIds: claims.map((c) => c.id) };
 }

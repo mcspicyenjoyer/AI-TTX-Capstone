@@ -77,10 +77,15 @@ test('an unrelated reply gives the facilitator a private question, never a new u
     const cue = suggestion(page);
     await expect(cue).toContainText(question, { timeout: 10000 });
     await expect(cue.locator('q')).toHaveText(answer.actions);
-    await expect(page.getByLabel('Recommended follow-up')).toHaveValue('');
+    await expect(page.getByLabel('Recommended follow-up')).toHaveCount(0);
+    await expect(page.getByRole('list', { name: 'Coverage by action' })).toContainText(
+      'No supporting text cited.',
+    );
     await expect(page.getByLabel('Review decision')).toHaveValue('reviewed');
     await fits(page);
     await page.screenshot({ path: info.outputPath('private-question.png') });
+    await button(page, 'Edit assessment').click();
+    await expect(page.getByLabel('Recommended follow-up')).toHaveValue('');
     const coverage = page.getByRole('combobox', { name: /: coverage$/ }).first();
     await coverage.selectOption('partial');
     await expect(cue).toHaveCount(0);

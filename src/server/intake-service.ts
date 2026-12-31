@@ -18,8 +18,14 @@ import {
   type ConfirmIntake,
 } from '../contracts/intake.js';
 import { exerciseOptions, type PackageTarget } from '../contracts/generation.js';
-import { assessFamilies, internalSupportLinks } from './threat-library.js';
-import type { Actor, Profile, ProfileView } from '../contracts/profile.js';
+import { assessIntake, internalSupportLinks, parseReferenceTime } from './threat-library.js';
+import { boundedGenerationInput } from './generation-input.js';
+import {
+  distinctRoleNames,
+  type Actor,
+  type Profile,
+  type ProfileView,
+} from '../contracts/profile.js';
 import { Store } from './storage.js';
 import { ProfileService } from './profile-service.js';
 import { AppError } from './errors.js';
@@ -27,7 +33,14 @@ import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
 import { validateProposal } from './organisation-validation.js';
 import { parseInWorker } from './intake-parser.js';
-import { aimQuestions, sharedFilesGuide, type GuidedLine } from '../contracts/intake-guidance.js';
+import {
+  aimQuestions,
+  sharedFilesGuide,
+  notesExceedBudget,
+  supplierStartLine,
+  type GuidedLine,
+} from '../contracts/intake-guidance.js';
+import { recheckedItems } from '../contracts/intake-review.js';
 import { interviewGuide } from '../contracts/interview.js';
 import { claimChecks, scalarContradictions } from '../contracts/reconciliation.js';
 import { aiInstructions } from './ai-settings.js';
@@ -57,14 +70,64 @@ function reviewedEnvironment(draft: Intake) {
   return { entities, claims };
 }
 
+function profileSources(draft: Intake): Profile['sources'] {
+  return draft.sources.map(({ id, title, version, kind, format, synthetic, contentHash }) => ({
+    id,
+    title,
+    version,
+    kind: format === 'guided' ? 'setup' : kind,
+    synthetic,
+    contentHash,
+  }));
+}
+
+const sizeProblem =
+  'This profile is too large for AI drafting. Shorten the planning notes or review the statements and quotes before confirming.';
+
 function checkScenarios(
+  draft: Intake,
   environment: NonNullable<Profile['environment']>,
   ai: boolean,
 ): NonNullable<IntakeView['scenarioCheck']> {
-  const families = assessFamilies({ environment }).filter((family) => family.reviewed);
+  const { families, supplierServices } = assessIntake({ environment });
   const { eligible, paths } = exerciseOptions(families);
-  if (eligible.length) return { status: ai || paths.length ? 'ready' : 'needs-ai', gaps: [] };
-  return { status: 'needs-details', gaps: families.map(({ title, unmet }) => ({ title, unmet })) };
+  if (eligible.length) {
+    if (!ai && paths.length) return { status: 'ready', gaps: [] };
+    // UUID and hash fields have a fixed encoded size. These stand-ins are only
+    // used for measuring the packet, never for selecting or saving a profile.
+    const input = boundedGenerationInput(
+      { ...draft, sources: profileSources(draft), environment },
+      {
+        profileId: draft.id,
+        profileRevisionId: 'profile-' + '0'.repeat(36),
+        profileHash: '0'.repeat(64),
+        reviewRevision: draft.revision,
+        reviewHash: '0'.repeat(64),
+      },
+    );
+    if (!input)
+      return paths.length
+        ? { status: 'ready', gaps: [], offlineOnly: true }
+        : { status: 'too-large', gaps: [] };
+    if (!ai) return { status: 'needs-ai', gaps: [] };
+    return {
+      status: 'ready',
+      gaps: [],
+      ...(aimQuestions(draft).length
+        ? { noteBudget: { bytes: input.remainingBytes, offline: paths.length > 0 } }
+        : {}),
+    };
+  }
+  return {
+    status: 'needs-details',
+    gaps: families.map(({ title, unmet }) => ({ title, unmet })),
+    ...(supplierServices.length && !families.some((family) => family.referenceClaimIds.length)
+      ? { awaitingStart: supplierServices }
+      : {}),
+    ...(supplierServices.length && distinctRoleNames(environment.entities).size < 3
+      ? { needsRoles: true }
+      : {}),
+  };
 }
 
 function evidenceQuestions(draft: Intake): string[] {
@@ -260,7 +323,7 @@ export class IntakeService {
     questions.push(...evidenceQuestions(draft));
     const scenarioCheck =
       !draft.confirmedProfile && draft.sources.length && !pending && !questions.length
-        ? checkScenarios(environment, this.subscriptionEnabled)
+        ? checkScenarios(draft, environment, this.subscriptionEnabled)
         : undefined;
     if (pending) {
       questions.push('Review the pending items and statements before filling any gaps.');
@@ -284,6 +347,8 @@ export class IntakeService {
       else if (
         systems.length === 1 &&
         scenarioCheck?.status === 'needs-details' &&
+        !scenarioCheck.awaitingStart &&
+        !scenarioCheck.needsRoles &&
         !services.some(
           (service) => internalSupportLinks({ environment }, systems[0]!.id, service.id).length,
         )
@@ -293,7 +358,7 @@ export class IntakeService {
             systems[0]!.name +
             '? Do not assume that a general IT role covers it.',
         );
-      if (accepted.filter((item) => item.kind === 'role').length < 3)
+      if (distinctRoleNames(accepted).size < 3)
         questions.push('Which three functions will take part in the exercise?');
       // Legacy drafts have no aim. With an aim, only request a target the exercise needs.
       questions.push(...aimQuestions(draft).map((item) => item.question));
@@ -525,15 +590,31 @@ export class IntakeService {
       input,
       'answers-reviewed',
       fingerprint({ action: 'answers-reviewed', id, input }),
-      (draft) => {
+      (draft, _changes, scenarioCheck) => {
         if (!input.synthetic || !input.reviewedAnswers || !draft.exerciseAim)
           invalid('Check the exercise aim and the fictional answers first.');
-        const { fields, lines, problem } = sharedFilesGuide(draft, input.answers);
+        const { answers } = input;
+        if ('start' in answers) {
+          const service = draft.entities.find((item) => item.id === answers.serviceId);
+          if (!service || !scenarioCheck?.awaitingStart?.includes(service.id))
+            invalid('Choose a service that needs a supplier exercise start time.');
+          if (Object.keys(answers).length !== 2 || !parseReferenceTime(answers.start, true))
+            invalid(
+              'Enter a valid start date, time and time zone, for example 2026-11-20T09:00+08:00.',
+            );
+          appendReportedSource(
+            draft,
+            [supplierStartLine(service, answers.start)],
+            'Fictional exercise start',
+          );
+          return;
+        }
+        const { fields, lines, problem } = sharedFilesGuide(draft, answers);
         if (problem) invalid(problem);
         if (
           !lines.length ||
-          fields.length !== Object.keys(input.answers).length ||
-          fields.some(({ key }) => !input.answers[key]?.trim())
+          fields.length !== Object.keys(answers).length ||
+          fields.some(({ key }) => !answers[key]?.trim())
         )
           invalid('Answer only the outstanding questions and check the statements.');
         appendReportedSource(draft, lines, 'Reported practice: shared files');
@@ -588,6 +669,9 @@ export class IntakeService {
           draft.claims.some((item) => !claimIds.has(item.id))
         )
           invalid('Retain rejected candidates in the review record rather than deleting them.');
+        const required = recheckedItems(draft, input);
+        if (fingerprint(input.rechecked ?? null) !== fingerprint(required ?? null))
+          invalid('Review the changed items and linked statements before keeping them.');
         draft.organisationName = input.organisationName;
         draft.entities = input.entities;
         draft.claims = input.claims;
@@ -764,12 +848,16 @@ export class IntakeService {
           );
         const [problem] = evidenceQuestions(draft);
         if (problem) invalid(problem);
-        if (input.forExercise && scenarioCheck?.status !== 'ready')
+        if (input.forExercise && scenarioCheck?.status !== 'ready') {
+          if (scenarioCheck?.status === 'too-large') invalid(sizeProblem);
+          if (scenarioCheck?.status === 'needs-ai')
+            invalid(
+              'This scenario needs AI. Open this draft with AI on or review the offline option.',
+            );
           invalid(
-            scenarioCheck?.status === 'needs-ai'
-              ? 'This scenario needs AI. Open this draft with AI on or review the offline option.'
-              : 'Complete the missing exercise details in Review before confirming this profile.',
+            'Complete the missing exercise details in Review before confirming this profile.',
           );
+        }
         const decisions = input.planReview ?? [];
         const accepted = new Set(claims.map((claim) => claim.id));
         if (
@@ -792,6 +880,14 @@ export class IntakeService {
           invalid(
             'Review the outstanding questions for this exercise aim. An unknown or private detail can stay open.',
           );
+        const budget = scenarioCheck?.noteBudget;
+        if (
+          input.forExercise &&
+          budget &&
+          !budget.offline &&
+          notesExceedBudget(notes, budget.bytes)
+        )
+          invalid(sizeProblem);
         if (notes.length) draft.exerciseNotes = notes;
         const profile: Profile = {
           profileId: draft.id,
@@ -802,16 +898,7 @@ export class IntakeService {
           ...(draft.exerciseNotes ? { exerciseNotes: draft.exerciseNotes } : {}),
           synthetic: true,
           createdAt: new Date().toISOString(),
-          sources: draft.sources.map(
-            ({ id, title, version, kind, format, synthetic, contentHash }) => ({
-              id,
-              title,
-              version,
-              kind: format === 'guided' ? 'setup' : kind,
-              synthetic,
-              contentHash,
-            }),
-          ),
+          sources: profileSources(draft),
           environment: { entities, claims },
           statements: claims.map((claim) => ({
             id: claim.id,

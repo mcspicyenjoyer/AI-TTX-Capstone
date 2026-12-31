@@ -1738,6 +1738,8 @@ test('worksheet follows the selected report revision and snapshot, including rej
   assert.match(text, /Final replies cited in the selected report: 3 of 5/);
   assert.equal(text.match(/Final reply not cited/g)?.length, 2);
   assert.match(text, /Action proposal-1 \/ Findings: gap-0/);
+  assert.match(text, /Proposed only\. No agreed owner or date\./);
+  assert.doesNotMatch(text, /^Owner role:/m);
   const other = new RecordReportService(store).capture(actor, runId, randomUUID());
   assert.throws(
     () =>
@@ -1751,6 +1753,33 @@ test('worksheet follows the selected report revision and snapshot, including rej
   const rejected = sheet(review(edited, 'reject'));
   assert.match(rejected, /Facilitator decision: reject/);
   assert.doesNotMatch(rejected, /proposal-1/);
+});
+
+test('worksheet adds the confirmed owner role without replacing the saved ID or due date', (t) => {
+  const { actor, runId } = context;
+  const output = fakeAar(snapshot);
+  const saved = review(request('manual'), 'override', {
+    ...output,
+    improvementActions: [
+      {
+        ...output.improvementActions[0]!,
+        status: 'assigned',
+        owner: 'imran',
+        dueDate: '2026-11-30',
+      },
+    ],
+  });
+  const worksheet = () =>
+    service.worksheet(actor, runId, {
+      snapshotId: snapshot.report.id,
+      snapshotHash: snapshot.hash,
+      draft: { id: saved.record.id, hash: saved.hash },
+    });
+  const text = worksheet();
+  const label = 'Owner role:\n  | Imran\n';
+  assert(text.includes('\nAssigned: imran / Due: 2026-11-30\n' + label));
+  t.mock.method(store, 'profile', () => null);
+  assert.equal(worksheet(), text.replace(label, ''));
 });
 
 test('a new worksheet respects a rejected review and never backfills an older copy', () => {

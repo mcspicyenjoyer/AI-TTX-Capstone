@@ -1,22 +1,39 @@
 import { useState } from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, FilePenLine, Sparkles } from 'lucide-react';
 import {
+  draftFailures,
   exerciseOptions,
+  ransomwareFamilyId,
   type GeneratePackage,
   type GenerationContext,
   type OpenTemplate,
+  type PackageDraft,
+  type ThreatFamilyId,
 } from '../contracts/generation.js';
+import { distinctRoleNames, nameKey } from '../contracts/profile.js';
 import { ExerciseNotes } from './exercise-notes.js';
 import { FamilyAssessmentView } from './threat-pathway.js';
 
+function failureReason(error: string | null) {
+  if (error === 'The confirmed profile binding changed before generation.')
+    return draftFailures.profile;
+  // Older attempts combined several possible causes in a single message.
+  return (
+    Object.values(draftFailures).find((message) => message === error) ??
+    'The app could not confirm why this attempt failed.'
+  );
+}
+
 export function GuidedDraft({
   context,
+  failedDraft,
   disabled,
   onSetup,
   prepare,
   reviewAi,
 }: {
   context: GenerationContext;
+  failedDraft: PackageDraft | null;
   disabled: boolean;
   onSetup?: (() => void) | undefined;
   prepare: (body: OpenTemplate) => void;
@@ -24,13 +41,19 @@ export function GuidedDraft({
 }) {
   const { profile, target, families } = context;
   const people = profile?.environment?.entities.filter((item) => item.kind === 'role') ?? [];
+  const roleCount = distinctRoleNames(people).size;
   const { eligible, fileScenario, paths } = exerciseOptions(families);
-  const [method, setMethod] = useState<'ai' | 'offline'>('ai');
+  const previous = failedDraft
+    ? eligible.find((family) => family.familyId === (failedDraft.familyId ?? ransomwareFamilyId))
+    : undefined;
+  const [method, setMethod] = useState<'ai' | 'offline' | 'retry'>(failedDraft ? 'retry' : 'ai');
   const [selected, setSelected] = useState(paths.length === 1 ? '0' : '');
   const [leadershipId, setLead] = useState('');
   const [operationsId, setOperations] = useState('');
   const [supportId, setSupport] = useState('');
-  const [familyId, setFamilyId] = useState(eligible[0]?.familyId);
+  const [familyId, setFamilyId] = useState(
+    failedDraft ? previous?.familyId : eligible[0]?.familyId,
+  );
   const service = paths.find((_, index) => String(index) === selected);
   const support = people.filter((item) => service?.internalSupportRoleIds?.includes(item.id));
   const itId = support.length === 1 ? support[0]!.id : supportId;
@@ -39,6 +62,47 @@ export function GuidedDraft({
   if (!profile || !target || context.example) return null;
   const { profileId, profileRevisionId, profileHash } = target;
   const binding = { profileId, profileRevisionId, profileHash };
+  const review = (id: ThreatFamilyId) =>
+    reviewAi({ ...binding, commandId: crypto.randomUUID(), familyId: id });
+  const waiting =
+    !!failedDraft &&
+    context.drafts.some(({ draft }) => draft.status === 'queued' || draft.status === 'running');
+  const failure = failedDraft && (
+    <div className="draft-failure" role="status">
+      <p>{failureReason(failedDraft.error)}</p>
+      <p>Your profile is saved. No update from this attempt went to participants.</p>
+      {waiting && <p>Another draft is in progress. Check its status before trying again.</p>}
+    </div>
+  );
+  if (method === 'retry' && useAi && previous) {
+    return (
+      <section className="guided-draft">
+        {failure}
+        <p>
+          <strong>Scenario:</strong> {previous.title}
+        </p>
+        <div className="run-actions">
+          <button
+            className="primary"
+            disabled={disabled || waiting}
+            onClick={() => review(previous.familyId)}
+          >
+            <Sparkles size={16} /> Review request again
+          </button>
+          {!!paths.length && roleCount >= 3 && (
+            <button className="secondary" disabled={disabled} onClick={() => setMethod('offline')}>
+              <FilePenLine size={16} /> Prepare without AI
+            </button>
+          )}
+          {eligible.length > 1 && !waiting && (
+            <button className="secondary" disabled={disabled} onClick={() => setMethod('ai')}>
+              Choose another scenario
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   function roleChoice(
     name: string,
@@ -47,13 +111,14 @@ export function GuidedDraft({
     options: typeof people,
     unavailable: string[],
   ) {
+    const taken = distinctRoleNames(people, unavailable);
     return (
       <label>
         {name}
         <select aria-label={name} value={value} onChange={(e) => update(e.target.value)}>
           <option value="">Choose a role</option>
           {options.map(({ id, name }) => (
-            <option key={id} value={id} disabled={unavailable.includes(id)}>
+            <option key={id} value={id} disabled={taken.has(nameKey(name))}>
               {name}
             </option>
           ))}
@@ -63,6 +128,16 @@ export function GuidedDraft({
   }
   return (
     <section className="guided-draft">
+      {failure}
+      {failedDraft && !previous && useAi && (
+        <p>The earlier scenario is no longer available. Choose a different one.</p>
+      )}
+      {!context.ready && context.aiEnabled && offline && (
+        <p className="run-notice">{context.reason}</p>
+      )}
+      {failedDraft && !context.aiEnabled && offline && (
+        <p>AI drafting is off. You can prepare a draft without AI.</p>
+      )}
       {profile.exerciseAim && (
         <p>
           <strong>Aim:</strong> {profile.exerciseAim}
@@ -94,13 +169,13 @@ export function GuidedDraft({
             The team must decide what to disconnect, how to keep work going and who can approve a
             return to normal. The cause is unknown.
           </p>
-          {people.length < 3 && (
+          {roleCount < 3 && (
             <p className="run-notice">
-              The offline exercise needs three different roles. This version has {people.length}.
-              Choose another organisation or prepare a version with the missing roles.
+              The offline exercise needs three different roles. This version has {roleCount}. Choose
+              another organisation or prepare a version with the missing roles.
             </p>
           )}
-          <fieldset className="draft-roles" disabled={disabled || people.length < 3}>
+          <fieldset className="draft-roles" disabled={disabled || roleCount < 3}>
             <legend>Match the exercise to the confirmed profile</legend>
             <label>
               Which service relies on these shared files?
@@ -151,9 +226,11 @@ export function GuidedDraft({
         </fieldset>
       ) : (
         <p className="run-notice">
-          {eligible.length
-            ? 'AI drafting is off. The offline exercise needs shared files supported by an internal IT team. Choose a suitable profile or try the ClassHub example.'
-            : 'None of the scenarios fits this profile yet. Check the missing details below or try the ClassHub example.'}
+          {!context.ready && context.aiEnabled
+            ? context.reason
+            : eligible.length
+              ? 'AI drafting is off. The offline exercise needs shared files supported by an internal IT team. Choose a suitable profile or try the ClassHub example.'
+              : 'None of the scenarios fits this profile yet. Check the missing details below or try the ClassHub example.'}
         </p>
       )}
       <details>
@@ -174,10 +251,7 @@ export function GuidedDraft({
             disabled={
               disabled ||
               !service ||
-              !leadershipId ||
-              !operationsId ||
-              !itId ||
-              new Set([leadershipId, operationsId, itId]).size !== 3
+              distinctRoleNames(people, [leadershipId, operationsId, itId]).size !== 3
             }
             onClick={() =>
               service &&
@@ -197,8 +271,8 @@ export function GuidedDraft({
         ) : useAi && familyId ? (
           <button
             className="primary"
-            disabled={disabled}
-            onClick={() => reviewAi({ ...binding, commandId: crypto.randomUUID(), familyId })}
+            disabled={disabled || waiting}
+            onClick={() => review(familyId)}
           >
             <Sparkles size={16} /> Review AI request
           </button>

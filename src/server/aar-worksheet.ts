@@ -39,6 +39,7 @@ function assessment(reviews: ReportRecord[], key: string) {
 export function aarWorksheet(
   snapshot: RecordReportView,
   view: AarView | undefined,
+  owners: { id: string; name: string }[],
   assessmentFor: (release: ReportRecord) => {
     recipients: { name: string; prompt: string | undefined }[];
     criteria: Criterion[];
@@ -254,6 +255,7 @@ export function aarWorksheet(
   }
   for (const action of output?.improvementActions ?? []) {
     const related = output && relatedReplySource(snapshot, output, action);
+    const owner = owners.find((person) => person.id === action.owner);
     lines.push(
       'Action ' + action.id + ' / Findings: ' + action.findingIds.join(', '),
       quoted(action.proposal),
@@ -270,6 +272,7 @@ export function aarWorksheet(
       action.status === 'assigned'
         ? 'Assigned: ' + action.owner + ' / Due: ' + action.dueDate
         : 'Proposed only. No agreed owner or date.',
+      ...(owner ? ['Owner role:', quoted(owner.name)] : []),
       'Priority, SME decision and reason, verification method and date: ____',
     );
   }

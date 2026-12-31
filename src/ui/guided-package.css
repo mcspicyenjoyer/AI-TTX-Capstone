@@ -84,6 +84,19 @@
   padding: 0;
   font-weight: 600;
 }
+.draft-failure {
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-left: 3px solid #ae6b1b;
+  background: #fff7e8;
+  color: #543b1b;
+}
+.draft-failure p {
+  margin: 0;
+}
+.draft-failure p + p {
+  margin-top: 6px;
+}
 .draft-method label {
   display: inline-flex;
   gap: 8px;

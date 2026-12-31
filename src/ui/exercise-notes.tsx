@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { aimLabels, type aimQuestions } from '../contracts/intake-guidance.js';
-import type { ExerciseNote } from '../contracts/profile.js';
+import { exerciseNoteLength, exerciseNoteLimit, type ExerciseNote } from '../contracts/profile.js';
 
 const choices = {
   reported: 'Add a planning detail',
@@ -45,6 +45,10 @@ export function AimQuestions({
       {questions.map(({ topic, question }) => {
         const note = notes.find((item) => item.topic === topic);
         const others = notes.filter((item) => item.topic !== topic);
+        const detail = note?.status === 'reported' ? note.detail : '';
+        const length = exerciseNoteLength(detail);
+        const excess = length - exerciseNoteLimit;
+        const counter = 'planning-' + topic + '-count';
         return (
           <fieldset key={topic} disabled={locked}>
             <legend>{question}</legend>
@@ -64,17 +68,31 @@ export function AimQuestions({
               ))}
             </select>
             {(!note || note.status === 'reported') && (
-              <textarea
-                aria-label={question}
-                rows={2}
-                maxLength={240}
-                required
-                value={note?.detail ?? ''}
-                onChange={(event) => {
-                  const detail = event.target.value;
-                  change(detail ? [...others, { topic, status: 'reported', detail }] : others);
-                }}
-              />
+              <div className="planning-detail">
+                <textarea
+                  aria-label={question}
+                  aria-describedby={counter}
+                  aria-invalid={excess > 0}
+                  rows={4}
+                  required
+                  value={detail}
+                  onChange={(event) => {
+                    const detail = event.target.value;
+                    change(detail ? [...others, { topic, status: 'reported', detail }] : others);
+                  }}
+                />
+                <div id={counter}>
+                  <span role="status">
+                    {excess > 0 &&
+                      'Shorten this note by ' +
+                        excess +
+                        (excess === 1 ? ' character.' : ' characters.')}
+                  </span>
+                  <span>
+                    {length} / {exerciseNoteLimit} characters
+                  </span>
+                </div>
+              </div>
             )}
           </fieldset>
         );

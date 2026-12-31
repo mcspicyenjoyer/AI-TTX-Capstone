@@ -1,5 +1,5 @@
 import type { GuidedAnswers, Intake } from './intake.js';
-import type { ExerciseNote } from './profile.js';
+import { distinctRoleNames, nameKey as normal, type Entity, type ExerciseNote } from './profile.js';
 
 type Key = keyof GuidedAnswers;
 type Item = { name: string; kind: 'service' | 'system' | 'role'; id?: string };
@@ -12,9 +12,17 @@ export type GuidedLine = {
   question?: number;
 };
 const clean = (name: string) => name.trim().replace(/\s+/g, ' ');
-const normal = (name: string) => clean(name).toLowerCase();
 
 type Topic = ExerciseNote['topic'];
+
+// Adding the notes to a non-empty JSON object uses a comma instead of the two braces.
+export function notesExceedBudget(notes: ExerciseNote[], bytes: number) {
+  return (
+    notes.length > 0 &&
+    new TextEncoder().encode(JSON.stringify({ exerciseNotes: notes })).length - 1 > bytes
+  );
+}
+
 export const aimLabels: Record<Topic, string> = {
   priority: 'Recovery priority',
   timing: 'Recovery time',
@@ -157,6 +165,15 @@ export function aimQuestions(draft: Intake): { topic: Topic; question: string }[
   return questions;
 }
 
+export function supplierStartLine(service: Pick<Entity, 'id' | 'name'>, start: string): GuidedLine {
+  const description = 'The fictional exercise starts at ' + start + '.';
+  return {
+    text: service.name + ': ' + description,
+    description,
+    items: [{ id: service.id, name: service.name, kind: 'service' }],
+  };
+}
+
 // The form preview and the server use the same rules. Only a human can assert a
 // new relationship. A known role or a system label alone never establishes one.
 export function sharedFilesGuide(draft: Intake, answers: GuidedAnswers) {
@@ -218,9 +235,7 @@ export function sharedFilesGuide(draft: Intake, answers: GuidedAnswers) {
     });
   const support = links(system, 'supported-by', 'role');
   if (issue) return result(issue);
-  const roles = new Set(
-    known.filter((item) => item.kind === 'role').map((item) => normal(item.name)),
-  );
+  const roles = distinctRoleNames(known);
   if (!support.length) {
     const role = ask(
       'support',

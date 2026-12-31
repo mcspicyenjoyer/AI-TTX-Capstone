@@ -8,6 +8,12 @@ import {
 } from '../contracts/aar-review-checks.js';
 import type { RecordReport, ReportRecord } from '../contracts/record-report.js';
 
+// Labels are local to this version. The editor and printed report use the same order.
+export function numberedFindings(output: ReviewedAarOutput) {
+  const findings = output.objectives.flatMap((o) => [...o.strengths, ...o.areasForImprovement]);
+  return { findings, labels: new Map(findings.map((f, i) => [f.id, 'F' + (i + 1)])) };
+}
+
 // A facilitator can restore a dropped note without inventing an action or a grade.
 export function startFollowUp(output: ReviewedAarOutput, point: OpenPointLink) {
   const current = output.objectives.find((o) => o.objectiveId === point.objectiveId);

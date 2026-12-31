@@ -136,8 +136,15 @@ export const IntakeViewSchema = Type.Object(
             Type.Literal('ready'),
             Type.Literal('needs-details'),
             Type.Literal('needs-ai'),
+            Type.Literal('too-large'),
           ]),
           gaps: Type.Array(Type.Pick(FamilyAssessmentSchema, ['title', 'unmet']), { maxItems: 10 }),
+          offlineOnly: Type.Optional(Type.Literal(true)),
+          noteBudget: Type.Optional(
+            Type.Object({ bytes: Type.Integer({ minimum: 0 }), offline: Type.Boolean() }, strict),
+          ),
+          awaitingStart: Type.Optional(Type.Array(IdSchema, { minItems: 1, maxItems: 150 })),
+          needsRoles: Type.Optional(Type.Literal(true)),
         },
         strict,
       ),
@@ -209,14 +216,31 @@ export const InterviewIntakeSchema = Type.Object(
 export const AnswerIntakeSchema = Type.Object(
   {
     ...command,
-    answers: AnswersSchema,
+    answers: Type.Union([
+      AnswersSchema,
+      Type.Object({ serviceId: IdSchema, start: text(25) }, strict),
+    ]),
     synthetic: Type.Literal(true),
     reviewedAnswers: Type.Literal(true),
   },
   strict,
 );
 export const ReviewIntakeSchema = Type.Object(
-  { ...command, organisationName: text(120), ...ProposalSchema.properties, rationale: text(1000) },
+  {
+    ...command,
+    organisationName: text(120),
+    ...ProposalSchema.properties,
+    rationale: text(1000),
+    rechecked: Type.Optional(
+      Type.Object(
+        {
+          entityIds: Type.Array(IdSchema, { maxItems: 150, uniqueItems: true }),
+          claimIds: Type.Array(IdSchema, { maxItems: 300, uniqueItems: true }),
+        },
+        strict,
+      ),
+    ),
+  },
   strict,
 );
 export const ExtractIntakeSchema = Type.Object(command, strict);

@@ -1,0 +1,55 @@
+.assessment-reading,
+.interpretation-recommendation {
+  overflow-wrap: anywhere;
+}
+.assessment-reading h4 {
+  margin: 12px 0 6px;
+}
+.assessment-reading blockquote,
+.assessment-quote {
+  margin: 6px 0;
+  color: #30483f;
+  border-left: 2px solid #abc0b5;
+  padding-left: 10px;
+}
+.assessment-quote cite {
+  margin-right: 8px;
+  color: #53665e;
+  font-size: 12px;
+  font-style: normal;
+}
+.assessment-quote q {
+  white-space: pre-wrap;
+}
+.assessment-reading ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.assessment-reading li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid #d5dcdf;
+}
+.assessment-reading [data-coverage='present'] {
+  color: #185f44;
+}
+.assessment-reading [data-coverage='partial'],
+.assessment-reading [data-coverage='unclear'] {
+  color: #835313;
+}
+.assessment-reading [data-coverage='missing'] {
+  color: #9d3b30;
+}
+.assessment-reading li p,
+.assessment-reading .muted {
+  margin: 6px 0 12px;
+}
+@media (max-width: 640px) {
+  .assessment-reading li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

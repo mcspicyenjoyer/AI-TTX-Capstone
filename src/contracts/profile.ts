@@ -1,4 +1,4 @@
-import { Type, type Static } from '@sinclair/typebox';
+import { Kind, Type, TypeRegistry, type Static } from '@sinclair/typebox';
 
 const boundedText = (maxLength = 500) => Type.String({ minLength: 1, maxLength, pattern: '\\S' });
 export const IdSchema = Type.String({ pattern: '^[a-z0-9][a-z0-9-]{0,63}$' });
@@ -143,8 +143,22 @@ const topic = Type.Union(
     ] as const
   ).map((key) => Type.Literal(key)),
 );
+export const exerciseNoteLimit = 240;
+// JSON Schema counts Unicode code points, not the UTF-16 units used by maxlength.
+export const exerciseNoteLength = (detail: string) => [...detail].length;
+// TypeBox's interpreted string check counts UTF-16 units. Keep the original JSON
+// schema for the server and apply the counter's rule to this one field in the browser.
+const noteDetail = Type.Unsafe<string>({
+  ...boundedText(exerciseNoteLimit),
+  [Kind]: 'ExerciseNoteDetail',
+});
+TypeRegistry.Set(
+  noteDetail[Kind],
+  (_, value) =>
+    typeof value === 'string' && /\S/.test(value) && exerciseNoteLength(value) <= exerciseNoteLimit,
+);
 const ExerciseNoteSchema = Type.Union([
-  Type.Object({ topic, status: Type.Literal('reported'), detail: boundedText(240) }, objectOptions),
+  Type.Object({ topic, status: Type.Literal('reported'), detail: noteDetail }, objectOptions),
   Type.Object(
     {
       topic,
@@ -270,3 +284,14 @@ export type Entity = Static<typeof EntitySchema>;
 export type Claim = Static<typeof ClaimSchema>;
 export type Environment = Static<typeof EnvironmentSchema>;
 export type Evidence = Static<typeof EvidenceSchema>;
+
+export const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Separate sources can name the same role. Keep each source ID, but count the role once.
+export function distinctRoleNames(entities: readonly Entity[], ids?: readonly string[]) {
+  return new Set(
+    entities
+      .filter((item) => item.kind === 'role' && (!ids || ids.includes(item.id)))
+      .map((item) => nameKey(item.name)),
+  );
+}

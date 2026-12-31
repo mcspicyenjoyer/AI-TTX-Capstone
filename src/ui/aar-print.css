@@ -4,6 +4,17 @@
 .aar-print {
   display: none;
 }
+@page reviewed-report {
+  margin: 12mm 13mm 15mm;
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font:
+      9pt 'Segoe UI',
+      Arial,
+      sans-serif;
+    color: #3e5551;
+  }
+}
 @media print {
   /* Isolate just the reviewed copy, never the open editor or the rest of the workspace. */
   body:has(> .aar-print) > :not(.aar-print) {
@@ -11,6 +22,7 @@
   }
   .aar-print {
     display: block;
+    page: reviewed-report;
     color: #182826;
     background: white;
     font:
@@ -18,7 +30,7 @@
       Arial,
       sans-serif;
     overflow-wrap: anywhere;
-    padding: 4mm;
+    padding: 0;
     orphans: 3;
     widows: 3;
   }
@@ -30,6 +42,8 @@
   .aar-print h2,
   .aar-print h3,
   .aar-print h4,
+  .aar-print caption,
+  .aar-print thead,
   .aar-print section > strong,
   .aar-print .print-source {
     break-after: avoid;
@@ -39,9 +53,12 @@
     font-size: 17pt;
     margin-top: 4pt;
   }
-  .aar-print h2 {
+  .aar-print h2,
+  .aar-print caption {
     color: #184c3e;
     font-size: 13pt;
+    font-weight: 700;
+    text-align: left;
     margin-top: 12pt;
     border-bottom: 0.5pt solid #8ca09a;
     padding-bottom: 2pt;
@@ -78,14 +95,34 @@
     margin: 0;
   }
   .aar-print .print-finding,
-  .aar-print .print-action,
-  .aar-print footer {
+  .aar-print .print-action {
     break-inside: avoid;
     margin-bottom: 6pt;
   }
   .aar-print footer {
-    margin-top: 12pt;
-    border-top: 1pt solid #8ca09a;
-    padding-top: 4pt;
+    break-before: page;
+  }
+  .aar-print table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  .aar-print tr,
+  .aar-print .print-versions {
+    break-inside: avoid;
+  }
+  .aar-print th,
+  .aar-print td {
+    padding: 3pt 6pt 3pt 0;
+    border-bottom: 0.5pt solid #ccd7d3;
+    vertical-align: top;
+  }
+  .aar-print th {
+    color: #182826;
+  }
+  .aar-print code {
+    font:
+      8.5pt/1.35 Consolas,
+      monospace;
   }
 }

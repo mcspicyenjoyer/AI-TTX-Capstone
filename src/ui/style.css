@@ -295,6 +295,27 @@
   font-weight: 600;
   padding: 14px 0;
 }
+.planning-detail textarea {
+  field-sizing: content;
+  min-height: calc(3lh + 22px);
+  max-height: min(24rem, 50dvh);
+}
+.planning-detail > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: #526661;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.planning-detail [role='status'] {
+  color: #943916;
+  font-weight: 600;
+}
+.planning-detail textarea[aria-invalid='true'] {
+  border-color: #b5441d;
+}
 .intake-form button {
   justify-self: start;
 }
@@ -2503,6 +2524,20 @@ input[type='checkbox'] {
 .ai-review-content:focus-visible {
   outline: 2px solid #75b7ac;
   outline-offset: -2px;
+}
+.ai-sources > ul {
+  padding: 0;
+  margin: 6px 0;
+  list-style: none;
+}
+.ai-sources > ul span {
+  display: block;
+}
+.ai-sources summary {
+  padding: 8px 0;
+  color: #236058;
+  cursor: pointer;
+  font-weight: 600;
 }
 .ai-review-content dl,
 .ai-review-content ol,

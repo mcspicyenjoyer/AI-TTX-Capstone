@@ -43,6 +43,7 @@ test.describe('AI-assisted start', () => {
     const confirm = page.getByRole('button', { name: 'Confirm and use this version' });
     await expect(details).toBeFocused();
     await expect(details.getByRole('combobox')).toHaveCount(1);
+    await expect(details.getByText(/suppliers?/i).filter({ visible: true })).toHaveCount(0);
     await expect(support).toHaveValue('');
     await expect(page.getByLabel('Answer for Escalation')).toHaveCount(0);
     await expect(page.getByLabel(/The reviewer has checked the sources/)).toBeDisabled();

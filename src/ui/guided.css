@@ -271,6 +271,31 @@ body:has(.private-view[hidden]) :is(.aar-print, dialog) {
   background: #fff6e6;
   color: #754710;
 }
+.profile-related {
+  border-inline-start: 3px solid #94bdb1;
+  padding-top: 12px;
+}
+.profile-related h5 {
+  margin: 0 12px;
+  color: #435952;
+  font-size: 14px;
+}
+.profile-fact {
+  font-weight: 600;
+}
+.profile-fact-links {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.profile-fact-links summary {
+  font-size: 13px;
+  color: #23645c;
+}
+.profile-fact-links p {
+  color: #435952;
+}
 .profile-review ul {
   list-style: none;
   padding: 0;

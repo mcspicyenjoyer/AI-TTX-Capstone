@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import {
   ClaimSchema,
+  exerciseNoteLength,
+  exerciseNoteLimit,
   ProfileViewSchema,
   type Evidence,
   type ExerciseNote,
@@ -28,7 +30,6 @@ import {
   IntakeListSchema,
   IntakeViewSchema,
   intakeSourceLimit,
-  type GuidedAnswers,
   type Interview,
   type Intake,
   type IntakeView,
@@ -36,8 +37,12 @@ import {
   type UploadSource,
 } from '../contracts/intake.js';
 import { PackageTargetSchema } from '../contracts/generation.js';
-import { aimQuestions } from '../contracts/intake-guidance.js';
-import { revisitChangedItems, type Suggestion } from '../contracts/intake-review.js';
+import { aimQuestions, notesExceedBudget } from '../contracts/intake-guidance.js';
+import {
+  recheckedItems,
+  revisitChangedItems,
+  type Suggestion,
+} from '../contracts/intake-review.js';
 import { claimChecks } from '../contracts/reconciliation.js';
 import { decisionPassages } from '../contracts/decision-passages.js';
 import { IntakeChecks, statementText } from './intake-checks.js';
@@ -46,7 +51,7 @@ import { PlanChanges } from './plan-changes.js';
 import { ApiError, request } from './api.js';
 import { useAiReview } from './ai-review.js';
 import { AimQuestions, ExerciseNotes } from './exercise-notes.js';
-import { IntakeAnswers } from './intake-answers.js';
+import { IntakeAnswers, type AnswerFields } from './intake-answers.js';
 import { IntakeInterview } from './intake-interview.js';
 import { SourceEvidence, SourcePreview, quoteFor } from './source-evidence.js';
 import { documentTypeLabel, optionLabel, sourceLocation, sourceTitle } from './exercise-format.js';
@@ -243,7 +248,7 @@ export function IntakeWorkspace({
   const extractionStatus = useRef<HTMLDivElement>(null);
   const questionsStart = useRef<HTMLDivElement>(null);
   const [reviewDirty, setDirty] = useState(false);
-  const [answers, setAnswers] = useState<GuidedAnswers>({});
+  const [answers, setAnswers] = useState<AnswerFields>({});
   const [interview, setInterview] = useState<Interview | null>(null);
   const answering = !!interview || !!Object.keys(answers).length;
   const [notes, setNotes] = useState<ExerciseNote[]>([]);
@@ -530,7 +535,7 @@ export function IntakeWorkspace({
     setPlanReview([]);
     const next = structuredClone(edit);
     change(next);
-    if (guided) revisitChangedItems(edit, next);
+    revisitChangedItems(edit, next);
     setEdit(next);
     setDirty(
       !guided ||
@@ -598,11 +603,19 @@ export function IntakeWorkspace({
   const otherQuestions = view?.questions.filter(
     (question) => !prompts.some((prompt) => prompt.question === question),
   );
-  const completeNotes = prompts.every(({ topic }) =>
+  const answeredNotes = prompts.every(({ topic }) =>
     notes.some(
       (note) => note.topic === topic && (note.status !== 'reported' || note.detail.trim()),
     ),
   );
+  const budget = scenario?.noteBudget;
+  const overBudget = budget && notesExceedBudget(notes, budget.bytes);
+  const completeNotes =
+    answeredNotes &&
+    !(overBudget && !budget.offline) &&
+    notes.every(
+      (note) => note.status !== 'reported' || exerciseNoteLength(note.detail) <= exerciseNoteLimit,
+    );
   function showEvidence(draft: Intake, reference: Evidence) {
     const target = draft.sources.find((item) => item.id === reference.sourceId);
     setLinkedEvidence(reference);
@@ -775,10 +788,42 @@ export function IntakeWorkspace({
       if (alive.current) setBusy(false);
     }
   }
+  const primarySuggestion = guided && view?.extractionAvailable && !extracting && !pendingDecisions;
+  const suggestAfterImport = hasPlan && primarySuggestion;
+  const offerSharedFiles =
+    guided &&
+    edit?.exerciseAim &&
+    !edit.entities.length &&
+    !edit.claims.length &&
+    mode !== 'answers';
+  // The full interview and resource editor still have their own tabs.
+  const quickChoice = suggestAfterImport && offerSharedFiles && !edit?.interview && !interview;
+  const suggestItems = (
+    <button
+      type="button"
+      className={primarySuggestion ? 'primary' : 'secondary'}
+      disabled={locked || dirty || !view?.extractionAvailable || extracting}
+      title={
+        extracting
+          ? 'Wait for this request to finish'
+          : view?.extractionAvailable
+            ? 'Ask AI to suggest items from the sources'
+            : 'The AI helper is not ready for a new request.'
+      }
+      onClick={() => {
+        const next = command('extract');
+        ai.open(next.path, next.body, (reviewHash) => void send({ ...next, reviewHash }));
+      }}
+    >
+      <Sparkles size={16} />
+      Suggest items with AI
+    </button>
+  );
   const answerForm = edit && (
     <IntakeAnswers
       draft={edit}
       answers={answers}
+      awaitingStart={reviewing ? scenario?.awaitingStart : undefined}
       locked={locked || reviewDirty || planReview.length > 0}
       change={(next) => {
         setNotice('');
@@ -796,7 +841,7 @@ export function IntakeWorkspace({
       }
     />
   );
-  const saveReview = edit && reviewDirty && (
+  const saveReview = edit && view && reviewDirty && (
     <form
       className="intake-save intake-form"
       onSubmit={(event) => {
@@ -805,6 +850,7 @@ export function IntakeWorkspace({
         void send(
           command('review', {
             ...reviewValues(edit),
+            rechecked: recheckedItems(view.draft, edit),
             rationale,
           }),
         );
@@ -1070,24 +1116,25 @@ export function IntakeWorkspace({
                           role="region"
                         >
                           <strong>
-                            <CheckCircle2 size={17} /> Plan imported
+                            <CheckCircle2 size={17} />{' '}
+                            {guided && edit.sources.length > 1
+                              ? edit.sources.length + ' sources ready'
+                              : 'Plan imported'}
                           </strong>
                           <div className="run-actions">
-                            {guided &&
-                              !edit.entities.length &&
-                              !edit.claims.length &&
+                            {suggestAfterImport && suggestItems}
+                            {offerSharedFiles && (
+                              <button
+                                type="button"
+                                className={suggestAfterImport ? 'secondary' : 'primary'}
+                                disabled={locked || dirty}
+                                onClick={() => setMode('answers')}
+                              >
+                                Answer five questions about shared files <ArrowRight size={14} />
+                              </button>
+                            )}
+                            {!quickChoice &&
                               edit.exerciseAim &&
-                              mode !== 'answers' && (
-                                <button
-                                  type="button"
-                                  className="primary"
-                                  disabled={locked || dirty}
-                                  onClick={() => setMode('answers')}
-                                >
-                                  Answer five questions about shared files <ArrowRight size={14} />
-                                </button>
-                              )}
-                            {edit.exerciseAim &&
                               !edit.interviewSourceId &&
                               mode !== 'interview' && (
                                 <button
@@ -1102,35 +1149,37 @@ export function IntakeWorkspace({
                                   <ArrowRight size={16} />
                                 </button>
                               )}
-                            <button
-                              type="button"
-                              className="secondary"
-                              disabled={answering}
-                              onClick={() =>
-                                setTab(
-                                  planItems
-                                    ? 'entities'
-                                    : checkCount
-                                      ? 'checks'
-                                      : pendingDecisions
-                                        ? 'claims'
-                                        : edit.claims.length
-                                          ? 'review'
-                                          : 'entities',
-                                )
-                              }
-                            >
-                              {planItems
-                                ? 'Review people and resources'
-                                : checkCount
-                                  ? 'Check source passages'
-                                  : pendingDecisions
-                                    ? 'Review statements'
-                                    : edit.claims.length
-                                      ? 'Review profile'
-                                      : 'Add people and resources'}
-                              <ArrowRight size={16} />
-                            </button>
+                            {!quickChoice && (
+                              <button
+                                type="button"
+                                className="secondary"
+                                disabled={answering}
+                                onClick={() =>
+                                  setTab(
+                                    planItems
+                                      ? 'entities'
+                                      : checkCount
+                                        ? 'checks'
+                                        : pendingDecisions
+                                          ? 'claims'
+                                          : edit.claims.length
+                                            ? 'review'
+                                            : 'entities',
+                                  )
+                                }
+                              >
+                                {planItems
+                                  ? 'Review people and resources'
+                                  : checkCount
+                                    ? 'Check source passages'
+                                    : pendingDecisions
+                                      ? 'Review statements'
+                                      : edit.claims.length
+                                        ? 'Review profile'
+                                        : 'Add people and resources'}
+                                <ArrowRight size={16} />
+                              </button>
+                            )}
                           </div>
                         </div>
                       )}
@@ -1310,34 +1359,9 @@ export function IntakeWorkspace({
                       </details>
                     </div>
                   ))}
-                  {edit.sources.length > 0 && !edit.confirmedProfile && (
+                  {edit.sources.length > 0 && !edit.confirmedProfile && !suggestAfterImport && (
                     <div className="run-actions">
-                      <button
-                        className={
-                          guided && view.extractionAvailable && !extracting
-                            ? 'primary'
-                            : 'secondary'
-                        }
-                        disabled={locked || dirty || !view.extractionAvailable || extracting}
-                        title={
-                          extracting
-                            ? 'Wait for this request to finish'
-                            : view.extractionAvailable
-                              ? 'Ask AI to suggest items from the sources'
-                              : 'The AI helper is not ready for a new request.'
-                        }
-                        onClick={() => {
-                          const next = command('extract');
-                          ai.open(
-                            next.path,
-                            next.body,
-                            (reviewHash) => void send({ ...next, reviewHash }),
-                          );
-                        }}
-                      >
-                        <Sparkles size={16} />
-                        Suggest items with AI
-                      </button>
+                      {suggestItems}
                       {!extracting && (
                         <span className="muted">
                           {view.extractionAvailable
@@ -1899,19 +1923,34 @@ export function IntakeWorkspace({
                       aria-labelledby="missing-heading"
                     >
                       <h4 id="missing-heading">Complete the exercise details</h4>
-                      {scenario.status === 'needs-ai' ? (
+                      {scenario.status === 'needs-ai' && (
                         <p>
                           This scenario needs AI. Your draft is saved. Open it with AI on, or use
                           the offline option if your own team supports the shared files.
                         </p>
-                      ) : (
-                        <p>{scenario.gaps[0]?.unmet[0]}</p>
                       )}
-                      {edit.exerciseAim && edit.sources.length < intakeSourceLimit ? (
-                        answerForm
-                      ) : (
-                        <p>Review the people, resources and statements in the existing sources.</p>
+                      {scenario.status === 'too-large' && (
+                        <p>
+                          This profile is too large for AI drafting. Review the statements and
+                          shorten long quotes without removing important conditions. The draft is
+                          still editable.
+                        </p>
                       )}
+                      {scenario.needsRoles && (
+                        <p>
+                          Check the three different roles in People and resources. Two entries for
+                          the same role count once.
+                        </p>
+                      )}
+                      {scenario.status === 'needs-details' &&
+                        (!scenario.needsRoles || scenario.awaitingStart) &&
+                        (edit.exerciseAim && edit.sources.length < intakeSourceLimit ? (
+                          answerForm
+                        ) : (
+                          <p>
+                            Review the people, resources and statements in the existing sources.
+                          </p>
+                        ))}
                       {!!scenario.gaps.length && (
                         <details>
                           <summary>What is missing for each scenario?</summary>
@@ -1932,9 +1971,9 @@ export function IntakeWorkspace({
                           type="button"
                           className="secondary"
                           disabled={answering || unavailable}
-                          onClick={() => setTab('claims')}
+                          onClick={() => setTab(scenario.needsRoles ? 'entities' : 'claims')}
                         >
-                          Review statements
+                          {scenario.needsRoles ? 'Review roles' : 'Review statements'}
                         </button>
                       </div>
                     </section>
@@ -1998,10 +2037,11 @@ export function IntakeWorkspace({
                     {pendingDecisions > 0 && <strong>Awaiting review: {pendingDecisions}</strong>}
                   </p>
                   {guided && saveReview}
-                  {readyForReview && changes.length > 0 && (
+                  {!reviewDirty && !pendingDecisions && changes.length > 0 && (
                     <PlanChanges
                       draft={edit}
                       changes={changes}
+                      canRecordReasons={readyForReview}
                       decisions={edit.planReview ?? planReview}
                       change={(next) => {
                         setPlanReview(next);
@@ -2036,9 +2076,17 @@ export function IntakeWorkspace({
                           }}
                         />
                       )}
-                      {guided && !reviewLocked && completeReview && !completeNotes && (
+                      {guided && !reviewLocked && completeReview && !answeredNotes && (
                         <p className="intake-warning" role="status">
                           Complete each planning note or choose Unknown if you are unsure.
+                        </p>
+                      )}
+                      {(scenario?.offlineOnly || overBudget) && (
+                        <p className="intake-warning" role="status">
+                          This profile is too large for AI drafting.{' '}
+                          {scenario?.offlineOnly || budget?.offline
+                            ? 'You can prepare the shared files exercise without AI or shorten the profile before confirming.'
+                            : 'Shorten the planning notes or review the statements and quotes before confirming.'}
                         </p>
                       )}
                       <label className="acknowledgement">

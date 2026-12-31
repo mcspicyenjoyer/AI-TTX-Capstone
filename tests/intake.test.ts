@@ -17,11 +17,15 @@ import { assessFamilies } from '../src/server/threat-library.js';
 import { aimQuestions, sharedFilesGuide } from '../src/contracts/intake-guidance.js';
 import { interviewGuide, interviewQuestions, lastQuestion } from '../src/contracts/interview.js';
 import { extractionPrompt } from '../src/server/extraction-prompt.js';
-import { generationPrompt } from '../src/server/generation-content.js';
+import { generationPrompt, generationWordingFor } from '../src/server/generation-content.js';
+import { GenerationService } from '../src/server/generation-service.js';
+import { workshop } from './scenario-fixture.js';
 import {
+  AnswerIntakeSchema,
   ConfirmIntakeSchema,
   IntakeViewSchema,
   ProposalSchema,
+  ReviewIntakeSchema,
   type IntakeView,
   type Interview,
   type InterviewIntake,
@@ -799,6 +803,79 @@ function practiceWithAim(service: IntakeService, aim: string) {
   });
 }
 
+test('renaming a kept system requires a fresh decision on the name and both sides of its links', (t) => {
+  const { service } = setup(t);
+  const original = practiceWithAim(service, 'Decide who coordinates the response.');
+  const { id, entities, claims, organisationName } = original.draft;
+  const system = entities.find((e) => e.kind === 'system')!;
+  const changed = {
+    ...command(original),
+    organisationName,
+    entities: entities.map((e) => (e === system ? { ...e, name: 'Booking files archive' } : e)),
+    claims,
+    rationale: 'Checked the revised name and which service and team it refers to.',
+  };
+  const rechecked = { entityIds: [system.id], claimIds: claims.map((c) => c.id) };
+  assert.throws(() => service.review(actor, id, changed), /Review the changed/);
+  // Moving an existing link at the same time must not lose the old endpoint's review.
+  const moved = claims.map((c) =>
+    c.objectId === system.id ? { ...c, objectId: 'replacement' } : c,
+  );
+  assert.throws(
+    () =>
+      service.review(actor, id, {
+        ...changed,
+        entities: [...changed.entities, { ...system, id: 'replacement' }],
+        claims: moved,
+        rechecked: {
+          entityIds: [system.id],
+          claimIds: claims.filter((c) => c.subjectId === system.id).map((c) => c.id),
+        },
+      }),
+    /Review the changed/,
+  );
+  for (const wrong of [
+    { ...rechecked, entityIds: [] },
+    { ...rechecked, claimIds: [claims[0]!.id] },
+    { ...rechecked, claimIds: [claims[1]!.id] },
+    { ...rechecked, claimIds: [...rechecked.claimIds, 'other'] },
+  ])
+    assert.throws(
+      () => service.review(actor, id, { ...changed, rechecked: wrong }),
+      /Review the changed/,
+    );
+  assert.deepEqual(service.get(actor, id), original);
+  const input = readStored(ReviewIntakeSchema, { ...changed, rechecked });
+  const saved = service.review(actor, id, input);
+  assert.deepEqual(saved.draft.entities, changed.entities);
+  assert.deepEqual(saved.draft.claims, claims);
+  assert.equal('rechecked' in saved.draft, false);
+  assert.deepEqual(service.review(actor, id, input), saved);
+  assert.throws(
+    () => service.review(actor, id, { ...input, ...command(saved) }),
+    /Review the changed/,
+  );
+
+  // A partial save can still leave the decisions open and resume in a later review.
+  const retyped: ReviewIntake = {
+    ...changed,
+    ...command(saved),
+    entities: changed.entities.map((e) => (e.id === system.id ? { ...e, kind: 'data' } : e)),
+  };
+  assert.throws(() => service.review(actor, id, retyped), /Review the changed/);
+  const pending = service.review(actor, id, {
+    ...retyped,
+    entities: retyped.entities.map((e) => (e.id === system.id ? { ...e, review: 'pending' } : e)),
+    claims: claims.map((c) => ({ ...c, review: 'pending' })),
+  });
+  assert.throws(
+    () => service.confirm(actor, id, { ...command(pending), acknowledgeUncertainties: true }),
+    /pending/,
+  );
+  const finished = service.review(actor, id, { ...changed, ...command(pending) });
+  assert.equal(finished.scenarioCheck?.status, 'ready');
+});
+
 for (const status of ['proposal', 'fact'] as const) {
   test(`a supplier contact alone cannot establish support; confirm a ${status} after review`, async (t) => {
     const { service } = setup(t);
@@ -1072,7 +1149,9 @@ test('a planning note requires bounded detail only when the organiser opts to sh
     assert.doesNotThrow(() => check(note));
     assert.throws(() => check({ ...note, detail: 'Must not be retained.' }));
   }
-  for (const detail of [undefined, '   ', 'a'.repeat(241)])
+  const atLimit = 'a'.repeat(239) + '\u{20000}';
+  assert.doesNotThrow(() => check({ topic: 'authority', status: 'reported', detail: atLimit }));
+  for (const detail of [undefined, '   ', 'a'.repeat(241), atLimit + 'b'])
     assert.throws(() => check({ topic: 'authority', status: 'reported', detail }));
 });
 
@@ -1380,6 +1459,8 @@ test('an insurer and a service contact cannot hide missing system support in gui
   });
   assert.equal(review.scenarioCheck?.status, 'needs-details');
   assert.match(review.questions.join(' '), /Who directly supports Booking files/);
+  assert.equal(review.scenarioCheck.awaitingStart, undefined);
+  assert.doesNotMatch(review.scenarioCheck.gaps.flatMap((g) => g.unmet).join(' '), /starting date/);
   assert.deepEqual(
     sharedFilesGuide(review.draft, {}).fields.map((q) => q.key),
     ['support'],
@@ -1516,6 +1597,179 @@ test('a supplier scenario with a start time needs AI, not a made-up internal rol
     forExercise: true,
   });
   assert.ok(assessFamilies(profile.profile).some((f) => f.applicable));
+});
+
+test('a reviewed supplier clock must be exact, cited and tied to an eligible service', async (t) => {
+  const { store, service } = setup(t);
+  const before = await workshop(service, actor, { suppliers: true });
+  const { id } = before.draft;
+  assert.deepEqual(before.scenarioCheck?.awaitingStart, ['bookings']);
+  assert.deepEqual(before.questions, []);
+  const submit = {
+    ...command(before),
+    synthetic: true,
+    reviewedAnswers: true,
+    answers: { serviceId: 'bookings', start: '2026-11-20T09:00+08:00' },
+  } as const;
+  assert.throws(() =>
+    readStored(AnswerIntakeSchema, {
+      ...submit,
+      answers: { ...submit.answers, support: 'IT desk' },
+    }),
+  );
+  assert.throws(
+    () =>
+      service.answer(actor, id, {
+        ...submit,
+        answers: { ...submit.answers, serviceId: 'server' },
+      }),
+    /Choose a service/,
+  );
+  for (const start of [
+    '2026-02-30T09:00+08:00',
+    '2026-11-20T09:00',
+    '2026-11-20T09:00Z extra',
+    '2026-11-20T09:00+08:60',
+  ])
+    assert.throws(
+      () =>
+        service.answer(actor, id, {
+          ...submit,
+          answers: { ...submit.answers, start },
+        }),
+      /valid start date/,
+    );
+  assert.deepEqual(service.get(actor, id), before);
+  const after = service.answer(actor, id, readStored(AnswerIntakeSchema, submit));
+  assert.deepEqual(after.scenarioCheck, { status: 'needs-ai', gaps: [] });
+  assert.deepEqual(after.draft.entities, before.draft.entities);
+  assert.deepEqual(after.draft.claims.slice(0, -1), before.draft.claims);
+  const clock = after.draft.claims.at(-1)!;
+  assert.equal(clock.subjectId, 'bookings');
+  assert.equal(clock.predicate, 'description');
+  assert.equal(clock.status, 'fact');
+  assert.equal(clock.value, 'The fictional exercise starts at 2026-11-20T09:00+08:00.');
+  const source = after.draft.sources.at(-1)!;
+  assert.equal(source.kind, 'setup');
+  assert.equal(source.format, 'guided');
+  assert.equal(clock.evidence[0]!.sourceId, source.id);
+  assert.equal(clock.evidence[0]!.excerpt, source.units[0]!.text);
+  assert.deepEqual(service.answer(actor, id, submit), after);
+  assert.throws(
+    () => service.answer(actor, id, { ...submit, ...command(after) }),
+    /Choose a service/,
+  );
+  const ai = new IntakeService(store, undefined, 5000, true);
+  const online = ai.get(actor, id);
+  assert.deepEqual(online.scenarioCheck, { status: 'ready', gaps: [] });
+  const { profile } = ai.confirm(actor, id, {
+    ...command(online),
+    forExercise: true,
+    acknowledgeUncertainties: true,
+  });
+  const family = assessFamilies(profile.profile).find((item) => item.applicable)!;
+  assert.equal(generationWordingFor(family.targets), 'supplier-practice-1');
+});
+
+test('supplier-only confirmation counts the final UTF-8 packet including the planning notes', async (t) => {
+  const { store } = setup(t);
+  const ai = new IntakeService(store, undefined, 5000, true);
+  const big = await workshop(ai, actor, {
+    suppliers: true,
+    clock: true,
+    large: true,
+    aim: 'Decide who to contact.',
+  });
+  const { id, entities, organisationName } = big.draft;
+  const confirm = (view: IntakeView, detail: string) =>
+    ai.confirm(actor, id, {
+      ...command(view),
+      acknowledgeUncertainties: true,
+      forExercise: true,
+      exerciseNotes: [{ topic: 'escalation', status: 'reported', detail }],
+    });
+  assert.equal(big.scenarioCheck?.status, 'too-large');
+  assert.throws(() => confirm(big, 'Director'), /too large for AI drafting/);
+  assert.deepEqual(ai.get(actor, id), big);
+
+  // The author excludes unnecessary detail, not the app. The file itself stays intact.
+  const revise = (view: IntakeView, claims: Proposal['claims']) =>
+    ai.review(actor, id, {
+      ...command(view),
+      organisationName,
+      entities,
+      claims,
+      rationale: 'Limit review to essential work.',
+    });
+  const smaller = revise(
+    big,
+    big.draft.claims.map((c, i) => (i > 70 ? { ...c, review: 'rejected' } : c)),
+  );
+  assert.equal(smaller.scenarioCheck?.status, 'ready');
+  assert.deepEqual(smaller.draft.sources, big.draft.sources);
+  const detail = 'Director';
+  const notes = [{ topic: 'escalation', status: 'reported', detail }];
+  const cost = Buffer.byteLength(JSON.stringify({ exerciseNotes: notes })) - 1;
+  let needed = smaller.scenarioCheck.noteBudget!.bytes - cost;
+  assert.ok(needed > 0);
+  const exact = revise(
+    smaller,
+    smaller.draft.claims.map((c) => {
+      if (!c.id.startsWith('process-') || c.review !== 'accepted') return c;
+      const pad = Math.min(needed, 1000 - c.explanation.length);
+      needed -= pad;
+      return { ...c, explanation: c.explanation + 'x'.repeat(pad) };
+    }),
+  );
+  assert.equal(needed, 0);
+  assert.deepEqual(exact.scenarioCheck?.noteBudget, { bytes: cost, offline: false });
+  assert.throws(() => confirm(exact, detail + 'x'), /too large for AI drafting/);
+  assert.throws(() => confirm(exact, '\u4e2d'.repeat(3)), /too large for AI drafting/);
+  assert.equal(ai.get(actor, id).draft.confirmedProfile, null);
+  confirm(exact, detail);
+  const target = ai.packageTarget(actor, id);
+  const generator = new GenerationService(store, target, true);
+  const preview = generator.preview(actor, { ...target, commandId: randomUUID() });
+  assert.equal(Buffer.byteLength(preview.data), 160_000);
+  assert.ok(preview.prompt.includes(preview.data));
+  assert.deepEqual(JSON.parse(preview.data).exerciseNotes, notes);
+  assert.deepEqual(store.generation.list(), []);
+});
+
+test('an oversized profile can be kept for review or used offline, but cannot queue an AI draft', async (t) => {
+  for (const suppliers of [true, false]) {
+    const { store } = setup(t);
+    const ai = new IntakeService(store, undefined, 5000, true);
+    const view = await workshop(ai, actor, { suppliers, large: true, clock: suppliers });
+    const { id } = view.draft;
+    if (!suppliers)
+      assert.deepEqual(view.scenarioCheck, { status: 'ready', gaps: [], offlineOnly: true });
+    ai.confirm(actor, id, {
+      ...command(view),
+      acknowledgeUncertainties: true,
+      ...(!suppliers ? { forExercise: true } : {}),
+    });
+    const target = ai.packageTarget(actor, id);
+    const generator = new GenerationService(store, target, true);
+    const context = generator.context(actor);
+    assert.equal(context.ready, false);
+    assert.match(context.reason, /too large for AI drafting/);
+    const input = { ...target, commandId: randomUUID() };
+    assert.throws(() => generator.preview(actor, input), /too large for AI drafting/);
+    assert.throws(() => generator.generate(actor, input), /too large for AI drafting/);
+    assert.deepEqual(store.generation.list(), []);
+    if (!suppliers) {
+      const local = generator.openTemplate(actor, {
+        ...input,
+        serviceId: 'bookings',
+        systemId: 'server',
+        leadershipId: 'role-2',
+        operationsId: 'role-1',
+        itId: 'role-0',
+      });
+      assert.equal(local.draft.status, 'review');
+    }
+  }
 });
 
 test('guided answers cannot silently accept pending source suggestions', async (t) => {

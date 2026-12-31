@@ -138,6 +138,7 @@ export const RunListSchema = Type.Array(
       title: text(160),
       state: RunStateSchema,
       kind: PackageKindSchema,
+      completedAt: Type.Optional(at),
     },
     strict,
   ),

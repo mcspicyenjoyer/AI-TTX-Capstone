@@ -952,15 +952,20 @@ test('generation enforces pathway dependency reference time suppliers role cover
     ),
     /no-agent-alert note requires/,
   );
+  // Historical drafts may predate name matching, but the same ID was never valid twice.
+  const repeated = generationPlan();
+  repeated.roles[1]!.personIds = [...repeated.roles[0]!.personIds];
+  fails(generationProfile, /A named person cannot/, repeated);
+  assert.throws(
+    () => compileGeneratedPackage({ ...draft, plan: repeated }, generationProfile),
+    /A named person cannot/,
+  );
   const changes: ((p: GeneratedPlan) => void)[] = [
     (p) => {
       p.scenario.referenceClaimId = 'it';
     },
     (p) => {
       p.roles[1]!.roleId = 'business-leadership';
-    },
-    (p) => {
-      p.roles[1]!.personIds = ['ethan'];
     },
     (p) => {
       p.positions[1]!.messages[1]!.roleId = 'business-leadership';
@@ -1397,6 +1402,8 @@ test('generation edit invalidates acceptance and stale package approval', () => 
 test('generation invalid or late provider completion never approves or releases', () => {
   const view = proposed({ malicious: 'raw prose' });
   assert.equal(view.draft.status, 'failed');
+  assert.match(view.draft.error!, /required format/);
+  assert.doesNotMatch(JSON.stringify(view), /raw prose/);
   assert.equal(view.preview, null);
   assert.equal(
     service.complete({
@@ -1409,6 +1416,35 @@ test('generation invalid or late provider completion never approves or releases'
     false,
   );
   assert.equal(store.generation.get(view.draft.id)!.draft.status, 'failed');
+  const mismatch = proposed({ ...withFollowUps(), profileHash: 'a'.repeat(64) });
+  assert.match(mismatch.draft.error!, /profile and exercise requirements/);
+  assert.equal(mismatch.preview, null);
+});
+test('generation distinguishes a missing AI draft from a profile it can no longer verify', () => {
+  const first = service.generate(actor, binding()).draft;
+  assert.equal(service.claim()?.id, first.id);
+  const result = { failed: true, output: 'private diagnostic', inputTokens: -1, outputTokens: -1 };
+  assert.equal(service.complete({ id: first.id, ...result }).saved, false);
+  const failed = service.get(actor, first.id);
+  assert.match(failed.draft.error!, /AI helper did not return a draft/);
+  assert.doesNotMatch(JSON.stringify(failed), /private diagnostic/);
+  assert.equal(failed.preview, null);
+  assert.equal(service.claim(), null);
+
+  const next = service.generate(actor, binding()).draft;
+  assert.equal(service.claim()?.id, next.id);
+  database((db) =>
+    db.prepare('DELETE FROM confirmations WHERE profile_id=?').run(generationTarget.profileId),
+  );
+  assert.equal(
+    service.complete({ id: next.id, ...result, failed: false, output: withFollowUps() }).saved,
+    false,
+  );
+  const saved = store.generation.get(next.id)!.draft;
+  assert.match(saved.error!, /verify the confirmed profile/);
+  assert.equal(saved.plan, null);
+  assert.equal(saved.runId, null);
+  assert.equal(service.claim(), null);
 });
 test('generation request replay is single-call and worker recovery retains failure', () => {
   const input = binding();

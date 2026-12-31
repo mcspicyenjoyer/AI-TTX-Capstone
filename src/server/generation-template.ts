@@ -12,7 +12,7 @@ import {
   type PackageTarget,
   type StorylineArtefact,
 } from '../contracts/generation.js';
-import type { Profile } from '../contracts/profile.js';
+import { distinctRoleNames, type Profile } from '../contracts/profile.js';
 import { AppError } from './errors.js';
 import { generationWordingFor, validateGeneratedPlan } from './generation-content.js';
 import { assessFamily, internalSupportLinks } from './threat-library.js';
@@ -105,10 +105,7 @@ export function sharedFilesTemplate(profile: Profile, target: PackageTarget, inp
       'Choose a confirmed service, its shared file system and the internal role that supports it.',
     );
   const roles = [leadershipId, operationsId, itId];
-  const known = new Set(
-    profile.environment?.entities.filter((e) => e.kind === 'role').map((e) => e.id),
-  );
-  if (new Set(roles).size !== 3 || roles.some((id) => !known.has(id)))
+  if (distinctRoleNames(profile.environment?.entities ?? [], roles).size !== 3)
     throw new AppError(400, 'INVALID_TEMPLATE', 'Choose three different roles from this profile.');
 
   const [lead, operations, it] = playerRoles;

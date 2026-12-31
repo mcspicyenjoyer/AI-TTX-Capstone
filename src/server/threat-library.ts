@@ -1,4 +1,4 @@
-import type { Claim, Entity, Profile } from '../contracts/profile.js';
+import { distinctRoleNames, type Claim, type Entity, type Profile } from '../contracts/profile.js';
 import { claimWording } from '../contracts/claim-wording.js';
 import type { GeneratedPlan, ThreatFamilyId } from '../contracts/generation.js';
 import type { FamilyAssessment, PathwayClaim, ThreatPathway } from '../contracts/threat.js';
@@ -137,9 +137,9 @@ export type ReferenceTime = { local: string; offset: string; milliseconds: numbe
 
 // The first ISO-8601 time with an explicit offset. Date.parse rolls impossible dates such as
 // 30 February forward, so the parsed wall-clock time must round-trip to the written one.
-export function parseReferenceTime(text: string): ReferenceTime | null {
+export function parseReferenceTime(text: string, exact = false): ReferenceTime | null {
   const match = isoTime.exec(text);
-  if (!match) return null;
+  if (!match || (exact && match[0] !== text)) return null;
   const local = match[1]! + (match[2] ?? ':00'),
     offset = match[3]!,
     milliseconds = Date.parse(local + 'Z');
@@ -332,14 +332,33 @@ export function familyTargetProblem(
   return familyTargetProblems(profile, familyId, systemId, serviceId)[0] ?? null;
 }
 
+const familyIds = Object.keys(threatFamilies) as ThreatFamilyId[];
+
 export function assessFamilies(profile: ScenarioProfile): FamilyAssessment[] {
-  return (Object.keys(threatFamilies) as ThreatFamilyId[]).map((id) => assessFamily(profile, id));
+  return familyIds.map((id) => assessFamily(profile, id));
+}
+
+// Intake also needs to know which services could use a supplier scenario once
+// its start time is confirmed. Never expose unfinished targets as draft choices.
+export function assessIntake(profile: ScenarioProfile) {
+  const reviewed = familyIds
+    .filter((id) => threatFamilies[id].reviewed)
+    .map((id) => assessPathways(profile, id));
+  const pathways = reviewed.flatMap((entry) => entry.eligible);
+  const supplierServices = pathways.some((item) => item.internalSupportRoleIds?.length)
+    ? []
+    : [...new Set(pathways.map((item) => item.serviceId))];
+  return { families: reviewed.map((entry) => entry.assessment), supplierServices };
 }
 
 export function assessFamily(
   profile: ScenarioProfile,
   familyId: ThreatFamilyId = 'suspected-ransomware-file-unavailability',
 ): FamilyAssessment {
+  return assessPathways(profile, familyId).assessment;
+}
+
+function assessPathways(profile: ScenarioProfile, familyId: ThreatFamilyId) {
   const family = threatFamilies[familyId];
   const known = entities(profile);
   const kind = (id: string | null, expected: Entity['kind']) =>
@@ -393,7 +412,7 @@ export function assessFamily(
   const targets = eligible
     .filter((t) => referenceClaimIds.length || t.internalSupportRoleIds?.length)
     .slice(0, 30);
-  const people = [...known.values()].filter((entity) => entity.kind === 'role').length;
+  const people = distinctRoleNames(profile.environment?.entities ?? []).size;
   const unmet: string[] = [];
   if (!pathways.length) unmet.push('Confirm which business service relies on the affected system.');
   else if (!candidates.length)
@@ -412,12 +431,16 @@ export function assessFamily(
         'One of the two suppliers linked to the affected system must be the one with access.',
     );
   }
-  if (!referenceClaimIds.length && !eligible.some((t) => t.internalSupportRoleIds?.length))
+  if (
+    eligible.length &&
+    !referenceClaimIds.length &&
+    !eligible.some((t) => t.internalSupportRoleIds?.length)
+  )
     unmet.push(
       'For a supplier scenario, record a confirmed starting date and time with its time zone (for example, 2026-11-20T09:00+08:00).',
     );
   if (people < 3) unmet.push('Identify three different roles for the exercise.');
-  return {
+  const assessment: FamilyAssessment = {
     libraryVersion: threatLibraryVersion,
     familyId,
     title: family.title,
@@ -430,6 +453,7 @@ export function assessFamily(
     targets,
     referenceClaimIds,
   };
+  return { assessment, eligible };
 }
 
 // Deterministic facilitator view of the pathway behind a plan. It describes rather than

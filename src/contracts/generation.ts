@@ -1,5 +1,5 @@
 import { CloneType, Type, type Static } from '@sinclair/typebox';
-import { IdSchema, ProfileSchema, type Profile } from './profile.js';
+import { distinctRoleNames, IdSchema, ProfileSchema, type Profile } from './profile.js';
 import { PackageSchema } from './exercise.js';
 import { FamilyAssessmentSchema, ThreatPathwaySchema, threatFamilyIds } from './threat.js';
 import { ImageAttachmentSchema, ImageRequestViewSchema } from './artefact-images.js';
@@ -351,6 +351,10 @@ export function exerciseOptions(families: GenerationContext['families']) {
   const paths = fileScenario?.targets.filter((item) => item.internalSupportRoleIds?.length) ?? [];
   return { eligible, fileScenario, paths };
 }
+export function distinctRoleAssignments(profile: Profile, roles: ReviewPreparation['roles']) {
+  const assigned = roles.flatMap((role) => role.personIds);
+  return distinctRoleNames(profile.environment?.entities ?? [], assigned).size === assigned.length;
+}
 export function usesInternalReview(version: PackageDraft['branchWordingVersion']) {
   return (
     version === 'decision-evidence-4' ||
@@ -610,6 +614,19 @@ export function generationProviderSchema(
   }
   return schema;
 }
+// Store only what the app can establish, never AI output or diagnostic text.
+export const draftFailures = {
+  start: 'The app could not start the draft.',
+  profile: 'The app could not verify the confirmed profile for this request.',
+  helper: 'The AI helper did not return a draft. The app could not confirm why.',
+  format: 'The AI draft did not follow the required format.',
+  checks: 'The app could not verify that the draft met the profile and exercise requirements.',
+  save: 'The app could not save the draft for review.',
+  timeout: 'The AI helper did not finish the draft within five minutes. No automatic retry.',
+  notSent: 'The app closed before sending this request. Review a new request to try again.',
+  stopped: 'The AI helper stopped before the draft was ready. Review a new request to try again.',
+} as const;
+
 export const PackageDraftSchema = Type.Object(
   {
     id: IdSchema,

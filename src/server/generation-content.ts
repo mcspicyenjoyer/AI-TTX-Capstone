@@ -1,4 +1,5 @@
 import type { Profile } from '../contracts/profile.js';
+import { boundedGenerationInput } from './generation-input.js';
 import { claimWording } from '../contracts/claim-wording.js';
 import {
   assessmentActions,
@@ -16,6 +17,7 @@ import type { ExercisePackage } from '../contracts/exercise.js';
 import {
   GeneratedPlanSchema,
   ctmResponseGroups,
+  distinctRoleAssignments,
   updateTitles,
   playerRoles,
   decisionKinds,
@@ -480,6 +482,7 @@ export function validateGeneratedPlan(
   target: PackageTarget,
   current = true,
   wording: PackageDraft['branchWordingVersion'] = internalWording,
+  assignments: 'new' | 'saved' = 'new',
 ): GeneratedPlan {
   const plan = readStored(GeneratedPlanSchema, value);
   if (!sameBinding(plan, target))
@@ -574,6 +577,8 @@ export function validateGeneratedPlan(
     role.personIds.forEach((id) => entity(id, 'role'));
     role.briefingEvidence.forEach(evidence);
   }
+  if (assignments === 'new' && !distinctRoleAssignments(profile, plan.roles))
+    throw new Error('Choose different role names for the three participant functions.');
   if (internal) {
     const it = plan.roles.find((role) => role.roleId === 'internal-it')!;
     if (
@@ -846,12 +851,14 @@ export function releasedPromptStart(
 
 export function compileGeneratedPackage(draft: PackageDraft, profile: Profile): ExercisePackage {
   const revisedBranches = !!draft.branchWordingVersion;
+  // Earlier drafts must still open for correction. Recheck assignments on edits and at lock.
   const plan = validateGeneratedPlan(
     draft.plan,
     profile,
     draft.target,
     revisedBranches,
     draft.branchWordingVersion,
+    'saved',
   );
   const internal = plan.facilitatorSupplierIds.length === 0;
   const plain = draft.wordingVersion === 'plain-1';
@@ -1244,17 +1251,9 @@ function pick<K extends string, V>(table: Record<K, V>, keys: readonly K[]): Par
 }
 
 export function generationPacket(profile: Profile, target: PackageTarget) {
-  const packet = {
-    target,
-    organisationName: profile.organisationName,
-    ...(profile.exerciseAim ? { exerciseAim: profile.exerciseAim } : {}),
-    ...(profile.exerciseNotes ? { exerciseNotes: profile.exerciseNotes } : {}),
-    environment: profile.environment,
-    sources: profile.sources,
-  };
-  if (!profile.environment || Buffer.byteLength(JSON.stringify(packet)) > 160_000)
-    throw new Error('Confirmed profile exceeds this bounded generation input.');
-  return packet;
+  const input = boundedGenerationInput(profile, target);
+  if (!input) throw new Error('Confirmed profile exceeds this bounded generation input.');
+  return input.packet;
 }
 
 export function generationPrompt(

@@ -269,7 +269,11 @@ export async function classHubJourney(
   for (let i = 0; i < 3; i++) {
     const participant = await join(i);
     await expect(participant.getByText('Exercise briefing', { exact: true }).first()).toBeVisible();
+    await expect(participant.locator('.participant-summary .badge')).toHaveText(
+      'Waiting for the facilitator',
+    );
     await expect(participant.locator('body')).not.toContainText('Shared files will not open');
+    if (!joinLaptop && i === 0) await look('waiting');
   }
   if (joinLaptop) {
     await expect(page.locator('.network-seats .joined')).toHaveCount(3, { timeout: 12000 });

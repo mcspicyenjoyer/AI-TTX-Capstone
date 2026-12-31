@@ -15,6 +15,13 @@ import { ApiError, request } from './api.js';
 import { useAiReview } from './ai-review.js';
 import { UnassessedActions } from './exercise-blocks.js';
 import { date, optionLabel } from './exercise-format.js';
+import {
+  AssessmentReading,
+  coverageWords,
+  EvidenceQuotes,
+  quoteFields,
+  riskLabels,
+} from './interpretation-reading.js';
 import { useUnsavedGuard } from './unsaved-guard.js';
 
 type Pending = { path: string; body: Record<string, unknown>; reviewHash?: string };
@@ -137,10 +144,7 @@ const reviewWords: Record<string, string> = {
   failed: 'AI assessment unavailable',
   queued: 'Waiting to start',
   running: 'In progress',
-  present: 'Covered',
-  partial: 'Partly covered',
-  missing: 'Not covered',
-  unclear: 'Unclear',
+  ...coverageWords,
 };
 type Evidence = ActionAssessment['evidence'];
 // A blank is an unfinished facilitator choice, never a coverage label in a saved assessment.
@@ -179,9 +183,11 @@ function EvidenceEditor({
               )
             }
           >
-            <option value="actions">Actions</option>
-            <option value="rationale">Reason for the decision</option>
-            <option value="informationRequests">Questions from the team</option>
+            {Object.entries(quoteFields).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
           </select>
           <textarea
             aria-label={label + ' quote ' + (index + 1)}
@@ -267,18 +273,18 @@ function BranchEvidence({ view, unchanged }: { view: InterpretationView; unchang
     current && proposal.recommendedFollowUpId && branchChecks.every((c) => c.status === 'supported')
       ? proposal.actions.filter((a) => a.label === 'missing' || a.label === 'unclear')
       : [];
-  const reason = contrary
-    ? 'The response contradicts the requirement about ' + contrary + '.'
-    : omitted
-      ? 'The response does not say ' + omitted + '.'
-      : 'The response addresses ' + questions('supported') + '.';
+  const gaps = [
+    unclear && 'Clarify ' + unclear + '.',
+    omitted && 'The response does not say ' + omitted + '.',
+    contrary && 'The response contradicts the requirement about ' + contrary + '.',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <>
       {current && !proposal.recommendedFollowUpId && (
         <p className="run-notice" role="status">
-          {unclear
-            ? 'No AI recommendation. Clarify ' + unclear + '.'
-            : 'No AI recommendation. The assessment does not establish one clear decision.'}
+          No AI recommendation. {gaps || 'The assessment does not establish one clear decision.'}
         </p>
       )}
       {openChecks.length > 0 && (
@@ -295,7 +301,7 @@ function BranchEvidence({ view, unchanged }: { view: InterpretationView; unchang
       <details>
         <summary>
           {current && proposal.recommendedFollowUpId
-            ? 'AI assessment: ' + reason
+            ? 'AI assessment: ' + (gaps || 'The response addresses ' + questions('supported') + '.')
             : 'Original AI checks'}
         </summary>
         {branchChecks.map(({ key, status, evidence }) => (
@@ -341,6 +347,13 @@ function AssessmentReview({
     };
   const [output, setOutput] = useState<AssessmentDraft>(structuredClone(initial));
   const [notes, setNotes] = useState('');
+  const [editing, setEditing] = useState(false);
+  // Never show a rejected proposal in place of the facilitator's assessment.
+  const saved = record.proposal && (record.review ? record.review.output : record.proposal);
+  const reading = editing ? null : saved;
+  const recommended = record.input.followUps?.find(
+    (item) => item.id === output.recommendedFollowUpId,
+  );
   const changed = JSON.stringify(output) !== JSON.stringify(initial);
   useEffect(() => {
     if (!changed || !onEditing) return;
@@ -360,15 +373,30 @@ function AssessmentReview({
       output: ['edit', 'override'].includes(decision) ? output : null,
     });
   };
+  const criteria = (
+    <ul aria-label="Approved criteria for this update">
+      {record.input.evaluationCriteria.map((criterion, index) => (
+        <li key={index}>{criterion}</li>
+      ))}
+    </ul>
+  );
   return (
     <fieldset className="interpretation-editor" disabled={disabled || view.stale}>
       <legend>Review the assessment</legend>
-      <h4>What to assess in this response</h4>
-      <ul aria-label="Approved criteria for this update">
-        {record.input.evaluationCriteria.map((criterion, index) => (
-          <li key={index}>{criterion}</li>
-        ))}
-      </ul>
+      {reading ? (
+        <>
+          <AssessmentReading input={record.input} output={reading} reviewed={!!record.review} />
+          <details>
+            <summary>Approved criteria for this update</summary>
+            {criteria}
+          </details>
+        </>
+      ) : (
+        <>
+          <h4>What to assess in this response</h4>
+          {criteria}
+        </>
+      )}
       <details>
         <summary>What the coverage labels mean</summary>
         <ul>
@@ -392,74 +420,87 @@ function AssessmentReview({
           not mean the organisation lacks the capability.
         </p>
       </details>
-      {output.actions.map((action, index) => (
-        <div className="interpretation-action" key={action.actionKey}>
-          <label>
-            {record.input.expectedActions.find((item) => item.key === action.actionKey)?.text}
-            <select
-              aria-label={optionLabel(action.actionKey) + ': coverage'}
-              required
-              value={action.label}
-              onChange={(event) =>
+      {!reading &&
+        output.actions.map((action, index) => (
+          <div className="interpretation-action" key={action.actionKey}>
+            <label>
+              {record.input.expectedActions.find((item) => item.key === action.actionKey)?.text}
+              <select
+                aria-label={optionLabel(action.actionKey) + ': coverage'}
+                autoFocus={editing && index === 0}
+                required
+                value={action.label}
+                onChange={(event) =>
+                  setOutput({
+                    ...output,
+                    actions: output.actions.map((item, i) =>
+                      i === index
+                        ? { ...item, label: event.target.value as typeof action.label }
+                        : item,
+                    ),
+                  })
+                }
+              >
+                <option value="" disabled>
+                  Not yet assessed
+                </option>
+                {['present', 'partial', 'missing', 'unclear'].map((label) => (
+                  <option key={label} value={label}>
+                    {reviewWords[label]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <EvidenceEditor
+              label={optionLabel(action.actionKey)}
+              value={action.evidence}
+              onChange={(evidence) =>
                 setOutput({
                   ...output,
                   actions: output.actions.map((item, i) =>
-                    i === index
-                      ? { ...item, label: event.target.value as typeof action.label }
-                      : item,
+                    i === index ? { ...item, evidence } : item,
                   ),
                 })
               }
-            >
-              <option value="" disabled>
-                Not yet assessed
-              </option>
-              {['present', 'partial', 'missing', 'unclear'].map((label) => (
-                <option key={label} value={label}>
-                  {reviewWords[label]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <EvidenceEditor
-            label={optionLabel(action.actionKey)}
-            value={action.evidence}
-            onChange={(evidence) =>
-              setOutput({
-                ...output,
-                actions: output.actions.map((item, i) =>
-                  i === index ? { ...item, evidence } : item,
-                ),
-              })
-            }
-          />
-        </div>
-      ))}
+            />
+          </div>
+        ))}
       {record.input.followUps && !view.stale && (
         // ADR-051/055: the analysis may recommend one approved follow-up, or neither. The
         // facilitator still chooses on the Exercise tab after closing the update.
-        <div className="interpretation-action">
-          <label>
-            Recommended follow-up
-            <select
-              aria-label="Recommended follow-up"
-              value={output.recommendedFollowUpId ?? ''}
-              onChange={(event) =>
-                setOutput({
-                  ...output,
-                  recommendedFollowUpId: event.target.value || null,
-                  followUpEvidence: 'no supporting text',
-                })
-              }
-            >
-              <option value="">No recommendation</option>
-              {record.input.followUps.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.option.toUpperCase()}: {branchLabels.get(item.trigger) ?? item.trigger}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="interpretation-action interpretation-recommendation">
+          {reading ? (
+            recommended ? (
+              <p>
+                <strong>Suggested follow-up {recommended.option.toUpperCase()}: </strong>
+                {branchLabels.get(recommended.trigger) ?? recommended.trigger}
+              </p>
+            ) : (
+              (!record.branchChecks || record.review) && <p>No follow-up recommended.</p>
+            )
+          ) : (
+            <label>
+              Recommended follow-up
+              <select
+                aria-label="Recommended follow-up"
+                value={output.recommendedFollowUpId ?? ''}
+                onChange={(event) =>
+                  setOutput({
+                    ...output,
+                    recommendedFollowUpId: event.target.value || null,
+                    followUpEvidence: 'no supporting text',
+                  })
+                }
+              >
+                <option value="">No recommendation</option>
+                {record.input.followUps.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.option.toUpperCase()}: {branchLabels.get(item.trigger) ?? item.trigger}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <BranchEvidence view={view} unchanged={matchesProposal} />
           <details>
             <summary>When each follow-up applies</summary>
@@ -469,7 +510,10 @@ function AssessmentReview({
               </p>
             ))}
           </details>
-          {output.recommendedFollowUpId && (
+          {reading && recommended && (
+            <EvidenceQuotes evidence={reading.followUpEvidence ?? 'no supporting text'} />
+          )}
+          {!reading && output.recommendedFollowUpId && (
             <EvidenceEditor
               label="Quote supporting the recommendation"
               value={output.followUpEvidence ?? 'no supporting text'}
@@ -480,97 +524,101 @@ function AssessmentReview({
           )}
         </div>
       )}
-      <details>
-        <summary>What the team said and what needs checking</summary>
-        <p className="muted">
-          These quotes show what the team said. They do not show that an action took place.
-        </p>
-        <EvidenceEditor
-          label="Quote about the decision"
-          value={output.summary.decision}
-          maximum={2}
-          length={500}
-          onChange={(decision) =>
-            setOutput({ ...output, summary: { ...output.summary, decision } })
-          }
-        />
-        <EvidenceEditor
-          label="Quote about the reason"
-          value={output.summary.rationale}
-          maximum={2}
-          length={500}
-          onChange={(rationale) =>
-            setOutput({ ...output, summary: { ...output.summary, rationale } })
-          }
-        />
-        {output.risks.map((risk, index) => (
-          <div className="interpretation-action" key={index}>
-            <label>
-              Flag {index + 1}
-              <select
-                value={risk.kind}
-                onChange={(event) =>
+      {!reading && (
+        <details>
+          <summary>What the team said and what needs checking</summary>
+          <p className="muted">
+            These quotes show what the team said. They do not show that an action took place.
+          </p>
+          <EvidenceEditor
+            label="Quote about the decision"
+            value={output.summary.decision}
+            maximum={2}
+            length={500}
+            onChange={(decision) =>
+              setOutput({ ...output, summary: { ...output.summary, decision } })
+            }
+          />
+          <EvidenceEditor
+            label="Quote about the reason"
+            value={output.summary.rationale}
+            maximum={2}
+            length={500}
+            onChange={(rationale) =>
+              setOutput({ ...output, summary: { ...output.summary, rationale } })
+            }
+          />
+          {output.risks.map((risk, index) => (
+            <div className="interpretation-action" key={index}>
+              <label>
+                Flag {index + 1}
+                <select
+                  value={risk.kind}
+                  onChange={(event) =>
+                    setOutput({
+                      ...output,
+                      risks: output.risks.map((item, i) =>
+                        i === index
+                          ? { ...item, kind: event.target.value as typeof risk.kind }
+                          : item,
+                      ),
+                    })
+                  }
+                >
+                  {Object.entries(riskLabels).map(([key, name]) => (
+                    <option key={key} value={key}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <EvidenceEditor
+                label={'Flag ' + (index + 1)}
+                value={risk.evidence}
+                onChange={(evidence) =>
                   setOutput({
                     ...output,
                     risks: output.risks.map((item, i) =>
                       i === index
-                        ? { ...item, kind: event.target.value as typeof risk.kind }
+                        ? { ...item, evidence: evidence === 'no supporting text' ? [] : evidence }
                         : item,
                     ),
                   })
                 }
+              />
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  setOutput({ ...output, risks: output.risks.filter((_, i) => i !== index) })
+                }
               >
-                <option value="unverified-team-claim">Unverified team claim</option>
-                <option value="unresolved-disagreement">Unresolved disagreement</option>
-                <option value="ai-directed-instruction">Text telling the AI what to do</option>
-              </select>
-            </label>
-            <EvidenceEditor
-              label={'Flag ' + (index + 1)}
-              value={risk.evidence}
-              onChange={(evidence) =>
-                setOutput({
-                  ...output,
-                  risks: output.risks.map((item, i) =>
-                    i === index
-                      ? { ...item, evidence: evidence === 'no supporting text' ? [] : evidence }
-                      : item,
-                  ),
-                })
-              }
-            />
-            <button
-              type="button"
-              className="secondary"
-              onClick={() =>
-                setOutput({ ...output, risks: output.risks.filter((_, i) => i !== index) })
-              }
-            >
-              <Trash2 size={16} />
-              Remove flag
-            </button>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="secondary"
-          disabled={output.risks.length >= 6}
-          onClick={() =>
-            setOutput({
-              ...output,
-              risks: [
-                ...output.risks,
-                { kind: 'unverified-team-claim', evidence: [{ field: 'actions', quote: '' }] },
-              ],
-            })
-          }
-        >
-          <Plus size={16} />
-          Add flag
-        </button>
-      </details>
+                <Trash2 size={16} />
+                Remove flag
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="secondary"
+            disabled={output.risks.length >= 6}
+            onClick={() =>
+              setOutput({
+                ...output,
+                risks: [
+                  ...output.risks,
+                  { kind: 'unverified-team-claim', evidence: [{ field: 'actions', quote: '' }] },
+                ],
+              })
+            }
+          >
+            <Plus size={16} />
+            Add flag
+          </button>
+        </details>
+      )}
       <label>
-        Why are you accepting or changing this assessment?
+        Reason for your decision
         <textarea
           aria-label="Reason for the assessment decision"
           value={notes}
@@ -588,26 +636,43 @@ function AssessmentReview({
           <Check size={16} />
           Accept assessment
         </button>
-        <button
-          className="secondary"
-          disabled={!notes.trim() || !record.proposal || !changed || !assessed}
-          onClick={() => finish('edit')}
-        >
-          <Save size={16} />
-          Save edited assessment
-        </button>
+        {saved && (
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => {
+              if (editing) setOutput(structuredClone(initial));
+              setEditing(!editing);
+            }}
+          >
+            {editing ? <X size={16} /> : <Pencil size={16} />}
+            {editing ? 'Cancel edits' : 'Edit assessment'}
+          </button>
+        )}
+        {!reading && record.proposal && (
+          <button
+            className="secondary"
+            disabled={!notes.trim() || !changed || !assessed}
+            onClick={() => finish('edit')}
+          >
+            <Save size={16} />
+            Save edited assessment
+          </button>
+        )}
         <button className="secondary" disabled={!notes.trim()} onClick={() => finish('reject')}>
           <X size={16} />
           Reject assessment
         </button>
-        <button
-          className="secondary"
-          disabled={!notes.trim() || !assessed}
-          onClick={() => finish('override')}
-        >
-          <Pencil size={16} />
-          Save my own assessment
-        </button>
+        {!reading && (
+          <button
+            className="secondary"
+            disabled={!notes.trim() || !assessed}
+            onClick={() => finish('override')}
+          >
+            <Pencil size={16} />
+            Save my own assessment
+          </button>
+        )}
       </div>
     </fieldset>
   );

@@ -122,6 +122,32 @@ In Merlion, **Draft with AI** was selected. The test then chose the offline fall
 
 The print shop matches the size of an earlier AI output, not its contents. These counts exclude reading, opening quotes, editing, testing undo, entering reasons, answering questions, saving and confirming. They are not total clicks, preparation time or an independent assessment of accuracy. The [grouping tests](../../tests/intake-review.test.ts) also check that removing a name cannot bring a different name into that group.
 
+## From source checks to the printed report
+
+**31 December 2026, local changes.** In the [Windows preview](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/releases/tag/preview-d2065378a432), a scripted Merlion exercise took 51 decisions for 60 suggestions. The app cut off a planning note, one draft failed without a clear reason, and that attempt appeared above the completed discussion. The old record cannot establish why the draft failed.
+
+| Step | What the browser checks established |
+| --- | --- |
+| [Check the sources](../../tests/browser/grouped-intake.spec.ts) | The AI request lists the documents first. The facilitator can still inspect every passage before sending. Related facts share a heading, not a new approval. The two fixed examples above still took 12 and 30 decisions. They are not a retest of the 60 live suggestions. |
+| [Confirm the profile](../../tests/browser/guided-exercise.spec.ts) | A question about internal support no longer starts with a supplier instruction. Pasting 254 characters into a planning note kept all the text. The app asked for 14 fewer characters and prevented confirmation until the facilitator shortened the note and checked it again. |
+| [Recover or resume](../../tests/browser/guided-generation.spec.ts) | A failed draft offers another request for approval or an eligible offline alternative. Cancelling does not send a request. Completed discussions appear newest first, above earlier failed attempts. No link to a successful retry is assumed. |
+| [Check an assessment](../../tests/browser/interpretation.spec.ts) | The facilitator sees the reply, coverage and supporting quotes before opening the editor. The screen warns that a proposal does not prove anyone acted. The [participant view](../../tests/browser/guided-journey.ts) says **Waiting for the facilitator** before the exercise starts. |
+| [Review an action and print](../../tests/browser/aar.spec.ts) | The editor shows the linked findings first. The facilitator can change the evidence and check the same finding numbers in print. Short source references lead to full record IDs and saved versions in an appendix. The worksheet retains the assigned role and date where available. |
+
+**Local verification.** The Windows build passed 523 automated tests and 88 browser tests. The tests detected all 86 selected changes to [exercise preparation](../../scripts/check-generation-mutations.ts) and all 32 to [report safeguards](../../scripts/check-aar-mutations.ts). The 108 application files in the ZIP matched the tested build. Two fresh offline exercises reached reviewed reports. The checks included both Merlion PDFs, restarting, resuming and obtaining fresh approval. A separate printed example had ten short references. All ten matched the appendix. The first two pages contained no full record IDs or digital fingerprints.
+
+These checks used fictional records and controlled AI replies. They test what the software shows, saves and permits, not the quality of a new AI reply, the time an SME would take or independent acceptance of a report.
+
+## Checks before confirmation
+
+**31 December 2026, working copy, not the ZIP above.** The [source review checks](../../tests/browser/grouped-intake.spec.ts) kept two clear service dependencies together but left a question for a separate decision. In [both editors](../../tests/browser/intake.spec.ts), changing a system name reopened the name, the service dependency and the support statement.
+
+The [workshop checks](../../tests/browser/scenario-intake.spec.ts) used fictional records. After a change left no suitable scenario, the facilitator could restore the original plan statement for a fresh decision. The app did not accept it automatically. A supplier exercise took a date, time and time zone without adding internal support. Its 240-character planning note reached the AI request preview. Nothing was sent.
+
+The [size check](../../tests/intake.test.ts) included the planning notes and supporting quotes. The app could preview an AI request with 160,000 bytes of profile data. One extra byte stopped confirmation where AI was the only option. An eligible shared files exercise could still proceed without AI. Two entries for the same role, differing only in spacing and capital letters, could not fill two team roles.
+
+**Local verification.** Eight new regression tests failed on the earlier working copy and passed after correction. A separate browser comparison reproduced the missing **Restore for review** button. On the revised source, `npm run check` passed with 531 tests and `npm run test:browser` passed all 95 cases. The tests detected all 86 selected changes to exercise preparation and all 32 to report safeguards. These checks did not assess a new AI response or replace an independent review.
+
 ## Next Human Check
 
 Give the intended facilitator only the approved ZIP and its first-use guide. Do not provide the script or answer key. Observe whether they can sign in, brief three people, keep private information separate, make a reasoned choice, resume after interruption and explain a proposed action from its source. Note each request for help, failed handover, incorrect assumption and any reason to stop. Record elapsed preparation and facilitation time separately. Use the [human return](human-review-return.md) for actual observations and independent judgements, not the engineering results above.
