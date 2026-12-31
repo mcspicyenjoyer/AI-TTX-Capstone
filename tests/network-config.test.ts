@@ -46,6 +46,17 @@ test('network startup keeps the same launcher pipe open for an immediate AI fall
   }
 });
 
+test('the launcher accepts one split UTF-8 preamble before the private network settings', async () => {
+  const frame = Buffer.from(JSON.stringify(http)).toString('base64') + '\n';
+  const input = Readable.from([Buffer.from([0xef]), Buffer.from([0xbb, 0xbf]), Buffer.from(frame)]);
+  assert.equal((await desktopNetwork(input)).origin, 'http://192.168.5.21:8080');
+  for (const prefix of ['\ufeff\ufeff', '\ufeff ', '\ufffd'])
+    await assert.rejects(
+      desktopNetwork(Readable.from([Buffer.from(prefix + frame)])),
+      NetworkError,
+    );
+});
+
 test('a private address and port are enough when the launcher explicitly requests HTTP', async () => {
   const encoded = Buffer.from(JSON.stringify(http)).toString('base64');
   const result = await desktopNetwork(Readable.from([encoded + '\n']));

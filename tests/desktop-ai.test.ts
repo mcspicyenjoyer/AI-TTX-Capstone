@@ -281,6 +281,16 @@ test('the launcher only accepts a bounded reply to its current AI question', asy
   await assert.rejects(desktopAiChoice(input('signin\n'), 'missing'), /did not confirm/);
 });
 
+test('a Windows UTF-8 preamble does not change the available AI setup choices', async () => {
+  const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+  const input = (text: string) => Readable.from([bom, Buffer.from(text)]);
+  assert.equal(await desktopAiChoice(input('retry\n'), 'missing'), 'retry');
+  assert.equal(await desktopAiChoice(input('offline\r\n'), 'check'), 'offline');
+  assert.equal(await desktopAiChoice(input('signin\n'), 'signin'), 'signin');
+  for (const line of ['signin\n', 'retry\nretry\n', '\ufeffretry\n', 're\ufefftry\n'])
+    await assert.rejects(desktopAiChoice(input(line), 'check'), /did not confirm/);
+});
+
 test('desktop setup without the installed program remains offline and cannot run other tasks', async (t) => {
   const root = directory();
   const empty = root.path;

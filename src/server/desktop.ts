@@ -9,6 +9,9 @@ import { prepareDesktopAi, type AiChoice, type AiIssue, type ChooseAi } from './
 import { networkConfig, NetworkError, type NetworkConfig } from './network-config.js';
 
 const host = '127.0.0.1';
+// .NET Framework can write a UTF-8 preamble when redirecting standard input.
+// Keep the pipe byte-preserving so other non-ASCII bytes still fail validation.
+const utf8Preamble = '\xef\xbb\xbf';
 
 // Stdin stays in flowing mode so that closing the launcher stops the service.
 // Mixing resume() and successive Readable iterators can drop the next reply.
@@ -17,8 +20,9 @@ async function launcherLine(input: Readable, limit: number) {
   let line = '';
   for await (const [chunk] of on(input, 'data', { close: ['end', 'close'] })) {
     line += chunk.toString('latin1');
-    if (line.length > limit) break;
-    if (line.includes('\n')) return line;
+    const start = line.startsWith(utf8Preamble) ? utf8Preamble.length : 0;
+    if (line.length - start > limit) break;
+    if (line.includes('\n')) return line.slice(start);
   }
   return '';
 }

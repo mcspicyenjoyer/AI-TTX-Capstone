@@ -101,6 +101,12 @@ The two [Windows package checks](../handover/operator-guide.md#build-the-windows
 
 Keep this separate from the [live AI exercise](lan-rehearsal.md). The startup change does not change the review decisions, evidence required for a finding or the need for independent judgement.
 
+## Windows release checks
+
+**31 December 2026.** The [first GitHub build](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/actions/runs/52903950138) stopped when two test servers took longer than five seconds to start. The [next build](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/actions/runs/52906037747) passed all 83 browser tests but stopped at the launcher. Neither published a ZIP.
+
+With UTF-8 console input, Windows added three bytes before the first message from the launcher. The service rejected **Check again**. The [launcher check](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/actions/runs/52908407837) reached only two of five setup prompts. A local test reproduced this with code page 65001, but not 437. The service now recognises one leading UTF-8 marker without changing the permitted choices or network settings. Two new tests failed before the fix and passed after it. The corrected ZIP passed the local launcher checks under both encodings. These checks simulate sign-in and do not require an AI account.
+
 ## Next Human Check
 
 Give the intended facilitator only the approved ZIP and its first-use guide. Do not provide the script or answer key. Observe whether they can sign in, brief three people, keep private information separate, make a reasoned choice, resume after interruption and explain a proposed action from its source. Note each request for help, failed handover, incorrect assumption and any reason to stop. Record elapsed preparation and facilitation time separately. Use the [human return](human-review-return.md) for actual observations and independent judgements, not the engineering results above.
