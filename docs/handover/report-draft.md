@@ -186,6 +186,8 @@ One fictional dispatch organisation used the full facilitator interview instead 
 
 ### Guided intake and grading
 
+The facilitator can now check names and directly stated service dependencies in small groups. The system still records a decision for each item and requires separate confirmation of the profile. Permission, responsibilities, recovery conditions and uncertain statements stay separate. In [two browser checks with fixed suggestions](../evaluation/guided-windows.md#grouped-source-review), it took 12 decisions to keep or leave out 24 Merlion suggestions and 30 decisions for 63 print shop suggestions. These counts exclude reading, corrections, reasons and confirmation. They do not establish a time saving or show whether an SME would spot an incorrect suggestion.
+
 The [test supplement](../evaluation/final-report-test-results.md) separates complete plays from checks of individual replies. Four earlier interview exercises matched 59 of 63 coverage labels and 11 of 12 follow-up messages. On review, two disputed partial labels were justified. One answer received credit for a service deadline it did not identify; another lost credit despite assigning an internal warning. The original comparisons were retained.
 
 The next six fictional contexts included two complete plays and four focused grading cases. Of 76 proposed labels, 75 matched, including all 42 checks of the disputed criteria. One team explicitly declined to verify its records but received partial credit. The revised validator rejects this contradiction without deleting the reply. The two complete plays produced four drafts, two scopes per record. Each cited all five closing replies and all 15 team fields. These figures measure evidence coverage, not report acceptance.

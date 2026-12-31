@@ -110,10 +110,16 @@ With a plan, import the incident response plan first. Add a network diagram
 under Other documents if relevant. Both PDFs in Fictional example are for
 the same centre. Importing a file does not confirm what the team does.
 For AI suggestions, choose Suggest items with AI now. This can send text from
-all sources. Check each suggestion against the original. You can also answer
-the shared-files questions and link supporting passages in Statements.
+all sources. Review opens when the suggestions arrive. Check the names first.
+Edit or leave out any that do not fit before keeping a group. Check the
+statements next. A role name does not give someone permission to act.
+Choose a link such as Response plan, page 4 to see the exact wording.
+Check the quotes where two accounts disagree. You can also answer the
+shared-files questions and link supporting quotes in Statements.
 Participants may see explanations in a briefing or update. Keep notes private.
-Choose Save review. If no scenario fits yet, Review asks for missing details.
+Check the organisation summary, give a reason and choose Save review. You can
+save partway through and continue later under Saved organisations.
+If no scenario fits yet, Review asks for missing details.
 For example, who supports the server? Check the answer before choosing
 Accept answers. This does not change the plan. If the question does not fit,
 choose Review statements to check the sources. Do not guess. You can return

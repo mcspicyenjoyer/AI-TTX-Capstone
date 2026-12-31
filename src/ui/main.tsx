@@ -45,7 +45,7 @@ import './style.css';
 import { ExerciseWorkspace } from './exercise-workspace.js';
 import { IntakeWorkspace } from './intake-workspace.js';
 import { PackageWorkspace } from './package-workspace.js';
-import { documentTypeLabel, optionLabel, sourceTitle } from './exercise-format.js';
+import { documentTypeLabel, optionLabel, sourceLocation, sourceTitle } from './exercise-format.js';
 import { GuardProvider, useGuardRegistry, type GuardState } from './unsaved-guard.js';
 import { GuidedWorkspace } from './guided-workspace.js';
 import { PrivateView } from './session-privacy.js';
@@ -875,7 +875,7 @@ function App() {
                                               )?.title ?? '',
                                             )}
                                           </strong>
-                                          <span>{item.locator}</span>
+                                          <span>{sourceLocation(item.locator)}</span>
                                         </div>
                                         <blockquote>{item.excerpt}</blockquote>
                                       </div>

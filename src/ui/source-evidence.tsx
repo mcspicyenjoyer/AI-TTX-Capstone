@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, FileText, Search } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FileText, Search, X } from 'lucide-react';
 import type { IntakeSource, SourceUnit } from '../contracts/intake.js';
 import type { Evidence } from '../contracts/profile.js';
-import { sourceTitle } from './exercise-format.js';
+import { sourceLocation, sourceTitle } from './exercise-format.js';
 
 // Keep exact source offsets. PDF line wraps are not necessarily paragraph breaks.
 const headingPattern = /^(?:#{1,4}\s|\d+(?:\.\d+)*\.?\s+\p{Lu}|[A-Z][A-Z /&-]{4,}\s*$)/u;
@@ -69,7 +69,7 @@ function Passage({
   unit: SourceUnit;
   highlight: string;
   quote: string;
-  onQuote: (text: string) => void;
+  onQuote?: (text: string) => void;
   exact: boolean;
 }) {
   const pane = useRef<HTMLPreElement>(null);
@@ -91,7 +91,7 @@ function Passage({
     <pre
       ref={pane}
       tabIndex={0}
-      aria-label={unit.locator}
+      aria-label={sourceLocation(unit.locator)}
       className={exact ? 'evidence-raw' : 'evidence-reading'}
     >
       {lines.map((line) => {
@@ -110,7 +110,7 @@ function Passage({
             </>
           );
         }
-        if (!exact && lines.length > 1 && line.trim())
+        if (onQuote && !exact && lines.length > 1 && line.trim())
           return (
             <button
               type="button"
@@ -133,6 +133,77 @@ function Passage({
   );
 }
 
+export function SourcePreview({
+  source,
+  reference,
+  close,
+}: {
+  source: IntakeSource;
+  reference: Evidence;
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const unit = source.units.find((item) => item.locator === reference.locator);
+  useEffect(() => {
+    const current = dialog.current;
+    if (!current) return;
+    current.showModal();
+    current.querySelector('mark')?.scrollIntoView({ block: 'center' });
+    return () => current.close();
+  }, []);
+  return (
+    <dialog
+      className="source-preview"
+      ref={dialog}
+      aria-labelledby="source-heading"
+      onClose={close}
+    >
+      <div className="source-reader-header">
+        <div>
+          <h3 id="source-heading">
+            {sourceTitle(source.title)}, {sourceLocation(reference.locator)}
+          </h3>
+          <small className="muted">Version {source.version}</small>
+        </div>
+        <form method="dialog">
+          <button
+            type="submit"
+            className="icon-button"
+            title="Close source"
+            aria-label="Close source"
+          >
+            <X size={18} />
+          </button>
+        </form>
+      </div>
+      {unit ? (
+        <Passage unit={unit} exact highlight={reference.excerpt} quote={reference.excerpt} />
+      ) : (
+        <blockquote>{reference.excerpt}</blockquote>
+      )}
+    </dialog>
+  );
+}
+
+// A long page may have several selectable sections. Distinguish only those
+// options by their opening words, not by the parser's internal section number.
+function locationLabels(units: SourceUnit[]) {
+  const counts = new Map<string, number>();
+  for (const unit of units) {
+    const label = sourceLocation(unit.locator);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return new Map(
+    units.map((unit) => {
+      const location = sourceLocation(unit.locator);
+      const label = location.replace(/^page /, 'Page ');
+      const start =
+        counts.get(location)! > 1 ? ': ' + unit.text.trim().replace(/\s+/g, ' ').slice(0, 48) : '';
+      return [unit.id, label + start];
+    }),
+  );
+}
+
 export function SourceEvidence({
   sources,
   source,
@@ -152,6 +223,7 @@ export function SourceEvidence({
   const [exact, setExact] = useState(false);
   const term = search.trim();
   const units = source?.units ?? [];
+  const labels = useMemo(() => locationLabels(units), [units]);
   const matches = useMemo(() => {
     if (!term) return units;
     const pattern = searchPattern(term);
@@ -167,7 +239,7 @@ export function SourceEvidence({
     <>
       <div className="source-reader-header">
         <h3>Source evidence</h3>
-        <div className="reader-mode" role="group" aria-label="Passage display">
+        <div className="reader-mode" role="group" aria-label="Source display">
           <button
             type="button"
             title="Reading view"
@@ -225,52 +297,52 @@ export function SourceEvidence({
               }}
             />
           </div>
-          <div className="source-reader-header">
-            <span className="muted" aria-live="polite">
-              {term && !matches.length
-                ? 'No matching passages'
-                : (term ? 'Match ' : 'Passage ') + (index + 1) + ' of ' + matches.length}
-            </span>
+          {term && (
+            <p className="muted" role="status">
+              {matches.length ? 'Match ' + (index + 1) + ' of ' + matches.length : 'No matches'}
+            </p>
+          )}
+          {matches.length > 0 && (
             <div className="reader-arrows">
-              <button
-                type="button"
-                className="icon-button"
-                title="Previous passage"
-                aria-label="Previous passage"
-                disabled={index <= 0}
-                onClick={() => move(index - 1)}
+              <select
+                aria-label="Source location"
+                value={unit?.id ?? ''}
+                onChange={(event) => {
+                  const hit = units.find((u) => u.id === event.target.value);
+                  select(source.id, event.target.value, hit ? quoteFor(hit.text, term) : undefined);
+                }}
               >
-                <ChevronLeft size={16} />
-              </button>
-              <button
-                type="button"
-                className="icon-button"
-                title="Next passage"
-                aria-label="Next passage"
-                disabled={index + 1 >= matches.length}
-                onClick={() => move(index + 1)}
-              >
-                <ChevronRight size={16} />
-              </button>
+                {matches.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {labels.get(item.id)}
+                  </option>
+                ))}
+              </select>
+              {matches.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    title="Previous section"
+                    aria-label="Previous section"
+                    disabled={index <= 0}
+                    onClick={() => move(index - 1)}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    title="Next section"
+                    aria-label="Next section"
+                    disabled={index + 1 >= matches.length}
+                    onClick={() => move(index + 1)}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </>
+              )}
             </div>
-          </div>
-          <select
-            aria-label="Evidence passage"
-            value={unit?.id ?? ''}
-            onChange={(event) => {
-              const hit = units.find((u) => u.id === event.target.value);
-              select(source.id, event.target.value, hit ? quoteFor(hit.text, term) : undefined);
-            }}
-          >
-            <option value="">Choose passage</option>
-            {matches.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.locator}
-              </option>
-            ))}
-          </select>
-          {linked && !term && (
-            <p className="evidence-active">Linked passage: {reference.locator}</p>
           )}
           {unit && (
             <Passage

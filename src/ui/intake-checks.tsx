@@ -5,7 +5,7 @@ import type { Evidence } from '../contracts/profile.js';
 import { leaveUnconfirmed, type ClaimCheck } from '../contracts/reconciliation.js';
 import { proposedDetail, type Passage } from '../contracts/decision-passages.js';
 import { claimWording } from '../contracts/claim-wording.js';
-import { sourceTitle } from './exercise-format.js';
+import { sourceLocation, sourceTitle } from './exercise-format.js';
 
 type Props = {
   draft: Intake;
@@ -90,7 +90,7 @@ export function IntakeChecks({
           title="View source evidence"
           onClick={() => focus([evidence])}
         >
-          <FileSearch size={16} /> {sourceTitle(source.title)} / {evidence.locator}
+          <FileSearch size={16} /> {sourceTitle(source.title)} / {sourceLocation(evidence.locator)}
         </button>
       </>
     );

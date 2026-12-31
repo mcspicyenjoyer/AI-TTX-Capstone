@@ -2,7 +2,7 @@ import { FileSearch, Pencil, RotateCcw } from 'lucide-react';
 import { claimWording } from '../contracts/claim-wording.js';
 import type { Intake, PlanChange, PlanReview } from '../contracts/intake.js';
 import type { Evidence } from '../contracts/profile.js';
-import { sourceTitle } from './exercise-format.js';
+import { sourceLocation, sourceTitle } from './exercise-format.js';
 
 const reasons = {
   corrected: 'Corrected the statement',
@@ -101,7 +101,7 @@ export function PlanChanges({
                     </p>
                   )}
                   <details>
-                    <summary>Source passages</summary>
+                    <summary>Source quotes</summary>
                     {passages(original.evidence, excluded ? [] : current.evidence).map(
                       ({ ref: e, label }, index) => (
                         <div key={index}>
@@ -114,7 +114,7 @@ export function PlanChanges({
                           >
                             <FileSearch size={16} />{' '}
                             {sourceTitle(draft.sources.find((s) => s.id === e.sourceId)!.title)} /{' '}
-                            {e.locator}
+                            {sourceLocation(e.locator)}
                           </button>
                         </div>
                       ),

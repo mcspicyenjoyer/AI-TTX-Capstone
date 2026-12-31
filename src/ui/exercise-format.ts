@@ -28,6 +28,11 @@ export function sourceTitle(value: string): string {
   return Object.hasOwn(sourceTitles, value) ? sourceTitles[value]! : value;
 }
 
+// The saved locator still points to the exact part of a long PDF page.
+export function sourceLocation(locator: string) {
+  return locator.replace(/^(page \d+); text segment \d+$/, '$1');
+}
+
 // Display alias only: objective-coverage messages retain their server-owned wording.
 export function coverageText(problem: string): string {
   const assessment =

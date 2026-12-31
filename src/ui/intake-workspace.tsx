@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -36,17 +37,19 @@ import {
 } from '../contracts/intake.js';
 import { PackageTargetSchema } from '../contracts/generation.js';
 import { aimQuestions } from '../contracts/intake-guidance.js';
+import { revisitChangedItems, type Suggestion } from '../contracts/intake-review.js';
 import { claimChecks } from '../contracts/reconciliation.js';
 import { decisionPassages } from '../contracts/decision-passages.js';
 import { IntakeChecks, statementText } from './intake-checks.js';
+import { ProfileReview, SourceMixWarning } from './profile-review.js';
 import { PlanChanges } from './plan-changes.js';
 import { ApiError, request } from './api.js';
 import { useAiReview } from './ai-review.js';
 import { AimQuestions, ExerciseNotes } from './exercise-notes.js';
 import { IntakeAnswers } from './intake-answers.js';
 import { IntakeInterview } from './intake-interview.js';
-import { SourceEvidence, quoteFor } from './source-evidence.js';
-import { documentTypeLabel, optionLabel, sourceTitle } from './exercise-format.js';
+import { SourceEvidence, SourcePreview, quoteFor } from './source-evidence.js';
+import { documentTypeLabel, optionLabel, sourceLocation, sourceTitle } from './exercise-format.js';
 
 type Guard = 'dirty' | 'pending' | null;
 type Command = { path: string; body: unknown; confirmation?: boolean; reviewHash?: string };
@@ -58,11 +61,6 @@ const sourceModes = {
   guided: 'Written account',
 } as const;
 type SourceMode = keyof typeof sourceModes;
-
-function mixesAnswersAndDocuments(sources: Intake['sources'], evidence: Evidence[]) {
-  const linked = sources.filter((s) => evidence.some((ref) => ref.sourceId === s.id));
-  return linked.some((s) => s.format === 'guided') && linked.some((s) => s.format !== 'guided');
-}
 
 const exerciseAims = [
   'Practise the incident response plan',
@@ -163,6 +161,10 @@ const booleans = new Set(['mfa', 'backup-isolation', 'restore-tested']);
 const predicates = ClaimSchema.properties.predicate.anyOf.map((item) => item.const);
 type Statement = Intake['claims'][number];
 
+function reviewValues({ organisationName, entities, claims }: Intake) {
+  return { organisationName, entities, claims };
+}
+
 function needsDetail(status: Statement['status']) {
   return status !== 'unknown' && status !== 'conflict';
 }
@@ -231,8 +233,11 @@ export function IntakeWorkspace({
   const [unitId, setUnitId] = useState('');
   const [pickedQuote, setPickedQuote] = useState('');
   const [linkedEvidence, setLinkedEvidence] = useState<Evidence | null>(null);
+  const [preview, setPreview] = useState<Evidence | null>(null);
+  const reviewing = !!guided && tab === 'review';
   const [evidenceVisit, visitEvidence] = useState(0);
   const [expandedItem, setExpandedItem] = useState('');
+  const [editingSuggestion, setEditingSuggestion] = useState('');
   const planNext = useRef<HTMLDivElement>(null);
   const missingDetails = useRef<HTMLElement>(null);
   const extractionStatus = useRef<HTMLDivElement>(null);
@@ -320,20 +325,22 @@ export function IntakeWorkspace({
     setError(cause instanceof Error ? cause.message : 'The operation failed.');
   }
   function accept(next: IntakeView) {
+    const latest = next.events.at(-1)?.action;
+    setPreview(null);
+    setEditingSuggestion('');
     if (view?.draft.id !== next.draft.id) {
       setLinkedEvidence(null);
       setPickedQuote('');
       setExpandedItem('');
       const resumeReview =
-        next.scenarioCheck &&
-        ['reviewed', 'answers-reviewed', 'interview-reviewed'].includes(
-          next.events.at(-1)?.action ?? '',
-        );
+        latest === 'reviewed' ||
+        (next.scenarioCheck && (latest === 'answers-reviewed' || latest === 'interview-reviewed'));
       setTab(guided && (next.draft.confirmedProfile || resumeReview) ? 'review' : 'sources');
       setMode(initialMode(next.draft));
       setOtherKind('network');
       setPublished(null);
     }
+    if (guided && latest === 'proposal-added') setTab('review');
     setAnswers({});
     setDetailsChanged(false);
     setInterview(null);
@@ -354,6 +361,22 @@ export function IntakeWorkspace({
       },
       ...items.filter((item) => item.id !== next.draft.id),
     ]);
+    if (
+      guided &&
+      (latest === 'proposal-added' || latest === 'reviewed') &&
+      [...next.draft.entities, ...next.draft.claims].some((row) => row.review === 'pending')
+    ) {
+      setLinkedEvidence(null);
+      requestAnimationFrame(() => {
+        const progress = document.querySelector<HTMLElement>('.profile-progress');
+        if (!progress) return;
+        window.scrollTo(0, 0);
+        progress.focus({ preventScroll: true });
+        const first = document.querySelector<HTMLElement>('.profile-group, .profile-separate li');
+        if (first && first.getBoundingClientRect().bottom > window.innerHeight)
+          progress.scrollIntoView({ block: 'start' });
+      });
+    }
     if (!next.draft.sources.some((source) => source.id === sourceId)) {
       setSourceId(next.draft.sources[0]?.id ?? '');
       setUnitId(next.draft.sources[0]?.units[0]?.id ?? '');
@@ -453,7 +476,7 @@ export function IntakeWorkspace({
           requestAnimationFrame(() => extractionStatus.current?.focus());
         } else {
           setNotice('Source review draft saved.');
-          if (guided && command.path.endsWith('/review') && result.scenarioCheck) {
+          if (guided && command.path.endsWith('/review')) {
             setTab('review');
             window.scrollTo(0, 0);
           }
@@ -507,8 +530,14 @@ export function IntakeWorkspace({
     setPlanReview([]);
     const next = structuredClone(edit);
     change(next);
+    if (guided) revisitChangedItems(edit, next);
     setEdit(next);
-    setDirty(true);
+    setDirty(
+      !guided ||
+        !!rationale.trim() ||
+        !view ||
+        JSON.stringify(reviewValues(next)) !== JSON.stringify(reviewValues(view.draft)),
+    );
     setAcknowledged(false);
     setNotice('');
     return true;
@@ -574,14 +603,21 @@ export function IntakeWorkspace({
       (note) => note.topic === topic && (note.status !== 'reported' || note.detail.trim()),
     ),
   );
-  const focusEvidence = (references: Evidence[]) => {
-    const reference = references[0];
-    if (!reference || !edit) return;
-    const target = edit.sources.find((item) => item.id === reference.sourceId);
+  function showEvidence(draft: Intake, reference: Evidence) {
+    const target = draft.sources.find((item) => item.id === reference.sourceId);
     setLinkedEvidence(reference);
     visitEvidence((value) => value + 1);
     setSourceId(reference.sourceId);
     setUnitId(target?.units.find((item) => item.locator === reference.locator)?.id ?? '');
+  }
+  const focusEvidence = (references: Evidence[]) => {
+    const reference = references[0];
+    if (!reference || !edit) return;
+    if (reviewing) {
+      setPreview(reference);
+      return;
+    }
+    showEvidence(edit, reference);
     requestAnimationFrame(() => {
       const reader = evidencePane.current?.querySelector('pre');
       reader?.focus({ preventScroll: true });
@@ -607,6 +643,37 @@ export function IntakeWorkspace({
       }
     });
   }
+  function editSuggestion(row: Suggestion) {
+    if (edit && row.evidence[0]) showEvidence(edit, row.evidence[0]);
+    if ('name' in row) {
+      setEditingSuggestion('name-' + row.id);
+      setTab('entities');
+      requestAnimationFrame(() => document.getElementById('name-' + row.id)?.focus());
+    } else {
+      setEditingSuggestion('statement-' + row.id);
+      openStatement(row.id);
+    }
+  }
+  const backToReview = (
+    <button
+      type="button"
+      className="check-citation return-to-review"
+      onClick={() => {
+        setEditingSuggestion('');
+        setTab('review');
+        requestAnimationFrame(() => {
+          const entry = document.getElementById('review-' + editingSuggestion);
+          const section = entry?.closest('details');
+          if (section) section.open = true;
+          const target = entry ?? document.querySelector<HTMLElement>('.profile-progress');
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: 'center' });
+        });
+      }}
+    >
+      <ArrowLeft size={15} /> Back to review
+    </button>
+  );
   function addEvidence(previous: Evidence[]): Evidence[] {
     const selected = selectedEvidence()[0];
     if (!selected) {
@@ -728,6 +795,54 @@ export function IntakeWorkspace({
         )
       }
     />
+  );
+  const saveReview = edit && reviewDirty && (
+    <form
+      className="intake-save intake-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSaveReview) return;
+        void send(
+          command('review', {
+            ...reviewValues(edit),
+            rationale,
+          }),
+        );
+      }}
+    >
+      <label>
+        Reason for these changes
+        <textarea
+          id="review-reason"
+          required
+          maxLength={1000}
+          value={rationale}
+          disabled={locked}
+          onChange={(event) => setRationale(event.target.value)}
+        />
+      </label>
+      {missingName >= 0 && (
+        <p className="entity-hint" role="alert">
+          People and resources: item {missingName + 1} needs a name.
+        </p>
+      )}
+      {firstIncomplete >= 0 && (
+        <div className="entity-hint" role="alert">
+          {missing[firstIncomplete]}{' '}
+          <button
+            type="button"
+            className="check-citation"
+            onClick={() => openStatement(edit.claims[firstIncomplete]!.id)}
+          >
+            <Pencil size={14} /> Edit statement {firstIncomplete + 1}
+          </button>
+        </div>
+      )}
+      <button className="primary" disabled={!canSaveReview}>
+        <Save size={16} />
+        Save review
+      </button>
+    </form>
   );
   return (
     <section className="intake-workspace">
@@ -921,7 +1036,11 @@ export function IntakeWorkspace({
               )}
             </div>
           )}
-          <div className={edit.sources.length ? 'intake-columns' : 'intake-start'}>
+          <div
+            className={
+              reviewing ? 'guided-profile' : edit.sources.length ? 'intake-columns' : 'intake-start'
+            }
+          >
             <div className="intake-content">
               {tab === 'sources' && (
                 <>
@@ -932,7 +1051,17 @@ export function IntakeWorkspace({
                           ? 'Your service and team'
                           : 'Plan and supporting information'}
                       </h3>
-                      {hasPlan && !(guided && extracting) && (
+                      {guided && pendingDecisions > 0 && !extracting && (
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={answering}
+                          onClick={() => setTab('review')}
+                        >
+                          Check suggestions ({pendingDecisions}) <ArrowRight size={16} />
+                        </button>
+                      )}
+                      {hasPlan && !(guided && (extracting || pendingDecisions > 0)) && (
                         <div
                           className="plan-next"
                           tabIndex={-1}
@@ -1170,10 +1299,7 @@ export function IntakeWorkspace({
                     <div className="intake-source-row" key={item.id}>
                       <strong>{sourceTitle(item.title)}</strong>
                       <span>Document type: {documentTypeLabel(item.kind)}</span>
-                      <span>
-                        Version {item.version} / {item.units.length} source{' '}
-                        {item.units.length === 1 ? 'passage' : 'passages'}
-                      </span>
+                      <span>Version {item.version}</span>
                       <details>
                         <summary>File details</summary>
                         <p>Format: {item.format}</p>
@@ -1424,7 +1550,8 @@ export function IntakeWorkspace({
                                   onClick={() => focusEvidence([ref])}
                                   title="View source evidence"
                                 >
-                                  {file ? sourceTitle(file.title) : ref.sourceId} / {ref.locator}
+                                  {file ? sourceTitle(file.title) : ref.sourceId} /{' '}
+                                  {sourceLocation(ref.locator)}
                                 </button>
                                 {!locked && entity.evidence.length > 1 && (
                                   <button
@@ -1448,6 +1575,7 @@ export function IntakeWorkspace({
                           );
                         })}
                       </div>
+                      {editingSuggestion === 'name-' + entity.id && backToReview}
                       {!locked &&
                         !view.draft.entities.some((saved) => saved.id === entity.id) &&
                         !edit.claims.some(
@@ -1648,13 +1776,9 @@ export function IntakeWorkspace({
                                 />
                               </label>
                             ))}
-                          {claim.review === 'pending' &&
-                            mixesAnswersAndDocuments(edit.sources, claim.evidence) && (
-                              <p className="intake-warning" role="status">
-                                Check the explanation. Keep what the team reported separate from
-                                what the document says.
-                              </p>
-                            )}
+                          {claim.review === 'pending' && (
+                            <SourceMixWarning sources={edit.sources} evidence={claim.evidence} />
+                          )}
                           <label>
                             Explanation
                             <small id={'explanation-help-' + claim.id}>
@@ -1710,7 +1834,7 @@ export function IntakeWorkspace({
                                   }
                                 />
                               </label>
-                              <span>{reference.locator}</span>
+                              <span>{sourceLocation(reference.locator)}</span>
                               {evidenceButtons([reference])}
                               <button
                                 className="icon-button"
@@ -1728,6 +1852,7 @@ export function IntakeWorkspace({
                             </li>
                           ))}
                         </ul>
+                        {editingSuggestion === 'statement-' + claim.id && backToReview}
                       </details>
                       <select
                         aria-label={`Statement review decision ${index + 1}`}
@@ -1759,13 +1884,13 @@ export function IntakeWorkspace({
               )}
               {tab === 'review' && (
                 <>
-                  <h3>
-                    {guided
-                      ? 'Profile review'
-                      : view.questions.length
+                  {(!guided || !edit.entities.length || needsDetails) && (
+                    <h3>
+                      {!guided && view.questions.length
                         ? 'Questions still to resolve'
                         : 'Profile review'}
-                  </h3>
+                    </h3>
+                  )}
                   {needsDetails && (
                     <section
                       className="plan-next guide-details"
@@ -1814,14 +1939,29 @@ export function IntakeWorkspace({
                       </div>
                     </section>
                   )}
-                  {guided && edit.claims.length > 0 && (
-                    <ul className="guide-claims">
-                      {edit.claims
-                        .filter((item) => item.review === 'accepted')
-                        .map((item) => (
-                          <li key={item.id}>{statementText(edit, item)}</li>
-                        ))}
-                    </ul>
+                  {guided && edit.entities.length > 0 && (
+                    <ProfileReview
+                      key={edit.id + ':' + edit.revision}
+                      draft={edit}
+                      saved={view.draft}
+                      checks={checks}
+                      dirty={reviewDirty}
+                      update={update}
+                      locked={locked || answering}
+                      focus={focusEvidence}
+                      edit={editSuggestion}
+                      missing={missingDetail}
+                    />
+                  )}
+                  {guided && !pendingDecisions && checks.length > 0 && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={answering}
+                      onClick={() => setTab('checks')}
+                    >
+                      <FileSearch size={16} /> Check sources ({checks.length})
+                    </button>
                   )}
                   <label>
                     Organisation name
@@ -1836,13 +1976,16 @@ export function IntakeWorkspace({
                       }
                     />
                   </label>
-                  {!reviewDirty && !needsDetails && !!otherQuestions?.length && (
-                    <ul className="run-references">
-                      {otherQuestions.map((question) => (
-                        <li key={question}>{reviewQuestion(question)}</li>
-                      ))}
-                    </ul>
-                  )}
+                  {!reviewDirty &&
+                    !needsDetails &&
+                    !(guided && pendingDecisions) &&
+                    !!otherQuestions?.length && (
+                      <ul className="run-references">
+                        {otherQuestions.map((question) => (
+                          <li key={question}>{reviewQuestion(question)}</li>
+                        ))}
+                      </ul>
+                    )}
                   <p className="intake-counts">
                     <span>
                       People and resources kept:{' '}
@@ -1854,6 +1997,7 @@ export function IntakeWorkspace({
                     </span>
                     {pendingDecisions > 0 && <strong>Awaiting review: {pendingDecisions}</strong>}
                   </p>
+                  {guided && saveReview}
                   {readyForReview && changes.length > 0 && (
                     <PlanChanges
                       draft={edit}
@@ -1996,57 +2140,16 @@ export function IntakeWorkspace({
                   </details>
                 </>
               )}
-              {reviewDirty && (
-                <form
-                  className="intake-save intake-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (!canSaveReview) return;
-                    void send(
-                      command('review', {
-                        organisationName: edit.organisationName,
-                        entities: edit.entities,
-                        claims: edit.claims,
-                        rationale,
-                      }),
-                    );
-                  }}
-                >
-                  <label>
-                    Reason for these changes
-                    <textarea
-                      required
-                      maxLength={1000}
-                      value={rationale}
-                      disabled={locked}
-                      onChange={(event) => setRationale(event.target.value)}
-                    />
-                  </label>
-                  {missingName >= 0 && (
-                    <p className="entity-hint" role="alert">
-                      People and resources: item {missingName + 1} needs a name.
-                    </p>
-                  )}
-                  {firstIncomplete >= 0 && (
-                    <div className="entity-hint" role="alert">
-                      {missing[firstIncomplete]}{' '}
-                      <button
-                        type="button"
-                        className="check-citation"
-                        onClick={() => openStatement(edit.claims[firstIncomplete]!.id)}
-                      >
-                        <Pencil size={14} /> Edit statement {firstIncomplete + 1}
-                      </button>
-                    </div>
-                  )}
-                  <button className="primary" disabled={!canSaveReview}>
-                    <Save size={16} />
-                    Save review
-                  </button>
-                </form>
-              )}
+              {(!guided || tab !== 'review') && saveReview}
             </div>
-            {edit.sources.length > 0 && (
+            {reviewing && preview && (
+              <SourcePreview
+                source={edit.sources.find((s) => s.id === preview.sourceId)!}
+                reference={preview}
+                close={() => setPreview(null)}
+              />
+            )}
+            {!reviewing && edit.sources.length > 0 && (
               <aside className="intake-source-pane" ref={evidencePane} aria-label="Source evidence">
                 <SourceEvidence
                   key={source?.id + ':' + evidenceVisit}

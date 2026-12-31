@@ -107,6 +107,21 @@ Keep this separate from the [live AI exercise](lan-rehearsal.md). The startup ch
 
 With UTF-8 console input, Windows added three bytes before the first message from the launcher. The service rejected **Check again**. The [launcher check](https://github.com/mcspicyenjoyer/AI-TTX-Capstone/actions/runs/52908407837) reached only two of five setup prompts. A local test reproduced this with code page 65001, but not 437. The service now recognises one leading UTF-8 marker without changing the permitted choices or network settings. Two new tests failed before the fix and passed after it. The corrected ZIP passed the local launcher checks under both encodings. These checks simulate sign-in and do not require an AI account.
 
+## Grouped source review
+
+**31 December 2026, local browser checks.** The facilitator can keep up to six displayed service, system or role names together. A separate group can cover explicit statements that a service relies on a system. Two labels next to each other on a diagram or in a table are not enough. Support, authority, recovery, assumptions and conflicting accounts still need separate decisions.
+
+The [browser checks](../../tests/browser/grouped-intake.spec.ts) used fixed suggestions, not a live AI request or an installed release. The comparison counts one choice to keep or leave out each suggestion in the detailed view. A decision on one displayed group counts as one choice in the guided view. Both routes save a decision per item.
+
+| Fictional case | Individual choices | Guided choices | What the check established |
+| --- | ---: | ---: | --- |
+| Merlion plan and diagram, 16 names and eight statements | 24 | 12 | Three groups, one excluded name and eight separate statements. The facilitator saved partway through, reopened the draft, corrected the Director's permission to cover internet disconnection only and supplied a missing support detail separately. The confirmed profile kept the original quote, assumption and unknown test result. |
+| Print shop, 28 names and 35 statements | 63 | 30 | Five groups of names, two groups of direct dependencies and 23 separate decisions. The review showed conflicting four-hour and eight-hour targets before saving. The test left out the old target and checked every saved decision. It did not confirm the profile. |
+
+In Merlion, **Draft with AI** was selected. The test then chose the offline fallback. None of the 11 entries was accepted in advance. The [scripted exercise](../../tests/browser/guided-journey.ts) checked all 11, delivered eight updates to three roles and recorded five team replies. It checked the reviewed report, its private worksheet, print layout and saved version. This was one browser with separate sign-ins, not a network trial.
+
+The print shop matches the size of an earlier AI output, not its contents. These counts exclude reading, opening quotes, editing, testing undo, entering reasons, answering questions, saving and confirming. They are not total clicks, preparation time or an independent assessment of accuracy. The [grouping tests](../../tests/intake-review.test.ts) also check that removing a name cannot bring a different name into that group.
+
 ## Next Human Check
 
 Give the intended facilitator only the approved ZIP and its first-use guide. Do not provide the script or answer key. Observe whether they can sign in, brief three people, keep private information separate, make a reasoned choice, resume after interruption and explain a proposed action from its source. Note each request for help, failed handover, incorrect assumption and any reason to stop. Record elapsed preparation and facilitation time separately. Use the [human return](human-review-return.md) for actual observations and independent judgements, not the engineering results above.

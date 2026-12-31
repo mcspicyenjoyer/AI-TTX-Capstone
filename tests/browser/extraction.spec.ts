@@ -501,12 +501,12 @@ test('plan changes show edited wording and let reviewers restore or explain excl
     await expect(renamed.getByText(/What Duty supervisor can approve/)).toBeVisible();
     await expect(renamed.getByText(/The name linked to this duty changed/)).toBeVisible();
     const edited = changes.locator('section').filter({ hasText: anchor });
-    await edited.getByText('Source passages', { exact: true }).click();
+    await edited.getByText('Source quotes', { exact: true }).click();
     await expect(edited.getByText('Suggested only')).toBeVisible();
     await expect(edited.getByText('Added', { exact: true })).toBeVisible();
     await expect(changes.getByText('Bookings: ' + conditional)).toBeVisible();
     const excluded = changes.locator('section').filter({ hasText: conditional });
-    await excluded.getByText('Source passages', { exact: true }).click();
+    await excluded.getByText('Source quotes', { exact: true }).click();
     await changes.getByRole('button', { name: 'Response plan / line 2' }).click();
     await expect(page.locator('.intake-source-pane pre')).toHaveText(conditional);
     await expect(page.getByText(/The document appears as plain text/)).toBeVisible();

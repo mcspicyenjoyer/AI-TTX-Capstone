@@ -25,11 +25,11 @@ import { ProfileService } from './profile-service.js';
 import { AppError } from './errors.js';
 import { fingerprint } from './integrity.js';
 import { readStored } from './validation.js';
-import { scalarContradictions, validateProposal } from './organisation-validation.js';
+import { validateProposal } from './organisation-validation.js';
 import { parseInWorker } from './intake-parser.js';
 import { aimQuestions, sharedFilesGuide, type GuidedLine } from '../contracts/intake-guidance.js';
 import { interviewGuide } from '../contracts/interview.js';
-import { claimChecks } from '../contracts/reconciliation.js';
+import { claimChecks, scalarContradictions } from '../contracts/reconciliation.js';
 import { aiInstructions } from './ai-settings.js';
 import { aiPreview, type AiApproval } from './ai-review.js';
 import {

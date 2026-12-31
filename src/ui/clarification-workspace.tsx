@@ -10,7 +10,7 @@ import type { Review } from '../contracts/exercise.js';
 import { ProfileViewSchema, type Profile } from '../contracts/profile.js';
 import { claimWording } from '../contracts/claim-wording.js';
 import { ApiError, request } from './api.js';
-import { date, sourceTitle } from './exercise-format.js';
+import { date, sourceLocation, sourceTitle } from './exercise-format.js';
 import { useUnsavedGuard } from './unsaved-guard.js';
 
 function SupportingStatements({
@@ -93,7 +93,7 @@ function SupportingStatements({
                     {sourceTitle(
                       profile.sources.find((source) => source.id === e.sourceId)?.title ?? '',
                     )}
-                    , {e.locator}
+                    , {sourceLocation(e.locator)}
                   </cite>
                 </blockquote>
               ))}

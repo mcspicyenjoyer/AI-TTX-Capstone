@@ -265,7 +265,9 @@ test('the Merlion plan is readable in context and the exact page stays available
   const selected = result.draft.sources[0]!.units.find((u) =>
     u.text.includes('paper records after recovery'),
   )!;
-  await expect(pane.locator('pre')).toHaveAttribute('aria-label', selected.locator);
+  expect(selected.locator).toBe('page 4; text segment 1');
+  await expect(pane.locator('pre')).toHaveAttribute('aria-label', 'page 4');
+  await expect(pane).not.toContainText(/text segment|Linked passage|Passage \d+ of/);
   await expect(pane.locator('mark')).toHaveText('paper records after recovery');
   await fits(page);
   await page.screenshot({ path: info.outputPath('merlion-plan.png') });
@@ -283,11 +285,12 @@ test('the Merlion plan is readable in context and the exact page stays available
   await expect(cited).toHaveCount(2);
   await expect(link).toBeDisabled();
   await pane.getByLabel('Search this source').fill('nothing like this [.*]');
-  await expect(pane).toContainText('No matching passages');
+  await expect(pane).toContainText('No matches');
   await expect(link).toBeDisabled();
   await pane.getByLabel('Search this source').fill('operations executive');
   // Several pages mention this role. Choose its actual entry, not the distribution list.
-  await pane.getByLabel('Evidence passage').selectOption(selected.id);
+  await pane.getByLabel('Source location').selectOption({ label: 'Page 4' });
+  await expect(pane.getByLabel('Source location')).toHaveValue(selected.id);
   await expect(pane.locator('mark').first()).toBeVisible();
   await page.getByRole('button', { name: 'Discard unsaved item 1' }).click();
   await expect(page.getByRole('tab', { name: 'People and resources (0)' })).toBeVisible();
@@ -347,7 +350,7 @@ test('preset aims and linked evidence remain clear from import to a saved item',
   await expect(pane.locator('mark')).toHaveText('Executive');
   await expect(pane.locator('pre')).toHaveText(two);
   await pane.getByLabel('Search this source').fill('');
-  await pane.getByRole('button', { name: 'Previous passage' }).click();
+  await pane.getByRole('button', { name: 'Previous section' }).click();
   await pane.getByTitle('Exact source text').click();
   await expect(pane.locator('pre')).toHaveText(one);
   await next.getByRole('button', { name: /people and resources/ }).click();
@@ -366,7 +369,7 @@ test('preset aims and linked evidence remain clear from import to a saved item',
   await expect(page.locator('.entity-evidence')).toBeHidden();
   await linked.click();
   await expect(page.locator('.entity-evidence')).toBeVisible();
-  await pane.getByRole('button', { name: 'Next passage' }).click();
+  await pane.getByRole('button', { name: 'Next section' }).click();
   await add.click();
   await expect(add).toBeDisabled();
   await expect(linked).toHaveText('2 quotes');
@@ -376,7 +379,8 @@ test('preset aims and linked evidence remain clear from import to a saved item',
     .click();
   await expect(pane.locator('pre')).toBeFocused();
   await expect(pane.locator('mark')).toHaveText(one);
-  await expect(pane).toContainText('Linked passage: line 1');
+  await expect(pane.getByLabel('Source location').locator('option:checked')).toHaveText('line 1');
+  await expect(pane).not.toContainText('Linked passage');
   await page.setViewportSize({ width: 390, height: 844 });
   await fits(page);
   await page.screenshot({ path: info.outputPath('linked-evidence-mobile.png'), fullPage: true });

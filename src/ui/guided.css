@@ -208,9 +208,177 @@ body:has(.private-view[hidden]) :is(.aar-print, dialog) {
 .guide-start .run-actions {
   margin: 14px 0;
 }
-.guide-claims {
-  padding-left: 20px;
-  line-height: 1.6;
+.guided-profile {
+  max-width: 920px;
+}
+.profile-review {
+  container-type: inline-size;
+  margin: 12px 0 22px;
+  overflow-wrap: anywhere;
+}
+.profile-progress,
+.profile-progress > div,
+.profile-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.profile-progress {
+  justify-content: space-between;
+  gap: 5px 14px;
+  margin-bottom: 12px;
+  scroll-margin-top: 96px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+  padding-block: 6px;
+}
+.profile-progress > div {
+  gap: 3px 14px;
+}
+.profile-progress h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.profile-progress span {
+  color: #526661;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.profile-progress progress {
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  accent-color: #06725f;
+}
+.profile-progress progress::-webkit-progress-bar {
+  background: #e2ece9;
+}
+.profile-progress progress::-webkit-progress-value {
+  background: #06725f;
+}
+.profile-review h4 {
+  font-size: 14px;
+  color: #1b4942;
+  background: #edf5f2;
+  padding: 9px 12px;
+  margin: 20px 0 0;
+}
+.profile-separate h4 {
+  background: #fff6e6;
+  color: #754710;
+}
+.profile-review ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.profile-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  padding: 11px 8px 11px 12px;
+  border-bottom: 1px solid #dce5e2;
+  scroll-margin-block: 100px 18px;
+}
+.profile-name {
+  align-items: center;
+  padding-block: 6px;
+}
+.profile-name > div:first-child:not(:has(details[open])) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 43%);
+  gap: 8px;
+}
+.profile-line p {
+  margin: 4px 0;
+}
+.profile-tools {
+  gap: 4px;
+  align-self: start;
+  color: #34565c;
+}
+.profile-tools .secondary {
+  min-height: 34px;
+  padding: 6px 10px;
+}
+.profile-group .primary {
+  margin: 12px 0 4px;
+}
+.profile-review summary {
+  cursor: pointer;
+}
+.profile-quotes summary {
+  color: #23645c;
+  font-size: 13px;
+  margin-top: 3px;
+}
+.profile-quotes blockquote {
+  margin: 5px 0 2px;
+  border-left: 2px solid #94b9af;
+  padding-left: 12px;
+  color: #3c5350;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.profile-quotes button {
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.profile-quotes svg {
+  flex-shrink: 0;
+}
+@container (min-width: 521px) {
+  .profile-group div.profile-quotes > div:has(blockquote) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .profile-group div.profile-quotes blockquote + button {
+    flex-shrink: 0;
+    max-width: 40%;
+  }
+}
+.profile-summary > details {
+  border-bottom: 1px solid #dce5e2;
+}
+.profile-summary > details > summary {
+  padding: 11px 0;
+  font-weight: 600;
+  color: #244d60;
+}
+.profile-summary summary span {
+  display: block;
+  margin: 4px 0 0 16px;
+  font-weight: 400;
+  color: #344c4c;
+}
+.return-to-review {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-weight: 600;
+}
+@container (max-width: 520px) {
+  .profile-separate .profile-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profile-line {
+    padding-inline: 9px 4px;
+  }
+  .profile-name > div:first-child:not(:has(details[open])) {
+    display: block;
+  }
+  .profile-tools .icon-button {
+    width: 40px;
+    height: 40px;
+  }
 }
 .guide-details {
   overflow-wrap: anywhere;

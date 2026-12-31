@@ -1,6 +1,61 @@
 import type { Intake } from './intake.js';
-import type { Evidence, Profile } from './profile.js';
+import type { Claim, Entity, Evidence, Profile } from './profile.js';
+import { claimTopics } from './claim-wording.js';
 import { usesInternalReview, type PackageDraft } from './generation.js';
+
+// A subject has one value for these attributes. Different accepted values, or a value that is
+// also recorded as unknown, need an explicit conflict claim rather than silent confirmation.
+const singleValuePredicates = new Set([
+  'quantity',
+  'rto-hours',
+  'rpo-hours',
+  'recovery-priority',
+  'mfa',
+  'backup-isolation',
+  'restore-tested',
+]);
+
+export function scalarDisagreements(entities: Entity[], claims: Claim[]) {
+  const groups = new Map<string, Claim[]>();
+  for (const claim of claims.filter((item) => singleValuePredicates.has(item.predicate))) {
+    const key = JSON.stringify([claim.subjectId, claim.predicate]);
+    groups.set(key, [...(groups.get(key) ?? []), claim]);
+  }
+  const problems: { ids: string[]; message: string }[] = [];
+  for (const group of groups.values()) {
+    if (group.some((claim) => claim.status === 'conflict')) continue;
+    const { subjectId, predicate } = group[0]!;
+    const subject = entities.find((entity) => entity.id === subjectId)?.name ?? subjectId;
+    const values = [
+      ...new Set(group.flatMap((claim) => (claim.value === null ? [] : [claim.value]))),
+    ];
+    const topic = `${subject}: ${claimTopics[predicate]}.`;
+    const displayValue = (value: string | number | boolean) =>
+      typeof value === 'boolean'
+        ? value
+          ? 'yes'
+          : 'no'
+        : ['rto-hours', 'rpo-hours'].includes(predicate)
+          ? `${value} ${value === 1 ? 'hour' : 'hours'}`
+          : predicate === 'backup-retention-days'
+            ? `${value} ${value === 1 ? 'day' : 'days'}`
+            : String(value);
+    let message: string | undefined;
+    if (values.length > 1)
+      message = `${topic} The entries disagree: ${values.slice(0, 4).map(displayValue).join(' and ')}. Correct or reject an entry, or record the disagreement.`;
+    else if (
+      group.some((claim) => claim.status === 'fact') &&
+      group.some((claim) => claim.status === 'unknown')
+    )
+      message = `${topic} One entry says this is known. Another says it is unknown. Reject an entry or record the disagreement.`;
+    if (message) problems.push({ ids: group.map((claim) => claim.id), message });
+  }
+  return problems;
+}
+
+export function scalarContradictions(entities: Entity[], claims: Claim[]) {
+  return scalarDisagreements(entities, claims).map((problem) => problem.message);
+}
 
 export type ClaimCheck = {
   claimId: string;

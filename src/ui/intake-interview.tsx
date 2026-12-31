@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, LockKeyhole, Save, X } from 'lucide-react';
 import type { Intake, Interview } from '../contracts/intake.js';
 import type { Evidence } from '../contracts/profile.js';
-import { sourceTitle } from './exercise-format.js';
+import { sourceLocation, sourceTitle } from './exercise-format.js';
 import { statementText } from './intake-checks.js';
 import {
   interviewField,
@@ -130,7 +130,7 @@ export function IntakeInterview({
                     className="check-citation"
                     onClick={() => focusEvidence([citation])}
                   >
-                    {sourceTitle(plan.title)} / {plan.version} / {citation.locator}
+                    {sourceTitle(plan.title)} / {plan.version} / {sourceLocation(citation.locator)}
                   </button>
                 </div>
               ))}

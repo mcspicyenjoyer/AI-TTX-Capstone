@@ -84,11 +84,9 @@ async function checkSourceLinks(page: Page) {
   await page.getByRole('tab', { name: 'Review', exact: true }).click();
 }
 
-export async function newOrganisation(page: Page, look: Look, files?: Documents) {
+export async function beginOrganisation(page: Page, look: Look, files?: Documents) {
   let intakeId: string | undefined;
   const organisation = files ? 'Merlion Education Tampines' : 'Atlas Hall Bookings';
-  const leadership = files ? 'Centre Manager' : 'Duty manager';
-  const operations = files ? 'Operations Executive' : 'Reception';
   await btn(page, 'Prepare a new exercise').click();
   await page.getByLabel('Organisation name', { exact: true }).fill(organisation);
   await page
@@ -122,8 +120,15 @@ export async function newOrganisation(page: Page, look: Look, files?: Documents)
       await expect(page.locator('.intake-source-row').filter({ hasText: title })).toBeVisible();
     }
     await look('documents');
-    await btn(page, 'Answer five questions about shared files').click();
   }
+  return { intakeId, organisation };
+}
+
+export async function newOrganisation(page: Page, look: Look, files?: Documents) {
+  const { intakeId, organisation } = await beginOrganisation(page, look, files);
+  const leadership = files ? 'Centre Manager' : 'Duty manager';
+  const operations = files ? 'Operations Executive' : 'Reception';
+  if (files) await btn(page, 'Answer five questions about shared files').click();
   await page
     .getByLabel(/Which business service/)
     .fill(files ? 'Attendance and pick-up' : 'Hall bookings');
@@ -141,12 +146,23 @@ export async function newOrganisation(page: Page, look: Look, files?: Documents)
   await btn(page, 'Confirm and use this version').click();
   await expect(page.locator('main')).toContainText(organisation);
   await look('draft-method');
-  await page.getByLabel(/Which service relies on these shared files/).selectOption({ index: 1 });
-  await page.getByLabel('Leadership', { exact: true }).selectOption({ label: leadership });
-  await page.getByLabel('Operations', { exact: true }).selectOption({ label: operations });
+  await prepareOffline(page, look, !!files);
+  return intakeId;
+}
+
+export async function prepareOffline(page: Page, look: Look, merlion: boolean, path?: string) {
+  await page
+    .getByLabel(/Which service relies on these shared files/)
+    .selectOption(path ? { label: path } : { index: 1 });
+  await page
+    .getByLabel('Leadership', { exact: true })
+    .selectOption({ label: merlion ? 'Centre Manager' : 'Duty manager' });
+  await page
+    .getByLabel('Operations', { exact: true })
+    .selectOption({ label: merlion ? 'Operations Executive' : 'Reception' });
   await look('template');
   await btn(page, 'Prepare offline draft').click();
-  if (files) {
+  if (merlion) {
     await expect(btn(page, 'Review updates')).toBeDisabled();
     await btn(page, 'Choose a plan').click();
     const plans = page.getByLabel('Plan being exercised', { exact: true });
@@ -156,7 +172,6 @@ export async function newOrganisation(page: Page, look: Look, files?: Documents)
     await expect(page.locator('main')).toContainText('Plan: Merlion incident response plan / 1.2');
   } else await expect(page.locator('main')).not.toContainText(/ClassHub|Merlion/);
   await expect(btn(page, 'Review updates')).toBeEnabled();
-  return intakeId;
 }
 
 // Keep the same decisions and report checks for handovers and separate laptops.
@@ -165,7 +180,7 @@ export async function classHubJourney(
   page: Page,
   code: string,
   look: Look,
-  files?: Documents,
+  files?: Documents | 'prepared',
   joinLaptop?: (seat: { role: string; value: string }, index: number) => Promise<Page>,
 ) {
   const click = async (name: string) => btn(page, name).click();
@@ -181,18 +196,22 @@ export async function classHubJourney(
     if (path.endsWith('/team-responses')) responses.push(path);
     if (/\/preview$|\/extract$|\/interpretations$/.test(path)) requests.push(path);
   });
-  await expect(btn(page, 'Try the ClassHub example')).toBeVisible();
-  await look('start');
   let intakeId: string | undefined;
+  if (files !== 'prepared') {
+    await expect(btn(page, 'Try the ClassHub example')).toBeVisible();
+    await look('start');
+    if (files) {
+      intakeId = await newOrganisation(page, look, files);
+    } else {
+      await click('Try the ClassHub example');
+      await page.getByLabel(/I reviewed the organisation/).check();
+      await look('profile');
+      await click('Confirm and use this version');
+    }
+  }
   if (files) {
-    intakeId = await newOrganisation(page, look, files);
     await expect(page.locator('main')).toContainText('Cobalt Ledger');
     await expect(page.locator('main')).not.toContainText('Violet Turnstile');
-  } else {
-    await click('Try the ClassHub example');
-    await page.getByLabel(/I reviewed the organisation/).check();
-    await look('profile');
-    await click('Confirm and use this version');
   }
   await expect(btn(page, 'Review updates')).toBeVisible();
   await look('overview');
@@ -359,7 +378,12 @@ export async function classHubJourney(
       .fill(reply[0]);
     await recorder.getByLabel('Why did you choose this?', { exact: true }).fill(reply[1]);
     if (i === 0) {
-      if (files) {
+      if (files === 'prepared') {
+        // The support link was supplied separately, not attributed to the plan.
+        await expect(recorder.locator('.participant-shell')).toContainText(
+          'No plan passage verified',
+        );
+      } else if (files) {
         await expect(recorder.locator('.participant-shell')).toContainText(
           'The plan lists the IT Executive as managing ClassHub.',
         );

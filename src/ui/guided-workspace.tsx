@@ -37,7 +37,7 @@ import { ExerciseWorkspace } from './exercise-workspace.js';
 import { IntakeWorkspace } from './intake-workspace.js';
 import { PackageWorkspace } from './package-workspace.js';
 import { ParticipantAccess } from './participant-access.js';
-import { sourceTitle } from './exercise-format.js';
+import { sourceLocation, sourceTitle } from './exercise-format.js';
 import { useUnsavedGuard, type GuardRegistry, type GuardState } from './unsaved-guard.js';
 
 const phases = {
@@ -529,7 +529,7 @@ function Example({ context, go, fail }: { context: GenerationContext; go: Go; fa
                   {sourceTitle(
                     profile.sources.find((s) => s.id === e.sourceId)?.title ?? e.sourceId,
                   )}
-                  , {e.locator}
+                  , {sourceLocation(e.locator)}
                 </cite>
               </blockquote>
             ))}

@@ -150,14 +150,21 @@
 .intake-workspace .evidence-search input[type='search'] {
   padding-left: 34px;
 }
-.intake-source-pane > select {
+.reader-arrows {
+  margin-top: 10px;
+}
+.reader-arrows select {
   width: 100%;
-  max-width: 100%;
+  min-width: 0;
+}
+.reader-arrows button {
+  flex-shrink: 0;
 }
 .intake-source-pane label {
   margin: 14px 0;
 }
-.intake-source-pane pre {
+.intake-source-pane pre,
+.source-preview pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: clamp(220px, calc(100dvh - 390px), 630px);
@@ -208,11 +215,29 @@
   color: #155a4b;
   font-weight: 650;
 }
-.intake-source-pane mark {
+.source-preview {
+  color: inherit;
+  border: 1px solid #bfd2cd;
+  border-radius: 8px;
+  padding: 16px 20px;
+  width: min(680px, calc(100% - 28px));
+  overflow-wrap: anywhere;
+}
+.source-preview::backdrop {
+  background: #0a272b66;
+}
+.source-preview pre {
+  max-height: 65dvh;
+  margin-bottom: 0;
+}
+.source-preview .source-reader-header {
+  margin-top: 0;
+}
+.intake-source-pane mark,
+.source-preview mark {
   background: #fff0b8;
   color: #282c28;
 }
-.evidence-active,
 .entity-hint {
   font-size: 13px;
   margin: 8px 0;
