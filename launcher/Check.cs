@@ -160,8 +160,12 @@ internal static class Check
                     "Closing AI setup must return to the launcher without opening an exercise.");
                 StartLocal(type, window, start);
                 var status = (Label)type.GetField("status", Members).GetValue(window);
-                Expect(aiPrompts == 5 && !assistance.Checked && status.Text.Contains("AI is off.") && opened == 1 &&
-                    prompts == 1 && open.Visible && !start.Visible, "AI setup did not reach the confirmed offline exercise.");
+                Expect(aiPrompts == 5, "Expected five AI setup prompts. Saw " + aiPrompts + ".");
+                Expect(!assistance.Checked, "Continuing without AI did not clear the AI choice.");
+                Expect(status.Text.Contains("AI is off."), "Offline startup failed. Launcher status: " + status.Text);
+                Expect(prompts == 1, "Expected one first-use confirmation. Saw " + prompts + ".");
+                Expect(opened == 1, "Expected one browser handoff. Saw " + opened + ".");
+                Expect(open.Visible && !start.Visible, "Offline startup did not switch to Open exercise.");
                 open.PerformClick();
                 Expect(opened == 2 && prompts == 1 && aiPrompts == 5, "Open exercise must reopen the existing session without restarting.");
             }

@@ -40,12 +40,13 @@ jobs:
           node-version: '24.19.0'
           package-manager-cache: false
       - run: npm.cmd ci --no-audit --no-fund
-      - run: npm.cmd run check
       - run: npx.cmd --no-install playwright install chromium
-      - run: npm.cmd run test:browser
+      # Check the Windows-specific startup path before the longer application suite.
       - run: npm.cmd run package:windows
       - run: npm.cmd run test:windows
       - run: npm.cmd run test:windows -- --launcher --exercise
+      - run: npm.cmd run check
+      - run: npm.cmd run test:browser
       - name: Identify the tested ZIP
         id: package
         run: |
